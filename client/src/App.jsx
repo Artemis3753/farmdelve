@@ -161,6 +161,7 @@ function App() {
       <Dungeon
         templates={templates}
         run={run}
+        nickname={player.nickname}
         onPlayerChange={setPlayer}
         onLeave={goHome}
         onRetry={handleEnterDungeon}

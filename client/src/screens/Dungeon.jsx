@@ -9,6 +9,7 @@
 import { useEffect, useReducer, useState } from 'react'
 import Icon from '../components/Icon.jsx'
 import EffectLayer from '../components/EffectLayer.jsx'
+import Leaderboard from '../components/Leaderboard.jsx'
 import { mergeStack } from '../stacks.js'
 import {
   combatReducer,
@@ -140,7 +141,7 @@ function formatTimer(remainingSeconds) {
 
 // 한 번의 도전. 죽어서 다시 시작하면 이 컴포넌트를 통째로 새로 만든다(맨 아래 Dungeon).
 // run은 서버가 열어 준 런(App의 handleEnterDungeon)이고, 클리어를 알릴 때 runId를 쓴다.
-function DungeonRun({ templates, run, onLeave, onRetry, onPlayerChange }) {
+function DungeonRun({ templates, run, nickname, onLeave, onRetry, onPlayerChange }) {
   // useReducer는 useState의 사촌이다. useState는 화면이 새 값을 직접 끼워 넣지만
   // (setNow(...)), useReducer는 "무슨 일이 일어났는지"만 알리고 다음 상태는
   // 규칙서 함수가 계산한다. 전투 상태는 한 틱에 여러 값이 같이 바뀌므로, 바꾸는
@@ -452,6 +453,16 @@ function DungeonRun({ templates, run, onLeave, onRetry, onPlayerChange }) {
         </section>
       )}
 
+      {/* 순위는 complete 응답이 온 뒤에 그린다. Leaderboard는 뜰 때 순위를 받으므로, 먼저 그리면 방금
+          깬 기록이 서버에 적히기 전의 순위를 보여 준다. 이름은 여기서만 정한다(J 결정, 2026-11-27).
+          저장한 이름은 App의 player에도 넣어 둔다 — 다음 클리어 때 칸이 그 이름으로 채워져 있게. */}
+      {clearResult && (
+        <Leaderboard
+          nickname={nickname}
+          onNicknameSaved={(saved) => onPlayerChange((prev) => ({ ...prev, nickname: saved }))}
+        />
+      )}
+
       <section className="corridor-frame">
         {/* 칸 수·칸 크기·틈을 CSS에 적지 않고 여기서 넘긴다. 이 숫자들이 두 파일에 적히면
             한쪽만 고쳤을 때 줄이 어긋난다. 줄 높이도 칸 크기로 정해서, 아래 canvas와 높이가 맞는다. */}
@@ -555,7 +566,7 @@ function DungeonRun({ templates, run, onLeave, onRetry, onPlayerChange }) {
   )
 }
 
-function Dungeon({ templates, run, onLeave, onRetry, onPlayerChange }) {
+function Dungeon({ templates, run, nickname, onLeave, onRetry, onPlayerChange }) {
   // key가 바뀌면 React는 DungeonRun을 지우고 새로 만들어서, 상태(체력·몬스터·위치)와 타이머가
   // 전부 처음으로 돌아간다. 상태를 되돌리는 reset 이벤트를 따로 만들지 않아도 되는 가장 짧은
   // 방법이다. Try again은 서버에 새 런을 열고 새 runId를 받으므로, 그 id를 key로 쓰면 도전 횟수를
@@ -565,6 +576,7 @@ function Dungeon({ templates, run, onLeave, onRetry, onPlayerChange }) {
       key={run.runId}
       templates={templates}
       run={run}
+      nickname={nickname}
       onLeave={onLeave}
       onRetry={onRetry}
       onPlayerChange={onPlayerChange}

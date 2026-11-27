@@ -1,4 +1,5 @@
 import Icon from '../components/Icon.jsx'
+import Leaderboard from '../components/Leaderboard.jsx'
 
 // 메인 화면. 손그림의 18×10 격자에 5×5 구역 넷을 얹은 것이다.
 //
@@ -47,6 +48,10 @@ function MainScreen({ enterError, onEnter }) {
           🧑‍🌾
         </div>
       </div>
+
+      {/* 격자 아래에 둔다. 격자 안의 칸은 손그림 배치대로 문 넷이 차지하고 있고, 순위는 문이 아니라
+          읽는 것이라서다. onNicknameSaved를 넘기지 않으므로 여기서는 보기만 한다. */}
+      <Leaderboard />
     </div>
   )
 }
