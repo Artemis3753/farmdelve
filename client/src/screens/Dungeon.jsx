@@ -12,6 +12,7 @@ import EffectLayer from '../components/EffectLayer.jsx'
 import Leaderboard from '../components/Leaderboard.jsx'
 import MonsterStack, { MiniHpBar } from '../components/MonsterStack.jsx'
 import SpriteLayer from '../components/SpriteLayer.jsx'
+import { floorDetail } from '../floor.js'
 import { mergeStack } from '../stacks.js'
 import { useMotions } from '../useMotions.js'
 import {
@@ -39,11 +40,11 @@ const HALF_VIEW = Math.floor(VIEW_WIDTH / 2)
 // 화면 양옆 밖에 더 그려 두는 칸 수. 걷는 동안 격자가 한 칸 남짓 밀려 있어서, 없으면 가장자리가 빈다.
 const VIEW_MARGIN = 2
 
-// 칸 한 변(px)과 칸 사이 틈(px). 그림 팩이 16px이라 정수배(3배)인 48로 고정한다 — 1.5배처럼 정수가
-// 아닌 배율은 픽셀마다 늘어나는 폭이 달라져 그림이 뭉개진다. 복도 격자와 이펙트 canvas가 둘 다 이
-// 값을 쓴다. 한쪽(CSS)에만 적으면 그쪽만 고쳤을 때 이펙트가 칸에서 어긋나므로, 여기 한 곳에 둔다.
+// 칸 한 변(px). 그림 팩이 16px이라 정수배(3배)인 48로 고정한다 — 1.5배처럼 정수가 아닌 배율은 픽셀마다
+// 늘어나는 폭이 달라져 그림이 뭉개진다. 칸 사이에 틈은 두지 않는다 — 바닥 그림이 칸마다 끊긴다. 복도 격자와
+// 이펙트 canvas가 둘 다 이 값을 쓴다. 한쪽(CSS)에만 적으면 그쪽만 고쳤을 때 이펙트가 칸에서 어긋나므로,
+// 여기 한 곳에 둔다.
 const TILE_SIZE = 48
-const TILE_GAP = 2
 
 const SKILL_SLOTS = [1, 2, 3, 4, 5, 6, 7]
 
@@ -391,7 +392,7 @@ function DungeonRun({ templates, run, nickname, onLeave, onRetry, onPlayerChange
     corridorRef,
     halfView: HALF_VIEW,
     marginColumns: VIEW_MARGIN,
-    step: TILE_SIZE + TILE_GAP,
+    step: TILE_SIZE,
   })
 
   // 21 × 9 = 189칸(보이는 17칸 + 양옆 2칸씩)을 위에서 아래로, 왼쪽에서 오른쪽으로 만든다.
@@ -430,6 +431,10 @@ function DungeonRun({ templates, run, nickname, onLeave, onRetry, onPlayerChange
       // 걸쳐도 칠하지 않는다(그 칸에는 아무것도 설 수 없다).
       if (inside && inRift(state, x, y)) className += ' tile-rift'
 
+      // 바닥 장식. 그림 한 장에 늘어선 칸 중 하나를 골라 보여 주므로, 그만큼 왼쪽으로 민 자리를 CSS에 넘긴다.
+      const detail = inside ? floorDetail(x, y) : null
+      if (detail !== null) className += ' tile-detail'
+
       tiles.push(
         // key는 복도 좌표(x)가 아니라 화면 좌표(col)다. 걸으면 x는 전부 바뀌지만
         // 화면의 189칸은 그대로라, React가 같은 칸을 재사용하고 내용만 갈아끼운다.
@@ -440,6 +445,7 @@ function DungeonRun({ templates, run, nickname, onLeave, onRetry, onPlayerChange
         <div
           key={`${col},${y}`}
           className={className}
+          style={detail === null ? undefined : { '--detail-x': `${-detail * TILE_SIZE}px` }}
           onClick={
             monsters.length === 1
               ? () => dispatch({ type: 'selectTarget', monsterId: monsters[0].id })
@@ -529,9 +535,9 @@ function DungeonRun({ templates, run, nickname, onLeave, onRetry, onPlayerChange
 
       <section
         className="corridor-frame"
-        style={{ width: `${VIEW_WIDTH * TILE_SIZE + (VIEW_WIDTH - 1) * TILE_GAP}px` }}
+        style={{ width: `${VIEW_WIDTH * TILE_SIZE}px` }}
       >
-        {/* 칸 수·칸 크기·틈을 CSS에 적지 않고 여기서 넘긴다. 이 숫자들이 두 파일에 적히면
+        {/* 칸 수·칸 크기를 CSS에 적지 않고 여기서 넘긴다. 이 숫자들이 두 파일에 적히면
             한쪽만 고쳤을 때 줄이 어긋난다. 줄 높이도 칸 크기로 정해서, 아래 canvas와 높이가 맞는다. */}
         <div
           ref={corridorRef}
@@ -539,7 +545,6 @@ function DungeonRun({ templates, run, nickname, onLeave, onRetry, onPlayerChange
           style={{
             gridTemplateColumns: `repeat(${VIEW_WIDTH + 2 * VIEW_MARGIN}, ${TILE_SIZE}px)`,
             gridAutoRows: `${TILE_SIZE}px`,
-            gap: `${TILE_GAP}px`,
           }}
         >
           {tiles}
@@ -555,7 +560,6 @@ function DungeonRun({ templates, run, nickname, onLeave, onRetry, onPlayerChange
           motionsRef={motionsRef}
           columns={VIEW_WIDTH}
           tile={TILE_SIZE}
-          gap={TILE_GAP}
         />
         {/* 복도 위에 겹친 이펙트 층. 사건과, 사건이 가리키는 칸을 찾는 데 필요한 것만 넘긴다. */}
         <EffectLayer
@@ -564,7 +568,6 @@ function DungeonRun({ templates, run, nickname, onLeave, onRetry, onPlayerChange
           motionsRef={motionsRef}
           columns={VIEW_WIDTH}
           tile={TILE_SIZE}
-          gap={TILE_GAP}
         />
       </section>
 

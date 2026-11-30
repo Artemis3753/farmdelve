@@ -115,7 +115,7 @@ function spreadNumbers(effects) {
   return effects
 }
 
-function EffectLayer({ events, player, motionsRef, columns, tile, gap }) {
+function EffectLayer({ events, player, motionsRef, columns, tile }) {
   const canvasRef = useRef(null)
   // 지금 도는 이펙트 목록. 그리기는 React 렌더가 아니라 requestAnimationFrame이 하므로, 바뀌어도
   // 화면을 다시 렌더할 필요가 없는 ref에 둔다.
@@ -125,8 +125,8 @@ function EffectLayer({ events, player, motionsRef, columns, tile, gap }) {
   // "Try again"은 DungeonRun을 새로 만들어서 이 ref도 같이 -1로 돌아가고, 번호도 0부터 다시 센다.
   const lastSeqRef = useRef(-1)
 
-  const width = columns * tile + (columns - 1) * gap
-  const height = CORRIDOR_HEIGHT * tile + (CORRIDOR_HEIGHT - 1) * gap
+  const width = columns * tile
+  const height = CORRIDOR_HEIGHT * tile
 
   // 새 사건 → 새 이펙트. ref를 고치는 일이라 렌더 중이 아니라 effect에서 한다(렌더는 몇 번이고 다시
   // 불릴 수 있어서, 렌더 중에 고치면 같은 일이 여러 번 일어날 수 있다).
@@ -134,12 +134,11 @@ function EffectLayer({ events, player, motionsRef, columns, tile, gap }) {
     const now = performance.now()
     // 규칙의 칸이 아니라 그려진 자리에 띄운다 — 걷는 중에 맞으면 칸은 몸보다 한 칸 앞일 수 있다. 움직임
     // 표에는 방금 죽어 상태에서 지워진 몬스터도 남아 있어서 터질 자리도 여기서 나온다.
-    const step = tile + gap
     const positionOf = (id) => {
       const motion = motionsRef.current.get(id)
       if (!motion) return undefined
       const { x, y } = slideAt(motion.tile, now)
-      return { x: x / step, y: y / step }
+      return { x: x / tile, y: y / tile }
     }
 
     const created = []
@@ -149,7 +148,7 @@ function EffectLayer({ events, player, motionsRef, columns, tile, gap }) {
       lastSeqRef.current = event.seq
     }
     effectsRef.current.push(...spreadNumbers(created))
-  }, [events, player, motionsRef, tile, gap])
+  }, [events, player, motionsRef, tile])
 
   // canvas 크기와 그리기 루프.
   useEffect(() => {
@@ -174,15 +173,14 @@ function EffectLayer({ events, player, motionsRef, columns, tile, gap }) {
       ctx.imageSmoothingEnabled = false
       ctx.clearRect(0, 0, width, height)
 
-      const step = tile + gap
-      const camera = cameraLeft(motionsRef.current, (columns - 1) / 2, step, now, dpr)
+      const camera = cameraLeft(motionsRef.current, (columns - 1) / 2, tile, now, dpr)
       effectsRef.current = effectsRef.current.filter((e) => now - e.start < e.duration)
 
       for (const e of effectsRef.current) {
         // 0 → 1로 가는 진행도. performance.now()로 기록한 시작 시각과 rAF가 주는 now는 같은 시계다.
         const t = Math.max(0, (now - e.start) / e.duration)
-        const left = e.x * step - camera
-        const top = e.y * step
+        const left = e.x * tile - camera
+        const top = e.y * tile
 
         if (e.kind === 'flash') {
           ctx.fillStyle = `rgba(${e.color}, ${(e.alpha ?? 0.8) * (1 - t)})`
@@ -221,7 +219,7 @@ function EffectLayer({ events, player, motionsRef, columns, tile, gap }) {
     // 화면을 떠나면 루프를 끈다. 안 끄면 사라진 canvas에 계속 그리고, StrictMode의 "등록 → 정리 →
     // 다시 등록"에서 루프가 두 개가 된다.
     return () => cancelAnimationFrame(frameId)
-  }, [width, height, columns, tile, gap, motionsRef])
+  }, [width, height, columns, tile, motionsRef])
 
   return (
     <canvas

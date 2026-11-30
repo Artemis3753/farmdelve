@@ -11,7 +11,7 @@ export function useMotions({ player, monsters, corridorRef, halfView, marginColu
   const viewLeftRef = useRef(0)
 
   // useEffect가 아니라 useLayoutEffect인 이유: useEffect는 화면을 칠한 뒤에 돌 수 있다. 그러면 격자는 이미 한
-  // 칸 옮겨 그려졌는데 표는 옛것인 프레임이 한 번 생겨서, 걸음마다 바닥이 50px 튀었다 돌아온다.
+  // 칸 옮겨 그려졌는데 표는 옛것인 프레임이 한 번 생겨서, 걸음마다 바닥이 한 칸(48px) 튀었다 돌아온다.
   useLayoutEffect(() => {
     motionsRef.current = followAll(motionsRef.current, player, monsters, step, performance.now())
     viewLeftRef.current = player.x - halfView

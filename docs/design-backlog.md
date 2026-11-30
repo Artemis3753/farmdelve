@@ -1113,6 +1113,24 @@ by the same `bodyOffset` that places the drawing.
 - **The hero turns toward what a single-target attack hits**, for the length of
   the swing (220 ms) and only in the drawing. The rules do not turn the player
   for these, and the sickle would cut empty air.
+- **The floor is a CSS background on the cells (2026-11-30, the author's
+  choice).** The grid already slides, so the floor moves with it and needs no
+  motion code. The reason CSS sprite sheets were rejected above, animations
+  restarting on every render, does not apply to a still picture. Rejected: a
+  third canvas, which would have to be kept aligned with the grid.
+  - **No gap between cells.** The 2 px gap cut the soil into separate tiles. A
+    cell is now 48 px, a step moves 48 px, and the corridor is 816 px wide.
+    A faint line stays on each cell, because range is counted in tiles.
+  - **The skill outlines are white.** The purple accent could hardly be seen on
+    soil. Tilling's hatching is layered over the soil, not in place of it.
+  - **Details are drawn at 50% opacity.** At full strength their black outlines
+    are as thick as a monster's.
+  - **Which cell gets a detail is computed from its coordinates** (`floor.js`),
+    so it stays put while the view scrolls. The mockup's formula, only
+    multiplication and addition, repeated every nine tiles along the corridor.
+  - Brightness and saturation are baked into the two PNGs. A CSS `filter`
+    would darken the HP bars inside the cell too.
+  - Outside the corridor stays empty.
 - **The tile flash on a hit moved to the body.** A white silhouette (120 ms)
   replaces it, for the hero too. Bleed ticks still do not flash.
 
