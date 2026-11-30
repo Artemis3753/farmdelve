@@ -191,8 +191,9 @@ file is `client/src/combat/rules.test.js`; run it with `npm test` in `client/`.
   the choice back toward 5c.
 - **Effect on the anchor**: pressing only Furious Thrust is still 100 DPS. A 3c cycle
   gives about 157 per GCD plus 20 from the auto-attack, about 177 DPS.
-- **Brutal Swing** (decided 2026-11-17) hits every enemy in the six tiles three wide and
-  two rows ahead of the player, in the direction the player faces, up to 5 enemies. Each
+- **Brutal Swing** (decided 2026-11-17, area changed 2026-11-30) hits every enemy in six
+  tiles: the player's own row of three and the row of three ahead, in the direction the
+  player faces, up to 5 enemies. Each
   enemy hit takes 40 before armor and adds 0.5c (5 units) of Rage. 40 is half of Furious
   Thrust, the backlog's "AoE efficiency 0.5": two enemies equal one Furious Thrust in both
   damage and Rage. It needs no target and no range check, since the area is the range.
@@ -409,14 +410,15 @@ the rest arrived.
 | F16 | A key press in the last 3 ticks of the GCD is remembered and spends the Rage held when it fires; with under 1c at that moment it is dropped; an earlier press is dropped | The queue must work for the spender, whose result depends on the Rage at fire time | — |
 | F17 | A kill by Slam removes the monster, spends the Rage and moves the target on | Spenders end fights too | — |
 | F18 | The auto-attack keeps swinging after a Slam | The auto-attack uses no button and no GCD | — |
-| F19 | Brutal Swing facing right hits the six tiles three wide and two rows ahead (3 enemies inside, 5 around them untouched: 3 ahead, 2 to the side, behind, beside the player) and adds 1.5c | The shape is the skill; each outside spot is one way the area could be wrong by a tile | Anything beyond the one position |
-| F20 | Facing up, down and left, a corner tile of the area is hit and the next tile out is not | The area must turn with the player; facing is the reason the skill is not a circle | Diagonal facing (the game only has four directions) |
+| F19 | Brutal Swing facing right hits each of the six tiles (own row and row ahead) and none of ten tiles around them, and three enemies add 1.5c | The shape is the skill; each outside spot is one way the area could be wrong by a tile | Anything beyond the one position |
+| F20 | Facing up, down and left, a corner of the row ahead and a tile of the own row are hit, and two ahead and right behind are not | The area must turn with the player; facing is the reason the skill is not a circle | Diagonal facing (the game only has four directions) |
 | F21 | Each enemy hit makes 0.5c of Rage: 1 hit 0.5c, 2 hits 1c, 5 hits 2.5c, and Rage stops at 5c | Builders make the Rage the spenders use | — |
 | F22 | Armor cuts each hit and it is rounded: 250 gives 32, 100 gives 36, 300 gives 31 | The same armor rule as every other hit | — |
 | F23 | With nobody in the area the swing still happens: no damage, no Rage, the GCD is spent; the same with no monsters and no target. The target stands three tiles away, since a nearer one would be hit after turning | The author's rule: a miss costs the GCD | Feedback for the miss (none yet) |
-| F24 | With six enemies in the area only five are hit: the target first when it is in the area, then the nearest, then the lower id | The cap is what makes the six tiles mean something | Targets standing on the same tile (M5 covers it) |
+| F24 | With six enemies in the area only five are hit: the target first when it is in the area, then the nearest (only the player's own tile is nearer), then the lower id | The cap is what makes the six tiles mean something | Targets standing on the same tile (M5 covers it) |
 | F25 | A press in the last 3 ticks of the GCD is remembered and hits whoever is in the area when it fires; an earlier press is dropped | The queue must read the world when the skill fires | — |
 | F26 | A kill by the swing removes every dead monster, counts them for Rage, and moves the target on only when the target died; a swing with no target selects nothing | Area kills must not break targeting | — |
+| F27 | A chaser two tiles away is not hit, even as the target the player turns to | Retreating must not be free damage (added 2026-11-30) | Damage taken while retreating |
 
 ### G. Whirling Slash channel — `combatReducer`
 
@@ -525,9 +527,9 @@ test-first.
 | M4 | The channel hits a whole pile of six, with no cap | The reason for the change | — |
 | M5 | Brutal Swing keeps its cap of five on a pile: the target first, then the lower ids | The tie rule with everyone at one distance | — |
 | M6 | Brutal Swing hits a monster on the player's own tile, whichever way the player faces | Standing in a pack must not make the swing whiff | — |
-| M7 | Brutal Swing turns to a target behind, left, above or below and hits it | Walking through leaves the player facing away | — |
+| M7 | Brutal Swing turns to a target directly behind, from each facing, and hits it | Walking through leaves the player facing away | — |
 | M8 | The larger axis decides, and a tie goes sideways | The same input must give the same turn | — |
-| M9 | A target already in the area, or on the player's tile, does not turn the player | A chosen facing is kept | — |
+| M9 | A target already in the area, on the player's tile or beside the player does not turn the player | A chosen facing is kept | — |
 | M10 | With no target the facing stays; Furious Thrust never turns the player | Only the swing turns | Overhead Slam and Whirling Slash |
 | M11 | Tab picks the nearest, then the next nearest, then wraps; ties go to the lower id | The author's rule | The order changing while monsters move |
 | M12 | Tab ignores aggro, reaches 8 tiles and no farther, does nothing with nobody near, and starts over from a target out of range | The screen's half-width; a sleeping pack stays asleep | — |
@@ -535,6 +537,11 @@ test-first.
 
 Breakages added for this slice: 29, all caught. Two first survived (the bottom corridor edge and
 the diagonal chase tie), and M2 and M13 were added for them.
+
+Swing area changed 2026-11-30. F19–F21, F24 and M9 were edited and F27 added, and all six failed
+before the rule was written; the edits to F25, F26 and M7 passed on both. Breakages of the new area
+tried: 11 (rows, width, own row, the tile behind, direction axis, the turn, target first, nearest
+first, Rage per hit), all caught.
 
 ### N. Spreading out — `combatReducer`, `tick`
 
@@ -1029,8 +1036,7 @@ below the player covers the head icon, and bars take clicks meant for the body i
 - Ranged monsters hold their ground while they can reach the player. Today they chase
   and hit like melee monsters, a temporary stand-in.
 - The rest of the skill kit: the tier 2 talent that spreads the bleed to a second target,
-  Sprint, and key rebinding. The tier 1 talent that widens Brutal Swing to
-  three rows.
+  Sprint, and key rebinding. The tier 1 talent that widens Brutal Swing.
 - The talents that change Overhead Slam (tier 3a refund, tier 5a crit and 5b bleed bonus)
   and the Slam's interaction with Market Price Rage.
 - The elite and ranged mechanics (spin, pools, volley).

@@ -91,10 +91,11 @@ const SKILLS = {
   whirlingSlash: { channel: true },
 };
 
-// Brutal Swing의 범위(백로그 Skill shapes in tiles): 바라보는 방향으로 폭 3칸(좌우 1칸씩) × 앞 2줄.
-// 여섯 칸이라서 5명 상한이 의미를 갖는다. 한 명당 피해 40은 Furious Thrust(80)의 절반이다:
+// Brutal Swing의 범위(백로그 Skill shapes in tiles): 내가 선 줄과 바라보는 쪽 앞 1줄, 폭 3칸(좌우
+// 1칸씩)의 여섯 칸. 앞 2줄이던 때는 두 칸 뒤를 쫓아오는 몬스터까지 닿아서, 물러나며 휘두르면 거의 안 맞고
+// 매번 맞힐 수 있었다(2026-11-30). 몬스터가 한 칸에 겹치므로 여섯 칸에도 5명이 넘게 서고, 상한이 의미를 갖는다. 한 명당 피해 40은 Furious Thrust(80)의 절반이다:
 // 백로그의 "AoE 효율 0.5"로, 2명을 맞히면 단일 빌더와 같아진다(분노 0.5c × 2 = 1c도 같은 지점).
-const SWING_ROWS = 2;
+const SWING_ROWS = 1;
 const SWING_HALF_WIDTH = 1;
 const SWING_MAX_TARGETS = 5;
 
@@ -580,8 +581,8 @@ function castSkill(state, skillId) {
 }
 
 
-// 칸 (x, y)가 플레이어의 Brutal Swing 범위(바라보는 방향의 6칸 + 내 칸) 안인가. 내 칸이 들어가는
-// 이유: 플레이어가 몬스터를 통과해 걸을 수 있어서, 빼면 몸이 겹친 적만 안 맞는다. 앞 방향 벡터(fwd)로 "앞으로
+// 칸 (x, y)가 플레이어의 Brutal Swing 범위(내 줄 3칸 + 앞 1줄 3칸) 안인가. 내 칸이 들어가는
+// 이유: 플레이어가 몬스터를 통과해 걸을 수 있어서, 빼면 몸이 겹친 적만 안 맞는다. 내 줄은 depth가 0이다. 앞 방향 벡터(fwd)로 "앞으로
 // 몇 칸"(depth)과 "옆으로 몇 칸"(side)을 구한다: 방향이 위·아래·좌·우 어느 쪽이든 같은 식이다.
 // 화면이 범위를 칠할 때도 이 함수를 써서, 그려진 칸과 실제로 맞는 칸이 어긋나지 않게 한다.
 export function inSwingArea(player, x, y) {
@@ -590,8 +591,7 @@ export function inSwingArea(player, x, y) {
   const ry = y - player.y;
   const depth = rx * fwd.dx + ry * fwd.dy;
   const side = Math.abs(rx * fwd.dy - ry * fwd.dx);
-  if (depth === 0 && side === 0) return true;
-  return depth >= 1 && depth <= SWING_ROWS && side <= SWING_HALF_WIDTH;
+  return depth >= 0 && depth <= SWING_ROWS && side <= SWING_HALF_WIDTH;
 }
 
 

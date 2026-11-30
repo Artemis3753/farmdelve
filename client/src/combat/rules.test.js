@@ -1033,44 +1033,51 @@ describe('combatReducer — skills, Rage and the GCD (seam F)', () => {
     expect(runTicks(cast, 21).monsters[0].hp).toBe(1000 - 525 - 80)
   })
 
-  // Brutal Swing(2026-11-17 합의). 광역 빌더: 바라보는 방향으로 폭 3칸 × 앞 2줄(6칸)의 모든 적을
-  // 최대 5명까지 때리고, 맞힌 한 명마다 분노 0.5c(5 단위)를 만든다. 한 명당 피해는 Furious Thrust의
+  // Brutal Swing(2026-11-17 합의). 광역 빌더: 내가 선 줄 3칸과 바라보는 쪽 앞 1줄 3칸(6칸, 2026-11-30에
+  // 앞 2줄에서 바꿈)의 모든 적을 최대 5명까지 때리고, 맞힌 한 명마다 분노 0.5c(5 단위)를 만든다. 한 명당 피해는 Furious Thrust의
   // 절반인 40(백로그: AoE 효율 0.5, 2명부터 이득)이고 방어력을 적용한다. 대상 선택은 필요 없고,
-  // 범위가 비어도 발동해서 GCD를 쓴다(헛스윙). 6칸이 다 차 5명을 넘으면 선택한 대상(범위 안일 때)을
+  // 범위가 비어도 발동해서 GCD를 쓴다(헛스윙). 범위에 5명이 넘게 있으면 선택한 대상(범위 안일 때)을
   // 먼저 넣고 나머지는 플레이어에게 가까운 순, 같으면 id가 낮은 순이다.
   //
-  // 플레이어는 (5, 4)에 서서 오른쪽을 본다: 범위는 x 6~7, y 3~5의 여섯 칸이다.
+  // 플레이어는 (5, 4)에 서서 오른쪽을 본다: 범위는 x 5~6, y 3~5의 여섯 칸이다.
   const castSwing = (state) => combatReducer(state, { type: 'useSkill', skill: 'brutalSwing' })
 
   const SWING_AREA = [
+    [5, 3], [5, 4], [5, 5],
     [6, 3], [6, 4], [6, 5],
-    [7, 3], [7, 4], [7, 5],
   ]
 
-  test('F19: Brutal Swing hits the six tiles three wide and two rows ahead, and nothing else', () => {
-    // 안쪽 3마리 + 바깥 5마리: 3칸 앞, 옆으로 2칸 두 곳, 바로 뒤, 플레이어 바로 옆(앞이 아니라 옆).
-    const state = swingWith([
-      { x: 6, y: 4 }, { x: 7, y: 3 }, { x: 7, y: 5 },
-      { x: 8, y: 4 }, { x: 6, y: 2 }, { x: 6, y: 6 }, { x: 4, y: 4 }, { x: 5, y: 3 },
-    ])
+  test('F19: Brutal Swing hits the six tiles, the player\'s own row of three and the row ahead, and nothing else', () => {
+    // 안쪽 여섯 칸에 한 마리씩은 5명 상한에 걸리므로, 칸마다 따로 휘두른다.
+    for (const [x, y] of SWING_AREA) {
+      expect(castSwing(swingWith([{ x, y }])).monsters[0].hp).toBe(960)
+    }
 
-    const after = castSwing(state)
+    // 바깥: 두 칸 앞(가운데·구석), 앞줄의 옆 2칸, 내 줄의 옆 2칸, 바로 뒤와 뒤 구석.
+    const outside = [
+      [7, 4], [7, 3], [7, 5], [6, 2], [6, 6], [5, 2], [5, 6], [4, 4], [4, 3], [4, 5],
+    ]
+    for (const [x, y] of outside) {
+      const after = castSwing(swingWith([{ x, y }]))
+      expect(after.monsters[0].hp).toBe(1000)
+      expect(after.rage).toBe(0)
+    }
 
-    expect(after.monsters.map((m) => m.hp)).toEqual([960, 960, 960, 1000, 1000, 1000, 1000, 1000])
-    expect(after.rage).toBe(15)
+    // 셋을 맞히면 분노 1.5c다.
+    expect(castSwing(swingWith([{ x: 5, y: 3 }, { x: 6, y: 4 }, { x: 6, y: 5 }])).rage).toBe(15)
   })
 
   test('F20: the area turns with the player — up, down and left each hit their own corner and miss the next tile', () => {
-    // 각 방향마다 앞 2줄 × 폭 3의 구석 한 칸(맞음)과 그 바로 옆 바깥 한 칸(안 맞음)을 놓는다.
+    // 각 방향마다 앞줄의 구석 한 칸과 내 줄의 옆 칸(맞음), 앞 2칸과 바로 뒤(안 맞음)를 놓는다.
     const cases = [
-      { facing: 'up', inside: { x: 6, y: 2 }, outside: { x: 7, y: 3 } }, // 옆 +1·앞 2 / 옆 +2
-      { facing: 'down', inside: { x: 4, y: 6 }, outside: { x: 3, y: 5 } },
-      { facing: 'left', inside: { x: 3, y: 3 }, outside: { x: 2, y: 4 } }, // 앞 2·옆 -1 / 앞 3
+      { facing: 'up', inside: [{ x: 6, y: 3 }, { x: 4, y: 4 }], outside: [{ x: 5, y: 2 }, { x: 5, y: 5 }] },
+      { facing: 'down', inside: [{ x: 4, y: 5 }, { x: 6, y: 4 }], outside: [{ x: 5, y: 6 }, { x: 5, y: 3 }] },
+      { facing: 'left', inside: [{ x: 4, y: 3 }, { x: 5, y: 5 }], outside: [{ x: 3, y: 4 }, { x: 6, y: 4 }] },
     ]
 
     for (const { facing, inside, outside } of cases) {
-      const after = castSwing(swingWith([inside, outside], { facing }))
-      expect(after.monsters.map((m) => m.hp)).toEqual([960, 1000])
+      const after = castSwing(swingWith([...inside, ...outside], { facing }))
+      expect(after.monsters.map((m) => m.hp)).toEqual([960, 960, 1000, 1000])
     }
   })
 
@@ -1104,7 +1111,7 @@ describe('combatReducer — skills, Rage and the GCD (seam F)', () => {
   })
 
   test('F23: a swing with nobody in the area still happens — no damage, no Rage, and the GCD is spent', () => {
-    // 대상이 (5, 1)로 세 칸 위다. 휘두르면 위로 돌지만 범위(앞 2칸) 밖이라 아무도 안 맞고 GCD는 간다.
+    // 대상이 (5, 1)로 세 칸 위다. 휘두르면 위로 돌지만 범위(앞 1칸) 밖이라 아무도 안 맞고 GCD는 간다.
     // (바로 옆의 대상은 자동 회전으로 맞으므로 헛스윙이 되지 않는다.)
     const state = { ...swingWith([{ x: 5, y: 1 }], { targetId: 0 }), rage: 20 }
 
@@ -1125,24 +1132,24 @@ describe('combatReducer — skills, Rage and the GCD (seam F)', () => {
     const hpsAfter = (specs, targetId) =>
       castSwing(swingWith(specs, { targetId })).monsters.map((m) => m.hp)
 
-    // 뒷줄 (거리 2)이 id 0~2, 앞줄 (거리 1)이 id 3~5. 대상 없음: 앞줄 3명 + 뒷줄에서 id가 낮은 2명.
-    // id 순이었다면 앞줄(3~5) 하나가 빠졌을 것이다.
-    const rearLowIds = [
-      { x: 7, y: 3 }, { x: 7, y: 4 }, { x: 7, y: 5 },
-      { x: 6, y: 3 }, { x: 6, y: 4 }, { x: 6, y: 5 },
+    // 범위 안에서 거리는 0(내 칸) 아니면 1(나머지)이다. 옆 칸 다섯이 id 0~4, 내 칸에 겹친 것이 id 5.
+    // 대상 없음: 내 칸이 먼저, 나머지는 id가 낮은 네 마리. id 순이었다면 5번이 빠졌을 것이다.
+    const onePileOnMe = [
+      { x: 5, y: 3 }, { x: 5, y: 5 }, { x: 6, y: 3 }, { x: 6, y: 4 }, { x: 6, y: 5 },
+      { x: 5, y: 4 },
     ]
-    expect(hpsAfter(rearLowIds, null)).toEqual([960, 960, 1000, 960, 960, 960])
+    expect(hpsAfter(onePileOnMe, null)).toEqual([960, 960, 960, 960, 1000, 960])
 
-    // 빠질 뻔한 id 2를 대상으로 잡으면 대상이 먼저 들어가고, 뒷줄의 남은 둘(0, 1) 중 id 1이 빠진다.
-    expect(hpsAfter(rearLowIds, 2)).toEqual([960, 1000, 960, 960, 960, 960])
+    // 빠질 뻔한 id 4를 대상으로 잡으면 대상이 먼저 들어가고, 옆 칸에서는 id 3이 빠진다.
+    expect(hpsAfter(onePileOnMe, 4)).toEqual([960, 960, 960, 1000, 960, 960])
 
     // 모든 경우에 분노는 5명 몫이다.
-    expect(castSwing(swingWith(rearLowIds)).rage).toBe(25)
+    expect(castSwing(swingWith(onePileOnMe)).rage).toBe(25)
   })
 
   test('F25: a press in the last 3 ticks of the GCD is remembered and hits whoever is in the area when it fires', () => {
     // 두 마리: 0번(대상, 바로 앞)과 1번(범위 안). Furious Thrust로 시작해서 GCD는 틱 10까지다.
-    const first = castFurious(swingWith([{ x: 6, y: 4 }, { x: 7, y: 4 }], { targetId: 0 }))
+    const first = castFurious(swingWith([{ x: 6, y: 4 }, { x: 6, y: 5 }], { targetId: 0 }))
     expect(first.monsters[0].hp).toBe(920)
 
     // 틱 7에 누르면 기억했다가 틱 10에 나간다. 틱 9까지는 안 나간다.
@@ -1165,7 +1172,7 @@ describe('combatReducer — skills, Rage and the GCD (seam F)', () => {
     const state = swingWith(
       [
         { x: 6, y: 4, hp: 40 },
-        { x: 7, y: 4, hp: 40 },
+        { x: 6, y: 5, hp: 40 },
         { x: 9, y: 4 },
       ],
       { targetId: 0 },
@@ -1183,7 +1190,7 @@ describe('combatReducer — skills, Rage and the GCD (seam F)', () => {
       swingWith(
         [
           { x: 6, y: 4, hp: 40 },
-          { x: 7, y: 4 },
+          { x: 6, y: 5 },
           { x: 12, y: 4 },
         ],
         { targetId: 2 },
@@ -1196,6 +1203,16 @@ describe('combatReducer — skills, Rage and the GCD (seam F)', () => {
     const noTarget = castSwing(swingWith([{ x: 6, y: 4, hp: 40 }, { x: 12, y: 4 }]))
     expect(noTarget.monsters.map((m) => m.id)).toEqual([1])
     expect(noTarget.targetId).toBeNull()
+  })
+
+  // 물러나며 휘두르는 동안 쫓아오는 몬스터는 두 칸 뒤에 있다. 앞 2줄이던 때는 거의 안 맞으면서 매번 맞힐 수
+  // 있었다(2026-11-30에 잰 것: 33초에 7마리 중 4마리). 대상으로 잡아서 그쪽으로 돌아도 안 맞아야 한다.
+  test('F27: a chaser two tiles behind is out of the area, even as the target', () => {
+    for (const [x, y] of [[3, 4], [3, 3], [3, 5], [5, 2], [5, 6]]) {
+      const after = castSwing(swingWith([{ x, y }], { targetId: 0 }))
+      expect(after.monsters[0].hp).toBe(1000)
+      expect(after.rage).toBe(0)
+    }
   })
 })
 
@@ -2152,16 +2169,19 @@ describe('combatReducer — sharing tiles, auto-facing and Tab (seam M)', () => 
     }
   })
 
-  test('M7: Brutal Swing turns to a target behind, left, above and below, and hits it', () => {
-    for (const [x, y, facing] of [[4, 4, 'left'], [5, 3, 'up'], [5, 5, 'down']]) {
-      const after = castSwing(swingWith([{ x, y }], { targetId: 0 }))
-      expect(after.player).toEqual({ x: 5, y: 4, facing })
+  test('M7: Brutal Swing turns to a target behind, above and below, and hits it', () => {
+    // 바라보는 방향의 바로 뒤에 선 대상이라 범위 밖이고, 돌아야 맞는다.
+    const cases = [
+      { target: [4, 4], from: 'right', to: 'left' },
+      { target: [6, 4], from: 'left', to: 'right' },
+      { target: [5, 3], from: 'down', to: 'up' },
+      { target: [5, 5], from: 'up', to: 'down' },
+    ]
+    for (const { target: [x, y], from, to } of cases) {
+      const after = castSwing(swingWith([{ x, y }], { targetId: 0, facing: from }))
+      expect(after.player).toEqual({ x: 5, y: 4, facing: to })
       expect(hpsOf(after)).toEqual([960])
     }
-
-    // 왼쪽을 보다가 오른쪽 대상으로도 돈다.
-    const right = castSwing(swingWith([{ x: 6, y: 4 }], { targetId: 0, facing: 'left' }))
-    expect(right.player.facing).toBe('right')
   })
 
   test('M8: the larger axis decides, and a tie goes sideways', () => {
@@ -2177,6 +2197,10 @@ describe('combatReducer — sharing tiles, auto-facing and Tab (seam M)', () => 
     // 아래를 보는데 대상 (6, 5)는 아래 범위의 구석이다. 칸 차이만 보면 동률이라 오른쪽이지만 돌지 않는다.
     expect(castSwing(swingWith([{ x: 6, y: 5 }], { facing: 'down', targetId: 0 })).player.facing).toBe('down')
     expect(castSwing(swingWith([{ x: 5, y: 4 }], { facing: 'up', targetId: 0 })).player.facing).toBe('up')
+    // 내 줄의 옆 칸도 범위 안이라 돌지 않는다. 돌면 앞쪽에 모인 몬스터를 놓친다.
+    const beside = castSwing(swingWith([{ x: 5, y: 3 }, { x: 6, y: 4 }], { targetId: 0 }))
+    expect(beside.player.facing).toBe('right')
+    expect(hpsOf(beside)).toEqual([960, 960])
   })
 
   test('M10: with no target the swing keeps its direction, and other skills never turn the player', () => {

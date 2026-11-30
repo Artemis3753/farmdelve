@@ -555,7 +555,7 @@ button.plot:enabled:hover {
   cursor: pointer;
 }
 
-/* Brutal Swing이 닿는 칸(앞 6칸과 내 칸). 점선 테두리만 둘러서 바닥을 가리지 않는다.
+/* Brutal Swing이 닿는 칸(내 줄 3칸과 앞 1줄 3칸). 점선 테두리만 둘러서 바닥을 가리지 않는다.
    강조색(보라)은 밭흙 위에서 거의 안 보여서 흰색이다. */
 .tile-swing {
   outline: 1px dashed rgba(255, 255, 255, 0.8);
