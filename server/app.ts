@@ -395,9 +395,13 @@ export function createApp() {
   app.post('/api/dungeon/enter', async (req, res) => {
     // 심기의 cropTemplateId와 같은 가드다. 숫자가 아니면 요청 자체가 규격을
     // 어긴 것이라 404가 아니라 400이다.
+    //
+    // 1보다 작은 티어도 여기서 거른다(2026-11-30). 서비스의 입장 자격은 위쪽(highest + 2)만 막아서,
+    // 0이나 -1은 INSERT가 외래 키에 걸려 500이 됐다. 티어는 1부터라는 건 플레이어가 누구든
+    // 같으므로 DB에 묻기 전에 답할 수 있다.
     const tier = Number(req.body?.tier);
 
-    if (!Number.isInteger(tier)) {
+    if (!Number.isInteger(tier) || tier < 1) {
       return res.status(400).json({ reason: 'invalid_body' });
     }
 

@@ -8,8 +8,10 @@
 // 런은 enterDungeon을 거치지 않고 직접 INSERT한다. 시작 시각을 과거로 돌려 "시간 초과"를
 // 만들고, 입장 자격(highest + 2)에 막히지 않고 5티어 런을 만들기 위해서다.
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import request from 'supertest';
 import pool from '../db/pool.js';
 import { completeDungeon } from '../services/dungeon.js';
+import { createApp } from '../app.js';
 
 describe('completeDungeon rewards', () => {
   let createdPlayerIds: number[];
@@ -225,5 +227,55 @@ describe('completeDungeon rewards', () => {
       expect(result.gained).toEqual({ gold: 22, crests: 0 });
       expect(await readGold(playerId)).toBe(22);
     });
+  });
+});
+
+describe('dungeon enter HTTP', () => {
+  let playerId: number;
+  let cookie: string;
+
+  beforeEach(async () => {
+    const result = await pool.query<{ player_id: number; guest_token: string }>(
+      'INSERT INTO player DEFAULT VALUES RETURNING player_id, guest_token',
+    );
+    playerId = result.rows[0].player_id;
+    cookie = `farmdelve_guest=${result.rows[0].guest_token}`;
+  });
+
+  afterEach(async () => {
+    await pool.query('DELETE FROM player WHERE player_id = $1', [playerId]);
+  });
+
+  async function countRuns() {
+    const result = await pool.query<{ count: number }>(
+      'SELECT count(*)::int AS count FROM dungeon_run WHERE player_id = $1',
+      [playerId],
+    );
+    return result.rows[0].count;
+  }
+
+  // 입장 자격(highest + 2)은 위쪽만 막는다. 아래쪽을 거르지 않으면 INSERT가 티어 표의 외래 키에
+  // 걸려 500이 된다 — 서버 고장이 아니라 잘못된 요청인데 고장이라고 답하는 셈이다.
+  it.each([0, -1])('DE1: tier %i is 400 invalid_body and opens no run', async (tier) => {
+    const res = await request(createApp())
+      .post('/api/dungeon/enter')
+      .set('Cookie', cookie)
+      .send({ tier });
+
+    expect(res.status).toBe(400);
+    expect(res.body).toEqual({ reason: 'invalid_body' });
+    expect(await countRuns()).toBe(0);
+  });
+
+  // DE1의 짝. 경계를 한 칸 잘못 잡아(tier <= 1) 1티어까지 막으면 여기서 걸린다.
+  it('DE2: tier 1, the lowest, still opens a run', async () => {
+    const res = await request(createApp())
+      .post('/api/dungeon/enter')
+      .set('Cookie', cookie)
+      .send({ tier: 1 });
+
+    expect(res.status).toBe(200);
+    expect(res.body.tier).toBe(1);
+    expect(await countRuns()).toBe(1);
   });
 });
