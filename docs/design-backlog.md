@@ -1092,9 +1092,22 @@ onto the canvas, which means writing the click handling for stacked bars
 again. Clicks still land on the DOM: each body has a transparent area, placed
 by the same `bodyOffset` that places the drawing.
 
-- **Movement jumps from tile to tile** (the author's choice). Walk frames play,
-  but bodies do not slide: sliding needs the camera, the bars and the damage
-  numbers to slide together. To be looked at again after playing it.
+- ~~**Movement jumps from tile to tile** (the author's choice). Walk frames
+  play, but bodies do not slide.~~ Replaced the same day: played, it stuttered,
+  because the hero stays in the middle and the whole floor jumps 50 px a step.
+- **Movement slides between tiles** (the author's choice). The rules still
+  move a whole tile at a time; `motion.js` interpolates between the drawn place
+  and the new tile over 0.53 s, a little longer than a step so a late tick does
+  not show as a pause. One table of motions drives the bodies, the camera, the
+  HP bars, the click areas and the damage numbers.
+  - **The cost:** the rules resolve on the new tile the moment a step starts,
+    so the drawing runs up to half a second behind what can be hit.
+  - **Tiles are no longer colored for who stands on them** (the author's
+    choice). The hero's purple tile and the monsters' red ones got to the next
+    tile before the body did. The target outline and the skill areas stay.
+  - The floor moves with `left`, not `transform`. A transform makes the grid
+    its own stacking context, and the HP bars inside it would fall below the
+    sprite canvas.
 - **Monsters have no facing in the rules**, so the screen works it out: toward
   the player with aggro, otherwise left, toward the entrance.
 - **The hero turns toward what a single-target attack hits**, for the length of

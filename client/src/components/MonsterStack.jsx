@@ -24,7 +24,8 @@ function hpPercent(hp, max) {
 // 정수배가 아니게 되어 뭉개지고, 오른쪽 끝의 테두리 픽셀까지 같이 줄어든다. 잘라 내면 그림은 늘 같은
 // 2배 크기 그대로이고 끝만 가려진다. 크기와 그림은 game.css가 맡고, 여기는 비율만 넘긴다.
 //
-// 나머지 속성(onClick·style·title)은 몬스터 막대만 쓴다. 플레이어 막대는 누를 일이 없다.
+// 나머지 속성(onClick·style·title)은 몬스터 막대만 쓴다. 플레이어 막대는 누를 일이 없다. data-body는 누구의
+// 막대인지이고, useMotions가 이걸 보고 미끄러지는 몸을 따라 막대를 민다(클릭 영역도 같다).
 export function MiniHpBar({ hp, max, className = '', ...rest }) {
   return (
     <div className={`mini-hp ${className}`} {...rest}>
@@ -51,6 +52,7 @@ function MonsterStack({ monsters, templateOf, targetId, withPlayer, onSelect }) 
         {monsters.map((m, i) => (
           <span
             key={m.id}
+            data-body={m.id}
             title={templateOf(m).name}
             className={stacked ? 'monster-body monster-body-crowded' : 'monster-body'}
             style={{ left: `${bodyOffset(i, monsters.length)}px` }}
@@ -73,6 +75,7 @@ function MonsterStack({ monsters, templateOf, targetId, withPlayer, onSelect }) 
         return (
           <MiniHpBar
             key={m.id}
+            data-body={m.id}
             hp={m.hp}
             max={templateOf(m).hp}
             className={className}

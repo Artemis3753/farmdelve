@@ -376,19 +376,24 @@ button.plot:enabled:hover {
 
 /* 복도. 가로 칸 수·칸 크기(48px)·틈은 Dungeon.jsx가 인라인 style로 넘긴다 — 이펙트 canvas도
    같은 숫자로 크기를 정해서, 여기 적으면 숫자가 두 파일에 생긴다. 세로 줄 수는 적지 않아도 칸이
-   17개마다 다음 줄로 넘어간다. 칸이 고정 크기라 폭 상한(max-width)도 두지 않는다 — 상한이 17칸의
+   21개(보이는 17칸 + 양옆 2칸씩)마다 다음 줄로 넘어간다. 칸이 고정 크기라 폭 상한(max-width)도 두지 않는다 — 상한이 17칸의
    폭(848px)보다 좁으면 격자가 넘치고, 넓으면 쓰이지 않는다. */
+/* 격자는 화면보다 양옆으로 넓게 그려 두고, useMotions가 left로 민다. */
 .corridor {
+  position: relative;
   display: grid;
   margin-bottom: 16px;
 }
 
 /* 복도와 이펙트 canvas를 겹치는 틀. canvas가 이 틀의 왼쪽 위(= 복도의 왼쪽 위)에 붙는다. isolation은
    아래 z-index들을 이 틀 안에 가둔다 — 없으면 복도의 숫자가 페이지 전체와 겨루게 된다. 틀 안의 순서는
-   칸(없음) < 몸(없음, 칸보다 뒤에 나온다) < 몬스터 막대(1) < 대상 막대(2) < 내 막대(3) < 이펙트(4)다. */
+   칸(없음) < 몸(없음, 칸보다 뒤에 나온다) < 몬스터 막대(1) < 대상 막대(2) < 내 막대(3) < 이펙트(4)다.
+
+   가로로만 자른다(overflow-x: clip). 밖으로 밀린 격자는 감추되, 맨 윗줄 위로 쌓인 막대는 보여야 한다. */
 .corridor-frame {
   position: relative;
   isolation: isolate;
+  overflow-x: clip;
 }
 
 /* 몸 층. z-index를 주지 않아서 칸과 같은 높이이고, 칸보다 뒤에 나오므로 칸 위에 그려진다. 막대(1~3)는
@@ -530,17 +535,9 @@ button.plot:enabled:hover {
   background: transparent;
 }
 
-.tile-player {
-  border-color: var(--accent-border);
-  background: var(--accent-bg);
-}
-
-/* 몬스터 칸. 다 큰 밭과 반대 뜻이라 초록 대신 붉은 쪽을 쓴다(Chili Pepper 색). */
+/* 몬스터 칸. 색은 칠하지 않는다 — 몸이 미끄러지는 동안 칸 표시가 한 칸 앞서 가 보인다(2026-11-30). 눌러서
+   대상으로 고를 수 있다는 표시만 남긴다. */
 .tile-monster {
-  border-color: #B4402F;
-  color: #B4402F;
-  font-weight: 700;
-  /* 눌러서 대상으로 고를 수 있다는 표시. */
   cursor: pointer;
 }
 
@@ -560,9 +557,9 @@ button.plot:enabled:hover {
    우선이다(2026-11-27 J 요청). 그래서 보라 테두리(Brutal Swing 점선, Whirling Slash 실선)와 겹치지 않는
    흙빛 주황을 쓰고, 선이 아니라 칸 전체를 빗금으로 채운다.
 
-   - 빗금은 background가 아니라 background-image에 둔다. 그래야 칸 바탕색(플레이어 칸의 연보라 등)이
+   - 빗금은 background가 아니라 background-image에 둔다. 그래야 칸 바탕색이
      빗금 아래에 그대로 남는다. 반투명이라 밝은·어두운 테마 양쪽에서 바탕이 비친다.
-   - 테두리는 border·outline이 아니라 안쪽 box-shadow다. border는 몬스터 칸의 붉은색이, outline은 대상·
+   - 테두리는 border·outline이 아니라 안쪽 box-shadow다. border는 칸의 테두리가, outline은 대상·
      스윙·스핀 표시가 이미 쓰고 있어서, 같은 속성을 쓰면 한쪽이 다른 쪽을 지운다. box-shadow는 글자·체력
      막대·출혈 점보다 아래에 그려져서 위에 놓인 것들을 가리지도 않는다. */
 .tile-rift {
@@ -574,14 +571,6 @@ button.plot:enabled:hover {
   box-shadow: inset 0 0 0 3px #D9731F;
 }
 
-/* 균열 안에 몬스터나 플레이어가 서 있는 칸은 빗금을 빼고 옅은 흙빛만 깐다. 어두운 테마에서 빗금의
-   진한 줄 위에 몬스터 글자(붉은색)와 플레이어 아이콘(짙은 초록)이 묻혀 버렸다(2026-11-27 화면 확인).
-   균열이라는 표시는 주황 안쪽 테두리가 그대로 맡는다. */
-.tile-rift.tile-monster,
-.tile-rift.tile-player {
-  background-image: linear-gradient(rgba(214, 120, 40, 0.2), rgba(214, 120, 40, 0.2));
-}
-
 /* 균열과 Brutal Swing·Whirling Slash 범위가 겹친 칸. 보라 선이 원래 자리(-3px)에 있으면 주황 안쪽 테두리
    (3px) 바로 위에 얹혀 묻혀 버리므로, 테두리 안쪽으로 더 들여서 두 표시가 같이 보이게 한다. */
 .tile-rift.tile-swing,
@@ -589,9 +578,14 @@ button.plot:enabled:hover {
   outline-offset: -7px;
 }
 
-/* 자동공격 대상. 몬스터 칸의 붉은 테두리 위에 굵은 바깥선을 하나 더 두른다. */
+/* 자동공격 대상. 칸 테두리 바깥에 굵은 선을 두른다. */
 .tile-target {
   outline: 3px solid #B4402F;
+  outline-offset: 2px;
+}
+
+/* 위의 균열+스윙 규칙(-7px)이 클래스 두 개라 더 세서, 그대로면 대상 테두리도 안쪽으로 들어가 몸에 가린다. */
+.tile-rift.tile-target {
   outline-offset: 2px;
 }
 
@@ -603,7 +597,7 @@ button.plot:enabled:hover {
   position: relative;
 }
 
-/* 몬스터 칸의 붉은색(#B4402F)과 같으면 테두리에 묻혀서, 더 선명한 핏빛을 쓴다. */
+/* 대상 테두리의 붉은색(#B4402F)과 같으면 테두리에 묻혀서, 더 선명한 핏빛을 쓴다. */
 .tile-bleed::after {
   content: '';
   position: absolute;

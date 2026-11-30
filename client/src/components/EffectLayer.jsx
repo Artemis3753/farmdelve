@@ -10,6 +10,7 @@
 
 import { useEffect, useRef } from 'react'
 import { inSwingArea, CORRIDOR_HEIGHT, CORRIDOR_LENGTH } from '../combat/rules.js'
+import { cameraLeft, slideAt } from '../motion.js'
 
 // 이펙트 길이(밀리초). 틱이 0.1초라, 0.6초짜리 숫자는 6틱 동안 떠 있다 — 연타 중에도 숫자가 읽힐 만큼
 // 남고, 다음 숫자들이 쌓여 칸을 덮기 전에 사라지는 길이다.
@@ -21,7 +22,7 @@ const PLAYER_DEATH_MS = 600
 // 숫자 격자의 줄 간격(px). 16px 글자의 숫자 높이보다 조금 크다.
 const NUMBER_ROW = 15
 
-// 색. 몬스터 칸의 붉은색(#B4402F)·출혈 점(#E0162B)은 game.css와 같은 값을 쓴다 — 같은 뜻에 같은 색.
+// 색. 대상 테두리의 붉은색(#B4402F)·출혈 점(#E0162B)은 game.css와 같은 값을 쓴다 — 같은 뜻에 같은 색.
 // canvas는 CSS 변수를 직접 못 읽어서 여기 숫자로 적는다.
 const PLAYER_FLASH = '224, 22, 43'
 // Brutal Swing 범위 점선(.tile-swing)과 같은 보라. "이 칸들이 그 범위"라는 뜻을 이어 준다.
@@ -34,13 +35,12 @@ const BLEED_TEXT = '#E0162B'
 const HEAL_TEXT = '#4ADE80'
 
 // 사건 하나 → 그릴 이펙트 0개 이상. 이펙트는 복도 좌표(x, y)와 시작 시각만 들고 있고, 화면 위치는
-// 매 프레임 그때의 viewLeft로 계산한다(아래 draw). 그래야 이펙트가 도는 중에 카메라가 움직여도 이펙트가
+// 매 프레임 그때의 카메라로 계산한다(아래 draw). 그래야 이펙트가 도는 중에 카메라가 움직여도 이펙트가
 // 원래 칸에 붙어 있다.
 function effectsFor(event, start, positionOf, player) {
-  const at = (target) => (target === 'player' ? { x: player.x, y: player.y } : positionOf(target))
 
   if (event.type === 'damage') {
-    const pos = at(event.target)
+    const pos = positionOf(event.target)
     if (!pos) return []
     // 같은 틱에 여러 마리가 한 칸을 때리면 숫자가 정확히 겹쳐 하나로 보인다. 일련번호로 좌우를 조금씩
     // 비켜서 겹친 숫자도 따로 읽히게 한다. 무작위가 아니라 번호로 정해서 같은 사건은 늘 같은 자리다.
@@ -59,12 +59,12 @@ function effectsFor(event, start, positionOf, player) {
   }
 
   if (event.type === 'heal') {
-    return [{ kind: 'number', x: player.x, y: player.y, start, duration: NUMBER_MS, offset: 0, text: `+${event.amount}`, color: HEAL_TEXT, size: 16 }]
+    return [{ kind: 'number', ...positionOf('player'), start, duration: NUMBER_MS, offset: 0, text: `+${event.amount}`, color: HEAL_TEXT, size: 16 }]
   }
 
   if (event.type === 'death') {
     if (event.target === 'player') {
-      return [{ kind: 'flash', x: player.x, y: player.y, start, duration: PLAYER_DEATH_MS, color: PLAYER_FLASH }]
+      return [{ kind: 'flash', ...positionOf('player'), start, duration: PLAYER_DEATH_MS, color: PLAYER_FLASH }]
     }
     const pos = positionOf(event.target)
     return pos ? [{ kind: 'burst', ...pos, start, duration: BURST_MS }] : []
@@ -99,7 +99,8 @@ function spreadNumbers(effects) {
   const byTile = new Map()
   for (const e of effects) {
     if (e.kind !== 'number') continue
-    const key = `${e.x},${e.y}`
+    // 자리가 소수(미끄러지는 중)일 수 있어서 가까운 칸으로 묶는다.
+    const key = `${Math.round(e.x)},${Math.round(e.y)}`
     byTile.set(key, [...(byTile.get(key) ?? []), e])
   }
   for (const numbers of byTile.values()) {
@@ -114,7 +115,7 @@ function spreadNumbers(effects) {
   return effects
 }
 
-function EffectLayer({ events, monsters, player, viewLeft, columns, tile, gap }) {
+function EffectLayer({ events, player, motionsRef, columns, tile, gap }) {
   const canvasRef = useRef(null)
   // 지금 도는 이펙트 목록. 그리기는 React 렌더가 아니라 requestAnimationFrame이 하므로, 바뀌어도
   // 화면을 다시 렌더할 필요가 없는 ref에 둔다.
@@ -123,28 +124,22 @@ function EffectLayer({ events, monsters, player, viewLeft, columns, tile, gap })
   // 다른 이유로 다시 렌더되면 같은 사건이 또 들어온다. 이 번호보다 큰 사건만 그려서 두 번 그리지 않는다.
   // "Try again"은 DungeonRun을 새로 만들어서 이 ref도 같이 -1로 돌아가고, 번호도 0부터 다시 센다.
   const lastSeqRef = useRef(-1)
-  // 몬스터 id → 마지막으로 본 자리. 죽은 몬스터는 사건이 나온 바로 그 상태에서 이미 지워져 있어서,
-  // 지금 상태로는 어디서 죽었는지 알 수 없다. 그래서 지난 렌더까지 본 자리를 기억해 둔다.
-  const positionsRef = useRef(new Map())
-  // 그리기 루프가 읽을 지금 카메라 위치. 루프는 한 번 만든 함수가 계속 도는 것이라 props를 직접 보면
-  // 처음 값에 머문다 — ref로 최신 값을 건넨다.
-  const viewLeftRef = useRef(viewLeft)
 
   const width = columns * tile + (columns - 1) * gap
   const height = CORRIDOR_HEIGHT * tile + (CORRIDOR_HEIGHT - 1) * gap
-
-  useEffect(() => {
-    viewLeftRef.current = viewLeft
-  }, [viewLeft])
 
   // 새 사건 → 새 이펙트. ref를 고치는 일이라 렌더 중이 아니라 effect에서 한다(렌더는 몇 번이고 다시
   // 불릴 수 있어서, 렌더 중에 고치면 같은 일이 여러 번 일어날 수 있다).
   useEffect(() => {
     const now = performance.now()
-    // 살아 있는 몬스터는 지금 자리를, 이번 상태에서 지워진 몬스터는 기억해 둔 자리를 쓴다.
+    // 규칙의 칸이 아니라 그려진 자리에 띄운다 — 걷는 중에 맞으면 칸은 몸보다 한 칸 앞일 수 있다. 움직임
+    // 표에는 방금 죽어 상태에서 지워진 몬스터도 남아 있어서 터질 자리도 여기서 나온다.
+    const step = tile + gap
     const positionOf = (id) => {
-      const alive = monsters.find((m) => m.id === id)
-      return alive ? { x: alive.x, y: alive.y } : positionsRef.current.get(id)
+      const motion = motionsRef.current.get(id)
+      if (!motion) return undefined
+      const { x, y } = slideAt(motion.tile, now)
+      return { x: x / step, y: y / step }
     }
 
     const created = []
@@ -154,12 +149,7 @@ function EffectLayer({ events, monsters, player, viewLeft, columns, tile, gap })
       lastSeqRef.current = event.seq
     }
     effectsRef.current.push(...spreadNumbers(created))
-
-    // 자리 기억은 사건을 다 처리한 "뒤에" 새로 쓴다. 먼저 쓰면 이번 상태에서 죽어 사라진 몬스터가
-    // 표에서도 빠져서, 바로 위에서 그 몬스터의 터짐을 그릴 자리를 못 찾는다. 죽은 몬스터의 자리는
-    // 한 번 쓰고 나면 필요 없으므로, 지금 살아 있는 몬스터로 표를 통째로 다시 만든다.
-    positionsRef.current = new Map(monsters.map((m) => [m.id, { x: m.x, y: m.y }]))
-  }, [events, monsters, player])
+  }, [events, player, motionsRef, tile, gap])
 
   // canvas 크기와 그리기 루프.
   useEffect(() => {
@@ -185,13 +175,13 @@ function EffectLayer({ events, monsters, player, viewLeft, columns, tile, gap })
       ctx.clearRect(0, 0, width, height)
 
       const step = tile + gap
-      const viewLeft = viewLeftRef.current
+      const camera = cameraLeft(motionsRef.current, (columns - 1) / 2, step, now, dpr)
       effectsRef.current = effectsRef.current.filter((e) => now - e.start < e.duration)
 
       for (const e of effectsRef.current) {
         // 0 → 1로 가는 진행도. performance.now()로 기록한 시작 시각과 rAF가 주는 now는 같은 시계다.
         const t = Math.max(0, (now - e.start) / e.duration)
-        const left = (e.x - viewLeft) * step
+        const left = e.x * step - camera
         const top = e.y * step
 
         if (e.kind === 'flash') {
@@ -231,7 +221,7 @@ function EffectLayer({ events, monsters, player, viewLeft, columns, tile, gap })
     // 화면을 떠나면 루프를 끈다. 안 끄면 사라진 canvas에 계속 그리고, StrictMode의 "등록 → 정리 →
     // 다시 등록"에서 루프가 두 개가 된다.
     return () => cancelAnimationFrame(frameId)
-  }, [width, height, tile, gap])
+  }, [width, height, columns, tile, gap, motionsRef])
 
   return (
     <canvas

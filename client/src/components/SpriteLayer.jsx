@@ -3,14 +3,14 @@
 // 이펙트 층(EffectLayer)과 canvas를 나눈 이유: 피해 숫자는 체력 막대보다 위에, 몸은 막대보다 아래에
 // 있어야 한다. canvas 한 장은 막대(DOM)의 위나 아래 중 한쪽에만 놓일 수 있다.
 //
-// 몸의 자리는 상태(player, monsters)에서 그대로 오고, 짧은 동작(공격·돌진·번쩍임)은 사건(events)에서
+// 몸의 자리는 움직임 표(motionsRef)에서 오고, 짧은 동작(공격·돌진·번쩍임)은 사건(events)에서
 // 온다. 상태는 "지금 모습"만 담아서 방금 때렸는지는 모르기 때문이다.
 
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { CORRIDOR_HEIGHT } from '../combat/rules.js'
+import { cameraLeft, slideAt, snap } from '../motion.js'
 import {
   attackSource,
-  bodyOffset,
   directionToward,
   lungeOffset,
   monsterFacing,
@@ -27,9 +27,6 @@ const FLASH_MS = 120
 
 // 공격 자세를 취하는 스킬. 쿨기 둘은 휘두르는 동작이 아니라서 뺀다. Whirling Slash는 도는 그림이 따로 있다.
 const SWING_SKILLS = ['furiousThrust', 'brutalSwing', 'overheadSlam']
-
-// 주인공과 같은 칸에 선 몬스터를 내리는 길이(아트 픽셀). 그대로 겹치면 몬스터가 주인공 얼굴을 덮는다.
-const SHARED_DROP = 5
 
 // 낫을 쥔 자리. 방향마다 낫 그림을 어떻게 돌리고(회전·반전) 프레임 왼쪽 위에서 어디에 놓는가. 팩의 무기
 // 그림은 자루가 위, 날이 아래라 "아래"가 원래 그림이다. x, y는 돌린 뒤의 왼쪽 위(아트 픽셀)이고, 자루
@@ -78,14 +75,12 @@ function loadSheets() {
   }
 }
 
-function SpriteLayer({ player, monsters, events, channel, defeated, nameOf, viewLeft, columns, tile, gap }) {
+function SpriteLayer({ player, monsters, events, channel, defeated, nameOf, motionsRef, columns, tile, gap }) {
   const canvasRef = useRef(null)
 
   // 그리기 루프가 읽을 최신 장면. 루프는 한 번 만든 함수가 계속 도는 것이라 props를 직접 보면 처음 값에 머문다.
   const sceneRef = useRef(null)
 
-  // 누가('player' 또는 몬스터 id) → 마지막 자리와 칸을 옮긴 시각.
-  const movesRef = useRef(new Map())
   // 누가 → 번쩍이기 시작한 시각, 몬스터 id → 돌진을 시작한 시각.
   const flashesRef = useRef(new Map())
   const lungesRef = useRef(new Map())
@@ -93,19 +88,16 @@ function SpriteLayer({ player, monsters, events, channel, defeated, nameOf, view
   const swingRef = useRef({ start: -Infinity, direction: 'right' })
   // 마지막으로 처리한 사건 번호. 키로 쓴 스킬의 사건은 다음 틱까지 남아서 여러 렌더에 걸쳐 들어온다(EffectLayer와 같다).
   const lastSeqRef = useRef(-1)
+  // 지난 렌더의 몬스터 자리. 방금 죽은 몬스터는 새 상태에 없어서, 어느 쪽을 때렸는지 여기서 찾는다.
+  const positionsRef = useRef(new Map())
 
   const width = columns * tile + (columns - 1) * gap
   const height = CORRIDOR_HEIGHT * tile + (CORRIDOR_HEIGHT - 1) * gap
 
-  useEffect(() => {
+  // 격자와 같은 프레임에 바뀌어야 해서 useLayoutEffect다(useMotions와 같은 이유).
+  useLayoutEffect(() => {
     const now = performance.now()
-
-    const moves = new Map()
-    for (const [id, body] of [['player', player], ...monsters.map((m) => [m.id, m])]) {
-      const last = movesRef.current.get(id)
-      const moved = last && (last.x !== body.x || last.y !== body.y)
-      moves.set(id, { x: body.x, y: body.y, movedAt: moved ? now : (last?.movedAt ?? -Infinity) })
-    }
+    const positions = new Map(monsters.map((m) => [m.id, m]))
 
     for (const event of events) {
       if (event.seq <= lastSeqRef.current) continue
@@ -121,7 +113,7 @@ function SpriteLayer({ player, monsters, events, channel, defeated, nameOf, view
         // 한 명만 때리는 공격은 규칙이 주인공을 돌려 주지 않는다. 그림까지 그대로면 뒤에 있는 적을 때리면서 앞의
         // 허공을 휘두르므로, 휘두르는 동안만 맞은 쪽을 보게 한다. 방금 죽은 몬스터는 상태에 없어서 기억해 둔 자리를 쓴다.
         if (event.source === 'player' && ['autoAttack', 'furiousThrust', 'overheadSlam'].includes(event.ability)) {
-          const hit = moves.get(event.target) ?? movesRef.current.get(event.target)
+          const hit = positions.get(event.target) ?? positionsRef.current.get(event.target)
           const direction = (hit && directionToward(player, hit)) ?? player.facing
           swingRef.current = { start: now, direction }
         }
@@ -129,8 +121,8 @@ function SpriteLayer({ player, monsters, events, channel, defeated, nameOf, view
       }
     }
 
-    movesRef.current = moves
-    sceneRef.current = { player, monsters, channel, defeated, nameOf, viewLeft }
+    positionsRef.current = positions
+    sceneRef.current = { player, monsters, channel, defeated, nameOf }
   })
 
   useEffect(() => {
@@ -186,13 +178,13 @@ function SpriteLayer({ player, monsters, events, channel, defeated, nameOf, view
         drawFrame('Villager3Attack', attackSource(direction), left, top, flashing)
         return
       }
-      const { movedAt } = movesRef.current.get('player')
+      const { movedAt } = motionsRef.current.get('player')
       drawFrame('Villager3Walk', walkSource(scene.player.facing, now, movedAt), left, top, flashing)
     }
 
     function drawMonster(monster, scene, now, left, top) {
       const direction = monsterFacing(monster, scene.player)
-      const { movedAt } = movesRef.current.get(monster.id)
+      const { movedAt } = motionsRef.current.get(monster.id)
       const { dx, dy } = lungeOffset(direction, now - (lungesRef.current.get(monster.id) ?? -Infinity))
       const flashing = now - (flashesRef.current.get(monster.id) ?? -Infinity) < FLASH_MS
       drawFrame(
@@ -211,30 +203,40 @@ function SpriteLayer({ player, monsters, events, channel, defeated, nameOf, view
 
       const scene = sceneRef.current
       const step = tile + gap
-      const leftOf = (x) => (x - scene.viewLeft) * step
+      const motions = motionsRef.current
+      const camera = cameraLeft(motions, (columns - 1) / 2, step, now, dpr)
+      // 칸의 그려진 자리. 격자·막대와 같은 식(몸의 자리와 카메라를 각각 반올림한 차)이라 어긋나지 않는다.
+      const tileAt = (id) => {
+        const { x, y } = slideAt(motions.get(id).tile, now)
+        return { left: snap(x, dpr) - camera, top: snap(y, dpr) }
+      }
 
       // 무엇을 먼저 그릴지 정하는 앞뒤 값(depth). 작은 것부터 그린다. 아랫줄(앞)의 몸이 윗줄(뒤)의 몸을
       // 가려야 3/4 시점으로 읽힌다. 주인공과 같은 칸의 몬스터는 아래로 내려 서므로 주인공보다 앞이다.
       // 휘두르는 동안은 주인공이 맨 앞이다 — 낫은 옆 칸까지 뻗어서, 그대로면 맞는 몬스터 뒤로 숨는다.
       const attacking = !scene.defeated && (scene.channel !== null || now - swingRef.current.start < ATTACK_MS)
-      const heroDepth = attacking ? CORRIDOR_HEIGHT : scene.player.y + 0.25
+      // 앞뒤는 규칙의 칸이 아니라 그려진 자리로 정한다. 칸으로 정하면 위아래로 걷기 시작하는 순간 앞뒤가 뒤바뀐다.
+      const hero = tileAt('player')
+      const heroDepth = attacking ? CORRIDOR_HEIGHT : hero.top / step + 0.25
 
       const bodies = [{
         depth: heroDepth,
-        paint: () => drawHero(scene, attacking, now, leftOf(scene.player.x), scene.player.y * step),
+        paint: () => drawHero(scene, attacking, now, hero.left, hero.top),
       }]
       for (const monster of scene.monsters) {
-        const left = leftOf(monster.x)
+        const { left, top } = tileAt(monster.id)
         // 화면 밖의 몬스터까지 매 프레임 그릴 필요는 없다.
         if (left < -tile || left > width) continue
-        // 같은 칸에 겹친 몸은 MonsterStack의 클릭 영역과 같은 순번(id 순)으로 비켜 선다.
-        const mates = scene.monsters.filter((m) => m.x === monster.x && m.y === monster.y)
-        const offset = bodyOffset(mates.indexOf(monster), mates.length)
+        // 같은 칸에 겹친 몸이 비켜 선 만큼. 표가 MonsterStack의 클릭 영역과 같은 bodyOffset으로 정한다.
+        const offset = slideAt(motions.get(monster.id).offset, now)
         const withHero = monster.x === scene.player.x && monster.y === scene.player.y
-        const drop = withHero ? SHARED_DROP * scale : 0
         bodies.push({
-          depth: withHero ? heroDepth + 0.25 : monster.y,
-          paint: () => drawMonster(monster, scene, now, left + offset, monster.y * step + drop),
+          // 주인공과 같은 칸이면 내려 선 만큼(offset.y) 앞이 된다. 휘두르는 주인공은 맨 앞이라, 그동안 몬스터가
+          // 뒤로 깜빡 숨지 않게 같이 올린다.
+          depth: attacking && withHero ? heroDepth + 0.25 : (top + offset.y) / step,
+          paint: () => drawMonster(
+            monster, scene, now, left + Math.round(offset.x), top + Math.round(offset.y),
+          ),
         })
       }
       // sort는 값이 같은 것의 순서를 바꾸지 않아서, 같은 줄의 몬스터는 id 순서 그대로 그려진다.
@@ -243,7 +245,7 @@ function SpriteLayer({ player, monsters, events, channel, defeated, nameOf, view
     }
     frameId = requestAnimationFrame(draw)
     return () => cancelAnimationFrame(frameId)
-  }, [width, height, tile, gap])
+  }, [width, height, columns, tile, gap, motionsRef])
 
   return (
     <canvas
