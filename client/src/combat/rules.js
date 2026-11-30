@@ -34,6 +34,10 @@ const AGGRO_RADIUS = 5;
 // 추격하는 몬스터는 이 거리까지 다가오면 멈춘다.
 export const MELEE_RANGE = 1;
 
+// Tab으로 고를 수 있는 거리(칸). 화면이 17칸이고 플레이어가 가운데라, 화면 밖 몬스터가 골라지지 않게
+// 반폭과 같은 8로 둔다.
+const TAB_RANGE = 8;
+
 // 플레이어의 시작 체력(백로그 Tier-1 numbers, 잠정). 실제로는 장비의 base_health가
 // 더해진 값이 되겠지만, 장비 연결 전이라 상수로 둔다.
 // 2026-11-27 1000 → 2000(J): 첫 22마리 런에서 체력이 모자라 죽어서 일단 올렸다. 백로그 수치는 아직 1000이다.
@@ -272,11 +276,9 @@ function record(state, event) {
 }
 
 
-// 이 칸에 설 수 있는가. 복도 밖과 몬스터가 선 칸은 안 된다.
-function isWalkable(state, x, y) {
-  const inside = x >= 0 && x < CORRIDOR_LENGTH && y >= 0 && y < CORRIDOR_HEIGHT;
-  const occupied = state.monsters.some((m) => m.x === x && m.y === y);
-  return inside && !occupied;
+// 복도 안의 칸인가. 플레이어를 막는 것은 복도의 끝뿐이다 — 몬스터는 막지 않는다(2026-11-30).
+function isInsideCorridor(x, y) {
+  return x >= 0 && x < CORRIDOR_LENGTH && y >= 0 && y < CORRIDOR_HEIGHT;
 }
 
 
@@ -292,9 +294,8 @@ function stepIfReady(state) {
   const x = state.player.x + dx
   const y = state.player.y + dy
 
-  // 막힌 칸이어도 몸은 그쪽으로 돌린다. 걸음은 쓰지 않았으므로 다음에 다시
-  // 시도한다 — 앞의 몬스터가 비키면 바로 움직일 수 있다.
-  if (!isWalkable(state, x, y)) {
+  // 복도 끝이어도 몸은 그쪽으로 돌린다. 걸음은 쓰지 않았으므로 다음에 다시 시도한다.
+  if (!isInsideCorridor(x, y)) {
     return {
       ...state,
       player: { ...state.player, facing: state.heldDirection },
@@ -336,45 +337,61 @@ function pullPacks(state) {
 }
 
 
-// 몬스터가 이 칸에 들어갈 수 있는가. 복도 밖과 다른 몬스터가 선 칸은 안 된다.
-// 플레이어 칸은 따로 막지 않는다 — 몬스터는 플레이어와 거리 1 이하에서 멈추므로
-// 거리 2 이상에서 한 걸음으로 플레이어 칸에 닿을 수 없다.
-function isOpenForMonster(monsters, x, y) {
-  const inside = x >= 0 && x < CORRIDOR_LENGTH && y >= 0 && y < CORRIDOR_HEIGHT;
-  const taken = monsters.some((m) => m.x === x && m.y === y);
-  return inside && !taken;
+// 어그로가 붙은 몬스터들이 플레이어 쪽으로 한 칸씩 다가간다.
+//
+// 복도에 벽이 없고 몬스터끼리도 막지 않아서(2026-11-30) 길찾기가 필요 없다. 먼 축(칸 차이가
+// 큰 쪽, 같으면 가로)으로 한 칸 간다. 거리 2 이상일 때만 움직이므로 먼 축의 차이는 0이 아니고,
+// 플레이어 쪽으로 가는 것이라 복도 밖으로 나갈 수도 없다.
+//
+// 겹침을 허용한 이유: 한 칸에 한 마리일 때는 앞줄 세 마리가 길을 막아서, 몇 팩을 몰아도 거리 1에는
+// 세 마리만 붙었다. 그래서 회전베기가 늘 세 마리만 맞혔다. WoW에서 몬스터가 뭉치는 것과 같이 푼다.
+function chaseStep(state) {
+  const { player } = state;
+
+  return {
+    ...state,
+    monsters: state.monsters.map((m) => {
+      if (!m.aggro || distanceBetween(m, player) <= MELEE_RANGE) return m;
+
+      const dx = player.x - m.x;
+      const dy = player.y - m.y;
+      return Math.abs(dx) >= Math.abs(dy)
+        ? { ...m, x: m.x + Math.sign(dx) }
+        : { ...m, y: m.y + Math.sign(dy) };
+    }),
+  };
 }
 
 
-// 어그로가 붙은 몬스터들이 플레이어 쪽으로 한 칸씩 다가간다.
+// 플레이어 옆(거리 1)에 겹쳐 선 몬스터가 덜 붐비는 옆 칸으로 한 칸 비켜선다. 자유롭게 겹치기만 하면
+// 움직인 뒤에 한 칸에 전부 뭉쳐서 몸이 안 보인다(2026-11-30).
 //
-// 길찾기 없이 "지금 칸에서 플레이어에게 더 가까워지는 한 칸"만 본다. 복도에 벽이
-// 없고 막는 것은 몬스터뿐이라 그걸로 충분하다. 먼 축(칸 차이가 큰 쪽)을 먼저
-// 시도하고, 막혀 있으면 다른 축을 시도하고, 둘 다 막히면 이번 박자는 쉰다.
+// 두 마리 이상 적은 칸으로만 간다. 한 마리 차이에도 가면 옮긴 쪽이 다시 붐벼서 둘이 계속 자리를
+// 바꾼다. 위아래가 다 되면 더 적은 칸으로, 같으면 위로 간다.
 //
-// 몬스터를 id 순서로 하나씩 처리하고, 앞 몬스터가 옮긴 자리를 뒤 몬스터가 본다.
-// 그래서 같은 칸에 둘이 서는 일이 없다.
-function chaseStep(state) {
+// 플레이어의 좌우(대각선 구석 포함)에 선 몬스터만, 위아래로만 비킨다. 사방으로 퍼지면 Brutal Swing(앞쪽
+// 범위)이 일부만 맞힌다. 바로 위나 아래에 뭉친 몬스터는 거리 1인 위아래 칸이 없어서 저절로 그대로다 —
+// 구석을 거쳐 좌우로 새게 하면 대상에 따라 한 마리만 맞았다(2026-11-30 시뮬레이션).
+//
+// id 순서로 하나씩 처리하고 앞 몬스터가 옮긴 자리를 뒤 몬스터가 본다. 그래야 여럿이 같은 빈 칸으로
+// 한꺼번에 몰리지 않는다. 어그로는 묻지 않는다 — 거리 1이면 같은 틱에 이미 붙어 있다. 거리 1을 벗어나지 않으므로 공격 사거리와 회전베기에는 영향이 없다.
+function spreadStep(state) {
   const { player } = state;
   let monsters = state.monsters;
+  const crowd = (x, y) => monsters.filter((m) => m.x === x && m.y === y).length;
 
-  for (let i = 0; i < monsters.length; i++) {
-    const monster = monsters[i];
-    if (!monster.aggro || distanceBetween(monster, player) <= MELEE_RANGE) continue;
+  for (const { id } of state.monsters) {
+    const monster = monsters.find((m) => m.id === id);
+    const { x, y } = monster;
+    if (distanceBetween(monster, player) !== 1) continue;
 
-    const dx = player.x - monster.x;
-    const dy = player.y - monster.y;
-    const sideways = { x: monster.x + Math.sign(dx), y: monster.y };
-    const forward = { x: monster.x, y: monster.y + Math.sign(dy) };
-    const candidates = Math.abs(dx) >= Math.abs(dy) ? [sideways, forward] : [forward, sideways];
-
-    // 칸 차이가 0인 축은 제자리를 가리키므로 건너뛴다.
-    const target = candidates.find(
-      (c) => (c.x !== monster.x || c.y !== monster.y) && isOpenForMonster(monsters, c.x, c.y),
-    );
-    if (!target) continue;
-
-    monsters = monsters.map((m, j) => (j === i ? { ...m, x: target.x, y: target.y } : m));
+    let best = null;
+    for (const c of [{ x, y: y - 1 }, { x, y: y + 1 }]) {
+      if (!isInsideCorridor(c.x, c.y) || distanceBetween(c, player) !== 1) continue;
+      if (crowd(c.x, c.y) > crowd(x, y) - 2) continue;
+      if (best === null || crowd(c.x, c.y) < crowd(best.x, best.y)) best = c;
+    }
+    if (best) monsters = monsters.map((m) => (m.id === id ? { ...m, ...best } : m));
   }
 
   return { ...state, monsters };
@@ -433,6 +450,23 @@ function nearestAggroedId(monsters, player) {
     if (closer || tiedButEarlier) best = m;
   }
   return best === null ? null : best.id;
+}
+
+
+// Tab: 대상을 다음 몬스터로 넘긴다. 대상이 없으면 플레이어에게 가장 가까운 몬스터를 고르고, 있으면
+// 가까운 순서로 그다음 몬스터를, 마지막이면 다시 가장 가까운 몬스터를 고른다. 거리가 같으면 id가
+// 낮은 쪽이 먼저다(배열이 id 순이고 sort가 동률의 순서를 바꾸지 않는다).
+//
+// 화면에 보이는 반폭(TAB_RANGE) 안만 돈다. 어그로는 보지 않는다 — WoW처럼 아직 안 싸우는 팩도
+// 고를 수 있고, 고르기만 해서는 깨우지 않는다. 안에 아무도 없으면 대상을 그대로 둔다.
+function cycleTarget(state) {
+  const near = state.monsters.filter((m) => distanceBetween(m, state.player) <= TAB_RANGE);
+  if (near.length === 0) return state;
+
+  near.sort((a, b) => distanceBetween(a, state.player) - distanceBetween(b, state.player));
+  // 지금 대상이 목록에 없으면 findIndex가 -1이라 0번(가장 가까운 몬스터)이 된다.
+  const current = near.findIndex((m) => m.id === state.targetId);
+  return { ...state, targetId: near[(current + 1) % near.length].id };
 }
 
 
@@ -546,7 +580,8 @@ function castSkill(state, skillId) {
 }
 
 
-// 칸 (x, y)가 플레이어의 Brutal Swing 범위(바라보는 방향의 6칸) 안인가. 앞 방향 벡터(fwd)로 "앞으로
+// 칸 (x, y)가 플레이어의 Brutal Swing 범위(바라보는 방향의 6칸 + 내 칸) 안인가. 내 칸이 들어가는
+// 이유: 플레이어가 몬스터를 통과해 걸을 수 있어서, 빼면 몸이 겹친 적만 안 맞는다. 앞 방향 벡터(fwd)로 "앞으로
 // 몇 칸"(depth)과 "옆으로 몇 칸"(side)을 구한다: 방향이 위·아래·좌·우 어느 쪽이든 같은 식이다.
 // 화면이 범위를 칠할 때도 이 함수를 써서, 그려진 칸과 실제로 맞는 칸이 어긋나지 않게 한다.
 export function inSwingArea(player, x, y) {
@@ -555,7 +590,22 @@ export function inSwingArea(player, x, y) {
   const ry = y - player.y;
   const depth = rx * fwd.dx + ry * fwd.dy;
   const side = Math.abs(rx * fwd.dy - ry * fwd.dx);
+  if (depth === 0 && side === 0) return true;
   return depth >= 1 && depth <= SWING_ROWS && side <= SWING_HALF_WIDTH;
+}
+
+
+// Brutal Swing을 쓸 때 플레이어가 돌아볼 방향. 통과해 걸으면 방향키가 "제자리에서 돌기"로 쓰일 수
+// 없어서(눌린 방향으로 걸어 버린다), 스킬이 대상 쪽으로 돌려 준다.
+//
+// 대상이 이미 범위 안이면(내 칸 포함) 돌지 않는다 — 일부러 맞춘 방향을 스킬이 바꾸지 않게 하려는
+// 것이다. 아니면 칸 차이가 큰 축으로, 같으면 가로로 돈다.
+function facingToward(player, target) {
+  if (inSwingArea(player, target.x, target.y)) return player.facing;
+  const dx = target.x - player.x;
+  const dy = target.y - player.y;
+  if (Math.abs(dx) >= Math.abs(dy)) return dx > 0 ? 'right' : 'left';
+  return dy > 0 ? 'down' : 'up';
 }
 
 
@@ -578,10 +628,16 @@ function swingTargets(state) {
 // 광역 스킬을 쓴다. 대상 선택도 사거리 검사도 없다(범위가 곧 사거리): 아무도 못 맞혀도 발동하고
 // GCD를 쓴다(헛스윙). 맞힌 한 명마다 분노를 쌓는다. 죽인 몬스터도 맞힌 수에 센다.
 // 헛스윙도 cast는 남긴다 — 아무도 안 맞아도 휘두르는 이펙트는 그려야 하기 때문이다(WoW의 SPELL_CAST_SUCCESS).
+//
+// 맞힐 대상을 고르기 전에 선택한 대상 쪽으로 돈다. 대상이 없으면 보던 방향 그대로다.
 function castAreaSkill(state, skill, skillId) {
-  const hit = swingTargets(state);
+  const target = state.monsters.find((m) => m.id === state.targetId);
+  const turned = target
+    ? { ...state, player: { ...state.player, facing: facingToward(state.player, target) } }
+    : state;
+  const hit = swingTargets(turned);
 
-  let next = record(state, { type: 'cast', source: 'player', ability: skillId });
+  let next = record(turned, { type: 'cast', source: 'player', ability: skillId });
   for (const monster of hit) next = damageMonster(next, monster, skill.damage, skillId);
 
   return {
@@ -762,7 +818,7 @@ function queuedSkillStep(state) {
 // 몬스터 공격이 플레이어 공격보다 먼저라서, 죽어 가는 몬스터도 마지막 한 대는 때리고 간다.
 function advanceCombat(state) {
   const pulled = regenStep(pullPacks(state));
-  const chased = pulled.tick % MOVE_TICKS === 0 ? chaseStep(pulled) : pulled;
+  const chased = pulled.tick % MOVE_TICKS === 0 ? spreadStep(chaseStep(pulled)) : pulled;
   return playerAttackStep(queuedSkillStep(bleedStep(channelStep(attackStep(chased)))));
 }
 
@@ -791,6 +847,10 @@ export function combatReducer(state, action) {
     case 'selectTarget':
       if (!state.monsters.some((m) => m.id === action.monsterId)) return state;
       return { ...state, targetId: state.targetId === action.monsterId ? null : action.monsterId };
+
+    // Tab. 대상을 가까운 순서로 다음 몬스터로 넘긴다.
+    case 'cycleTarget':
+      return cycleTarget(state);
 
     // 스킬 키. GCD가 끝나 있으면 바로 쓰고, 끝나기 QUEUE_WINDOW_TICKS 안이면 기억해 두었다가
     // 끝나는 틱에 쓴다(마지막에 누른 것이 이긴다). 그보다 일찍 누른 입력은 버린다. 모르는 스킬 id는

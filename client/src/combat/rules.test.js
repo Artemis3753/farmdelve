@@ -196,7 +196,7 @@ describe('combatReducer — movement (seam B)', () => {
     expect(runTicks(atRightEnd, 1).player).toEqual({ x: 89, y: 4, facing: 'right' })
   })
 
-  test('B4: a monster blocks the tile, the player turns, and the step is not spent', () => {
+  test('B4: a monster does not block the player — a held step lands on its tile', () => {
     // 1번 팩의 첫 마리가 (10, 4)에 선다. 플레이어를 그 바로 위 (10, 3)에 놓고 아래로 민다.
     const base = createInitialState(MONSTERS, [
       { packNumber: 1, monsterTemplateId: 1, amount: 1 },
@@ -209,9 +209,9 @@ describe('combatReducer — movement (seam B)', () => {
 
     const after = runTicks(pushing, 1)
 
-    expect(after.player).toEqual({ x: 10, y: 3, facing: 'down' })
-    // 걸음을 쓰지 않았으니 다음 걸음 시각이 그대로여야 몬스터가 비키는 즉시 움직인다.
-    expect(after.nextMoveTick).toBe(pushing.nextMoveTick)
+    // 걸음을 썼으므로 다음 걸음은 5틱 뒤(틱 1 + 5)다.
+    expect(after.player).toEqual({ x: 10, y: 4, facing: 'down' })
+    expect(after.nextMoveTick).toBe(6)
   })
 
   test('B5: the direction pressed last wins', () => {
@@ -347,7 +347,7 @@ describe('combatReducer — movement (seam B)', () => {
     expect(tap(runTicks(first, 5), 'right').player.x).toBe(2)
   })
 
-  test('B10: pressing toward a monster turns the player and does not spend the step', () => {
+  test('B10: pressing toward a monster steps onto its tile at once', () => {
     // B4와 같은 배치: 몬스터가 (10, 4), 플레이어가 그 바로 위 (10, 3).
     const base = createInitialState(MONSTERS, [
       { packNumber: 1, monsterTemplateId: 1, amount: 1 },
@@ -356,8 +356,8 @@ describe('combatReducer — movement (seam B)', () => {
 
     const pressed = combatReducer(beside, { type: 'moveStart', direction: 'down' })
 
-    expect(pressed.player).toEqual({ x: 10, y: 3, facing: 'down' })
-    expect(pressed.nextMoveTick).toBe(beside.nextMoveTick)
+    expect(pressed.player).toEqual({ x: 10, y: 4, facing: 'down' })
+    expect(pressed.nextMoveTick).toBe(5)
   })
 })
 
@@ -454,17 +454,9 @@ describe('combatReducer — aggro and chase (seam C)', () => {
     expect(diagonal.monsters[0]).toMatchObject({ x: 10, y: 4, aggro: true })
   })
 
-  test('C7: chasing monsters never share a tile with each other or with the player', () => {
-    const chased = runTicks(packOneWithPlayerAt(4, 5, 4), 100)
-
-    const cells = cellsOf(chased)
-    expect(cells).toHaveLength(4)
-    expect(new Set(cells).size).toBe(4)
-    expect(cells).not.toContain(`${chased.player.x},${chased.player.y}`)
-
+  test('C7: chasing monsters may share a tile, but never step onto the player', () => {
     // 두 몬스터가 같은 칸을 동시에 노리는 배치. 플레이어가 (0, 0)이면 (6, 5)는 가로로,
-    // (5, 6)은 세로로 한 걸음 가서 둘 다 (5, 5)에 닿으려 한다. 먼저 간 쪽이 차지하고
-    // 뒤따르는 쪽은 비켜서야 한다. 틱 4에서 한 번 더 흘리면 틱 5(추격 박자)다.
+    // (5, 6)은 세로로 한 걸음 가서 둘 다 (5, 5)에 닿는다. 틱 4에서 한 번 더 흘리면 추격 박자(틱 5)다.
     const two = packOneWithPlayerAt(2, 0, 0)
     const converging = {
       ...two,
@@ -475,9 +467,12 @@ describe('combatReducer — aggro and chase (seam C)', () => {
       ],
     }
 
-    const after = combatReducer(converging, { type: 'tick' })
+    expect(cellsOf(combatReducer(converging, { type: 'tick' }))).toEqual(['5,5', '5,5'])
 
-    expect(new Set(cellsOf(after)).size).toBe(2)
+    // 네 마리가 플레이어에게 붙을 때까지 쫓아도 플레이어 칸에는 서지 않는다.
+    const chased = runTicks(packOneWithPlayerAt(4, 5, 4), 100)
+    expect(cellsOf(chased)).not.toContain('5,4')
+    for (const m of chased.monsters) expect(distance(m, chased.player)).toBe(1)
   })
 })
 
@@ -1109,8 +1104,9 @@ describe('combatReducer — skills, Rage and the GCD (seam F)', () => {
   })
 
   test('F23: a swing with nobody in the area still happens — no damage, no Rage, and the GCD is spent', () => {
-    // 대상(바로 옆 (5, 3))은 범위 밖이다. 휘두르면 아무도 안 맞지만 GCD는 간다.
-    const state = { ...swingWith([{ x: 5, y: 3 }], { targetId: 0 }), rage: 20 }
+    // 대상이 (5, 1)로 세 칸 위다. 휘두르면 위로 돌지만 범위(앞 2칸) 밖이라 아무도 안 맞고 GCD는 간다.
+    // (바로 옆의 대상은 자동 회전으로 맞으므로 헛스윙이 되지 않는다.)
+    const state = { ...swingWith([{ x: 5, y: 1 }], { targetId: 0 }), rage: 20 }
 
     const whiffed = castSwing(state)
     expect(whiffed.monsters[0].hp).toBe(1000)
@@ -1261,14 +1257,14 @@ describe('combatReducer — Whirling Slash channel (seam G)', () => {
   })
 
   test('G4: every enemy within range 1 is hit, diagonals included, with no cap — and one at range 2 is not', () => {
-    // 플레이어(5, 4)를 8칸이 둘러싸고, 바깥(7, 4)에 한 마리가 더 있다. 둘러싼 8칸이 꽉 차서 바깥
-    // 적은 사거리 안으로 들어오지 못한다.
+    // 플레이어(5, 4)를 8칸이 둘러싸고, 바깥(8, 4)에 한 마리가 더 있다. 몬스터끼리 막지 않으므로
+    // 거리 3에서 시작해야 첫 채널 틱(7) 때 거리 2다(추격은 틱 5에 한 칸).
     const ring = [
       { x: 4, y: 3 }, { x: 5, y: 3 }, { x: 6, y: 3 },
       { x: 4, y: 4 },                 { x: 6, y: 4 },
       { x: 4, y: 5 }, { x: 5, y: 5 }, { x: 6, y: 5 },
     ]
-    const state = spinWith([...ring, { x: 7, y: 4 }], { rage: 10 })
+    const state = spinWith([...ring, { x: 8, y: 4 }], { rage: 10 })
 
     const after = runTicks(castSpin(state), 7)
 
@@ -2087,5 +2083,216 @@ describe('combatReducer — cooldowns: Market Price Rage and Tilling (seam L)', 
     expect(tilled.events.at(-1)).toEqual({ seq: 1, type: 'cast', source: 'player', ability: 'tilling' })
 
     expect(useTilling(tilled).events).toHaveLength(2)
+  })
+})
+
+
+// 겹침·통과·자동 회전·Tab(2026-11-30 합의). 몬스터끼리도 플레이어도 서로 막지 않고, Brutal Swing은
+// 선택한 대상 쪽으로 돌면서 내 칸의 적도 맞힌다. 플레이어는 (5, 4)에 서고 시작 방향은 오른쪽이다.
+// 피해는 방어력 0인 쥐 기준 40이다.
+describe('combatReducer — sharing tiles, auto-facing and Tab (seam M)', () => {
+  test('M1: the player walks straight through a monster and out the other side', () => {
+    // 몬스터 (6, 4). 오른쪽으로 두 걸음이면 (7, 4)이고, 몬스터는 플레이어와 거리 1이라 제자리다.
+    const state = { ...swingWith([{ x: 6, y: 4 }]), heldDirection: 'right' }
+
+    const after = runTicks(state, 6)
+
+    expect(after.player).toEqual({ x: 7, y: 4, facing: 'right' })
+    expect(cellsOf(after)).toEqual(['6,4'])
+  })
+
+  test('M2: the corridor ends still block, and turn the player without spending the step', () => {
+    const edge = { ...emptyCorridor(), player: { x: 0, y: 0, facing: 'right' } }
+
+    const up = combatReducer(edge, { type: 'moveStart', direction: 'up' })
+
+    expect(up.player).toEqual({ x: 0, y: 0, facing: 'up' })
+    expect(up.nextMoveTick).toBe(0)
+
+    // 세로 9칸이라 마지막 줄은 y = 8이다.
+    const bottom = { ...edge, player: { x: 0, y: 8, facing: 'right' } }
+    const down = combatReducer(bottom, { type: 'moveStart', direction: 'down' })
+    expect(down.player).toEqual({ x: 0, y: 8, facing: 'down' })
+  })
+
+  test('M3: a monster on the player\'s tile can attack and be attacked', () => {
+    // 같은 칸(거리 0). 몬스터는 틱 1에 때리고(10), 자동공격도 첫 틱에 나간다(40).
+    const state = {
+      ...swingWith([{ x: 5, y: 4, nextAttackTick: 0 }], { targetId: 0 }),
+      nextPlayerAttackTick: 0,
+    }
+
+    const after = runTicks(state, 1)
+
+    expect(after.playerHp).toBe(1990)
+    expect(hpsOf(after)).toEqual([960])
+  })
+
+  test('M4: a whole pile is hit by the channel with no cap', () => {
+    // 여섯 마리가 (6, 4) 한 칸에 겹친다. 1c 채널의 틱 하나(90)가 모두를 맞힌다.
+    const pile = Array.from({ length: 6 }, () => ({ x: 6, y: 4 }))
+
+    const after = runTicks(castSpin(spinWith(pile, { rage: 10 })), 7)
+
+    expect(hpsOf(after)).toEqual([910, 910, 910, 910, 910, 910])
+  })
+
+  test('M5: Brutal Swing keeps its cap of five on a pile, target first, then the lower ids', () => {
+    // 일곱 마리가 (6, 4) 한 칸에 겹쳐서 거리가 모두 같다. 대상 6번이 먼저, 나머지는 id 0~3.
+    const pile = Array.from({ length: 7 }, () => ({ x: 6, y: 4 }))
+
+    const after = castSwing(swingWith(pile, { targetId: 6 }))
+
+    expect(hpsOf(after)).toEqual([960, 960, 960, 960, 1000, 1000, 960])
+  })
+
+  test('M6: Brutal Swing hits a monster on the player\'s own tile, whichever way the player faces', () => {
+    for (const facing of ['up', 'down', 'left', 'right']) {
+      expect(hpsOf(castSwing(swingWith([{ x: 5, y: 4 }], { facing })))).toEqual([960])
+    }
+  })
+
+  test('M7: Brutal Swing turns to a target behind, left, above and below, and hits it', () => {
+    for (const [x, y, facing] of [[4, 4, 'left'], [5, 3, 'up'], [5, 5, 'down']]) {
+      const after = castSwing(swingWith([{ x, y }], { targetId: 0 }))
+      expect(after.player).toEqual({ x: 5, y: 4, facing })
+      expect(hpsOf(after)).toEqual([960])
+    }
+
+    // 왼쪽을 보다가 오른쪽 대상으로도 돈다.
+    const right = castSwing(swingWith([{ x: 6, y: 4 }], { targetId: 0, facing: 'left' }))
+    expect(right.player.facing).toBe('right')
+  })
+
+  test('M8: the larger axis decides, and a tie goes sideways', () => {
+    // (3, 3): 가로 2, 세로 1 → 왼쪽. (4, 6): 가로 1, 세로 2 → 아래. (4, 3): 1과 1 → 왼쪽.
+    const facingAfter = (x, y) => castSwing(swingWith([{ x, y }], { targetId: 0 })).player.facing
+
+    expect(facingAfter(3, 3)).toBe('left')
+    expect(facingAfter(4, 6)).toBe('down')
+    expect(facingAfter(4, 3)).toBe('left')
+  })
+
+  test('M9: a target already in the area, or on the player\'s tile, does not turn the player', () => {
+    // 아래를 보는데 대상 (6, 5)는 아래 범위의 구석이다. 칸 차이만 보면 동률이라 오른쪽이지만 돌지 않는다.
+    expect(castSwing(swingWith([{ x: 6, y: 5 }], { facing: 'down', targetId: 0 })).player.facing).toBe('down')
+    expect(castSwing(swingWith([{ x: 5, y: 4 }], { facing: 'up', targetId: 0 })).player.facing).toBe('up')
+  })
+
+  test('M10: with no target the swing keeps its direction, and other skills never turn the player', () => {
+    const noTarget = castSwing(swingWith([{ x: 4, y: 4 }]))
+    expect(noTarget.player.facing).toBe('right')
+    expect(hpsOf(noTarget)).toEqual([1000])
+
+    const furious = castFurious(swingWith([{ x: 4, y: 4 }], { targetId: 0 }))
+    expect(furious.player.facing).toBe('right')
+  })
+
+  test('M11: Tab picks the nearest first, then the next nearest, then wraps; ties go to the lower id', () => {
+    // 거리: 0번 3, 1번 1, 2번 2, 3번 2.
+    const state = swingWith([{ x: 8, y: 4 }, { x: 6, y: 4 }, { x: 7, y: 5 }, { x: 5, y: 6 }])
+    const tab = (s) => combatReducer(s, { type: 'cycleTarget' })
+
+    const picked = []
+    let next = state
+    for (let i = 0; i < 5; i++) {
+      next = tab(next)
+      picked.push(next.targetId)
+    }
+    expect(picked).toEqual([1, 2, 3, 0, 1])
+  })
+
+  test('M12: Tab ignores aggro, reaches 8 tiles and no farther, and starts over from a far target', () => {
+    const tab = (s) => combatReducer(s, { type: 'cycleTarget' })
+    // 거리 8인 잠든 몬스터는 골라지고, 깨어나지 않는다.
+    const asleep = tab(swingWith([{ x: 13, y: 4, aggro: false }]))
+    expect(asleep.targetId).toBe(0)
+    expect(asleep.monsters[0].aggro).toBe(false)
+
+    // 거리 9뿐이면 아무 일도 없다(같은 객체).
+    const far = swingWith([{ x: 14, y: 4 }])
+    expect(tab(far)).toBe(far)
+
+    // 지금 대상(0번)이 거리 9 밖이면 처음부터, 즉 가장 가까운 몬스터를 고른다.
+    expect(tab(swingWith([{ x: 14, y: 4 }, { x: 8, y: 4 }, { x: 6, y: 4 }], { targetId: 0 })).targetId).toBe(2)
+  })
+
+  test('M13: a chaser on an exact diagonal steps sideways first', () => {
+    // 플레이어 (5, 4), 몬스터 (8, 7): 가로 3, 세로 3. 추격 박자(틱 5)에 가로로 한 칸.
+    const after = runTicks(swingWith([{ x: 8, y: 7 }]), 5)
+
+    expect(cellsOf(after)).toEqual(['7,7'])
+  })
+})
+
+
+// 겹친 몬스터가 옆 칸으로 비켜서는 규칙(2026-11-30 합의). 플레이어 (5, 4)의 좌우에 겹친 몬스터가 추격 박자(5틱)마다
+// 두 마리 이상 적은 위아래 칸으로 한 칸 간다. 거리 1을 벗어나지 않는다.
+describe('combatReducer — spreading out (seam N)', () => {
+  const pileAt = (n, x, y, extra = {}) =>
+    swingWith(Array.from({ length: n }, () => ({ x, y, ...extra })))
+
+  test('N1: a pile beside the player thins out to at most two of four, keeping range 1', () => {
+    const after = runTicks(pileAt(4, 6, 4), 5)
+
+    // 네 마리 → 위로 하나(id 0), 아래로 하나(id 1), 나머지 둘은 제자리(위아래와 한 마리 차이).
+    expect(cellsOf(after)).toEqual(['6,3', '6,5', '6,4', '6,4'])
+    for (const m of after.monsters) expect(distance(m, after.player)).toBe(1)
+  })
+
+  test('N2: a difference of one does not move anyone, so a settled pile stays still', () => {
+    const settled = runTicks(pileAt(4, 6, 4), 5)
+    expect(cellsOf(runTicks(settled, 50))).toEqual(cellsOf(settled))
+
+    // 위 칸에 한 마리, 가운데 두 마리: 아래 칸은 비었지만 위는 한 마리 차이라 안 간다. 아래로는 간다.
+    const state = swingWith([{ x: 6, y: 3 }, { x: 6, y: 4 }, { x: 6, y: 4 }])
+    expect(cellsOf(runTicks(state, 5))).toEqual(['6,3', '6,5', '6,4'])
+  })
+
+  test('N3: moves happen only on the chase beat, one tile at a time', () => {
+    const state = pileAt(4, 6, 4)
+    expect(cellsOf(runTicks(state, 4))).toEqual(['6,4', '6,4', '6,4', '6,4'])
+  })
+
+  test('N4: a pile on the left or on a corner spreads along the same side only', () => {
+    expect(cellsOf(runTicks(pileAt(4, 4, 4), 5))).toEqual(['4,3', '4,5', '4,4', '4,4'])
+
+    // 구석 (6, 5): 같은 줄의 (6, 4)로만 간다. (5, 5)로는 새지 않는다.
+    expect(cellsOf(runTicks(pileAt(2, 6, 5), 5))).toEqual(['6,4', '6,5'])
+  })
+
+  test('N5: a pile straight above, straight below, or on the player\'s tile stays put', () => {
+    for (const [x, y] of [[5, 3], [5, 5], [5, 4]]) {
+      expect(new Set(cellsOf(runTicks(pileAt(5, x, y), 20)))).toEqual(new Set([`${x},${y}`]))
+    }
+  })
+
+  test('N6: a pile in range 1 at the corridor edge never leaves the corridor', () => {
+    const top = pileAt(4, 6, 0)
+    const after = runTicks({ ...top, player: { x: 5, y: 0, facing: 'right' } }, 20)
+
+    for (const m of after.monsters) expect(m.y).toBeGreaterThanOrEqual(0)
+    expect(cellsOf(after).filter((c) => c === '6,1')).toHaveLength(2)
+  })
+
+  test('N7: monsters farther than one tile do not spread', () => {
+    // 거리 3에서 겹쳐 쫓아오는 둘: 틱 5에 거리 2, 틱 10에 거리 1이 되고 그 박자에 비켜선다.
+    const chasing = pileAt(2, 8, 4)
+    expect(cellsOf(runTicks(chasing, 5))).toEqual(['7,4', '7,4'])
+    expect(new Set(cellsOf(runTicks(chasing, 10))).size).toBe(2)
+  })
+
+  test('N8: spreading keeps every monster of a side pile inside Brutal Swing', () => {
+    const after = castSwing({ ...runTicks(pileAt(5, 6, 4), 10), targetId: 0, gcdReadyTick: 0 })
+    expect(hpsOf(after)).toEqual([960, 960, 960, 960, 960])
+  })
+
+  test('N9: the more crowded neighbor loses — each step goes to the emptier side', () => {
+    // 위에 두 마리, 아래에 한 마리, 가운데 네 마리. 가운데의 첫 마리(id 3)는 아래로 간다.
+    const state = swingWith([
+      { x: 6, y: 3 }, { x: 6, y: 3 }, { x: 6, y: 5 },
+      { x: 6, y: 4 }, { x: 6, y: 4 }, { x: 6, y: 4 }, { x: 6, y: 4 },
+    ])
+    expect(cellsOf(runTicks(state, 5))[3]).toBe('6,5')
   })
 })
