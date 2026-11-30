@@ -383,14 +383,19 @@ button.plot:enabled:hover {
   margin-bottom: 16px;
 }
 
-/* 복도와 이펙트 canvas를 겹치는 틀. canvas가 이 틀의 왼쪽 위(= 복도의 왼쪽 위)에 붙는다. */
+/* 복도와 이펙트 canvas를 겹치는 틀. canvas가 이 틀의 왼쪽 위(= 복도의 왼쪽 위)에 붙는다. isolation은
+   아래 z-index들을 이 틀 안에 가둔다 — 없으면 복도의 숫자가 페이지 전체와 겨루게 된다. 틀 안의 순서는
+   칸(없음) < 몬스터 막대(1) < 대상 막대(2) < 내 막대(3) < 이펙트(4)다. */
 .corridor-frame {
   position: relative;
+  isolation: isolate;
 }
 
-/* 이펙트 층. 클릭은 그대로 아래 칸이 받아야 해서 마우스 입력을 통과시킨다. */
+/* 이펙트 층. 클릭은 그대로 아래 칸이 받아야 해서 마우스 입력을 통과시킨다. 쌓인 막대가 칸보다 위로
+   올라왔으므로, 피해 숫자가 막대에 가리지 않게 그보다도 위에 둔다. */
 .effect-layer {
   position: absolute;
+  z-index: 4;
   top: 0;
   left: 0;
   pointer-events: none;
@@ -413,8 +418,8 @@ button.plot:enabled:hover {
 /* 몬스터·플레이어 칸 위쪽의 작은 체력 막대. 팩 그림(18×4)을 정확히 2배(36×8)로 그린다 — 칸(48px)이
    그림의 3배 기준이라 3배(54px)는 칸보다 넓고, 정수배가 아니면 픽셀이 뭉개진다. 가로 가운데는
    left 50%에서 막대 폭의 절반을 빼서 맞춘다(transform을 쓰면 소수 픽셀에 걸릴 수 있다). 바탕은 빈
-   막대 그림이고, 그 위에 .mini-hp-fill이 찬 만큼만 겹친다. 막대를 눌러도 클릭은 칸으로 내려가야
-   대상 선택이 되므로 마우스 입력을 통과시킨다. */
+   막대 그림이고, 그 위에 .mini-hp-fill이 찬 만큼만 겹친다. 내 막대는 누를 일이 없어 마우스
+   입력을 통과시키고, 몬스터 막대는 .monster-bar가 다시 받는다. */
 .mini-hp {
   position: absolute;
   top: 2px;
@@ -440,6 +445,78 @@ button.plot:enabled:hover {
   filter: hue-rotate(95deg) saturate(1.4) brightness(1.6);
 }
 
+/* 아래 칸에 몬스터가 여럿이면 막대가 이 칸까지 올라온다. 내 체력은 가려지면 안 되므로 그 위에 그린다. */
+.mini-hp-player {
+  z-index: 3;
+}
+
+/* 몬스터 막대. 위로 쌓이면 윗칸과 겹치는데, 칸은 뒤에 나온 것이 위에 그려지므로 z-index가 없으면 같은
+   줄의 다음 칸에 가린다. 막대 하나하나가 클릭 대상이다. 세로 위치(top)는 MonsterStack.jsx가 넘긴다. */
+.monster-bar {
+  z-index: 1;
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+/* 쌓인 막대 중 대상. 막대가 붉고 막대 그림의 틀은 검어서, 붉은색은 막대에 묻히고 검정은 밝은 테마에서
+   틀에 묻힌다. 그래서 두 테마에서 모두 떨어져 보이는 파랑을 쓴다. 테두리가 위아래 막대에 가리지 않게 한 단계 위에 둔다. */
+.monster-bar-target {
+  z-index: 2;
+  outline: 2px solid #2F8CFF;
+}
+
+/* 쌓인 막대 중 출혈. 칸의 출혈 점(.tile-bleed)과 같은 색·크기이고, 체력을 가리지 않게 막대 바깥에 둔다. */
+.monster-bar-bleed::after {
+  content: '';
+  position: absolute;
+  top: 1px;
+  right: -8px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #E0162B;
+}
+
+/* 몬스터의 몸이 서는 층. 흐름에서 빼서(absolute) 같은 칸의 플레이어 아이콘을 옆으로 밀지 않게 하고, 모두
+   같은 격자 칸에 겹쳐 가운데에 둔 뒤 left로 비켜 세운다. 층 자체는 칸을 덮으므로 클릭을 통과시킨다. */
+.monster-bodies {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.monster-body {
+  grid-area: 1 / 1;
+  position: relative;
+  pointer-events: auto;
+}
+
+/* 겹친 글자끼리, 또는 플레이어 아이콘과 겹친 글자는 바탕색 테두리를 둘러 따로 읽히게 한다. */
+.monster-body-crowded {
+  text-shadow: 1px 0 var(--bg), -1px 0 var(--bg), 0 1px var(--bg), 0 -1px var(--bg);
+}
+
+/* 플레이어와 같은 칸이면 얼굴을 덮지 않게 칸 바닥에 붙어 선다. 줄 높이를 줄이지 않으면 글자 아래의 빈
+   공간 때문에 얼굴 한가운데까지 올라온다. */
+.monster-bodies-shared {
+  align-items: end;
+  line-height: 1;
+}
+
+/* 복도 맨 윗줄에 쌓인 막대는 위의 글자 줄까지 올라온다. 체력 숫자와 Try again 버튼이 막대에 가리지 않게
+   그 위에 둔다. 헤더는 누를 것이 없으므로 클릭을 통과시켜서 겹친 막대도 고를 수 있다. */
+.dungeon-header,
+.defeat {
+  position: relative;
+  z-index: 1;
+}
+
+.dungeon-header {
+  pointer-events: none;
+}
+
 /* 복도 밖. 칸은 자리를 차지한 채 안 보이게만 한다 — 지워버리면 뒤의 칸들이
    당겨져서 플레이어가 가운데에서 밀려난다. */
 .tile-void {
@@ -461,7 +538,7 @@ button.plot:enabled:hover {
   cursor: pointer;
 }
 
-/* Brutal Swing이 닿는 6칸. 점선 테두리만 둘러서 몬스터·플레이어 칸의 색을 가리지 않는다. */
+/* Brutal Swing이 닿는 칸(앞 6칸과 내 칸). 점선 테두리만 둘러서 몬스터·플레이어 칸의 색을 가리지 않는다. */
 .tile-swing {
   outline: 1px dashed var(--accent-border);
   outline-offset: -3px;

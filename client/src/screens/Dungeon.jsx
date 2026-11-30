@@ -10,6 +10,7 @@ import { useEffect, useReducer, useState } from 'react'
 import Icon from '../components/Icon.jsx'
 import EffectLayer from '../components/EffectLayer.jsx'
 import Leaderboard from '../components/Leaderboard.jsx'
+import MonsterStack, { MiniHpBar } from '../components/MonsterStack.jsx'
 import { mergeStack } from '../stacks.js'
 import {
   combatReducer,
@@ -77,25 +78,6 @@ const SKILL_ICONS = {
 // 0.1초가 남아도 1로 보이고, 다 끝나는 틱에 숫자가 사라진다(WoW 액션바 숫자와 같은 방식).
 function secondsLeft(tick, untilTick) {
   return Math.ceil((untilTick - tick) / TICKS_PER_SECOND)
-}
-
-// 체력 → 막대가 찰 비율(0~100%). 최대치는 부르는 쪽이 넘긴다 — 몬스터는 템플릿, 플레이어는 상태에
-// 있어서 사는 곳이 다르다. 0과 100 사이로 자르는 것은 규칙이 바뀌어 체력이 잠깐 음수나 최대치를
-// 넘더라도 막대가 틀 밖으로 삐져나가지 않게 하려는 안전장치다.
-function hpPercent(hp, max) {
-  return Math.min(100, Math.max(0, (hp / max) * 100))
-}
-
-// 칸 위쪽의 작은 체력 막대. 바탕(빈 막대)을 깔고 그 위에 빨간 막대를 비율만큼만 보이게 잘라 얹는다.
-// 빨간 막대를 줄여 그리지 않고 "잘라서" 보이는 폭만 바꾸는 이유: 그림을 가로로 눌러 버리면 픽셀이
-// 정수배가 아니게 되어 뭉개지고, 오른쪽 끝의 테두리 픽셀까지 같이 줄어든다. 잘라 내면 그림은 늘 같은
-// 2배 크기 그대로이고 끝만 가려진다. 크기와 그림은 game.css가 맡고, 여기는 비율만 넘긴다.
-function MiniHpBar({ hp, max, player = false }) {
-  return (
-    <div className={player ? 'mini-hp mini-hp-player' : 'mini-hp'}>
-      <div className="mini-hp-fill" style={{ width: `${hpPercent(hp, max)}%` }} />
-    </div>
-  )
 }
 
 // 키 → 스킬 id. 방향 키와 같은 이유로 event.code(Digit1)를 쓴다. 키 재설정은 이 표를 바꾸는
@@ -199,11 +181,22 @@ function DungeonRun({ templates, run, nickname, onLeave, onRetry, onPlayerChange
   // 규칙서에 알리기만 한다. 실제로 걷는 것은 위의 틱이다.
   //
   // 클리어하거나 죽으면 리스너를 뗀다(틱 타이머와 같은 조건). 클리어 화면에는 이름 입력칸이
-  // 있는데, 리스너가 남아 있으면 1~6과 WASD의 기본 동작을 막아서 그 글자들을 칠 수 없다.
+  // 있는데, 리스너가 남아 있으면 1~6과 WASD의 기본 동작을 막아서 그 글자들을 칠 수 없다(Tab으로
+  // 칸을 옮길 수도 없다).
   useEffect(() => {
     if (state.cleared || state.defeated) return
 
     function handleKeyDown(event) {
+      // Tab: 다음 몬스터를 대상으로. 기본 동작(다음 버튼으로 포커스 이동)을 막지 않으면 전투 중에 포커스가
+      // Abandon run으로 옮겨 가서, 스페이스나 엔터 한 번에 런이 끝날 수 있다. 꾹 누르면 대상이 빠르게
+      // 돌아 원하는 몬스터에서 멈출 수 없으므로 반복 입력은 거른다.
+      if (event.code === 'Tab') {
+        event.preventDefault()
+        if (event.repeat) return
+        dispatch({ type: 'cycleTarget' })
+        return
+      }
+
       // 스킬 키. 누를 때마다 "이 스킬을 쓰려 한다"고 알린다. 쓸 수 있는지, GCD가 끝났는지, 끝나기
       // 직전이라 기억해 둘지는 규칙서가 정한다. 반복 입력은 걸러서, 키를 꾹 눌러도 한 번만 알린다.
       const skill = KEY_SKILLS[event.code]
@@ -357,21 +350,23 @@ function DungeonRun({ templates, run, nickname, onLeave, onRetry, onPlayerChange
       const inside = x >= 0 && x < CORRIDOR_LENGTH
 
       // 복도 좌표(x, y)끼리 비교한다. col을 쓰면 카메라가 움직일 때 엉뚱한 칸에 그려진다.
-      const monster = state.monsters.find((m) => m.x === x && m.y === y)
+      // 한 칸에 여러 마리가 겹칠 수 있어서(2026-11-30) 하나만 찾지 않고 모두 고른다.
+      const monsters = state.monsters.filter((m) => m.x === x && m.y === y)
 
       const isPlayer = x === state.player.x && y === state.player.y
 
       let className = 'tile'
       if (!inside) className += ' tile-void'
-      if (monster) className += ' tile-monster'
-      if (monster && monster.id === state.targetId) className += ' tile-target'
+      // 칸 표시는 "이 칸에 그런 몬스터가 있다"는 뜻이다. 그중 누구인지는 MonsterStack이 막대마다 단다.
+      if (monsters.length > 0) className += ' tile-monster'
+      if (monsters.some((m) => m.id === state.targetId)) className += ' tile-target'
       // 출혈은 틱마다 조용히 체력을 깎아서, 표시가 없으면 어느 몬스터에 걸려 있는지 알 길이 없다.
-      if (monster && monster.bleed !== null) className += ' tile-bleed'
+      if (monsters.some((m) => m.bleed !== null)) className += ' tile-bleed'
       if (isPlayer) className += ' tile-player'
-      // Brutal Swing이 닿는 6칸을 연하게 보여 준다. 바라보는 방향이 왜 중요한지 눈으로 보이게 하려는 것이다.
+      // Brutal Swing이 닿는 칸(앞 6칸과 내 칸)을 연하게 보여 준다. 바라보는 방향이 왜 중요한지 눈으로 보이게 하려는 것이다.
       if (inside && inSwingArea(state.player, x, y)) className += ' tile-swing'
-      // Whirling Slash를 도는 동안은 틱이 닿는 사거리 1칸(주변 8칸)을 칠한다.
-      if (inside && state.channel && !isPlayer && distanceBetween({ x, y }, state.player) <= MELEE_RANGE) {
+      // Whirling Slash를 도는 동안은 틱이 닿는 사거리 1칸을 칠한다. 몸이 겹친 적도 맞으므로 내 칸을 포함한다.
+      if (inside && state.channel && distanceBetween({ x, y }, state.player) <= MELEE_RANGE) {
         className += ' tile-spin'
       }
       // Tilling의 균열(3×3). 피해가 10% 더 들어가는 자리라 "몬스터를 저 안으로 끌어와야 한다"가 한눈에
@@ -385,21 +380,29 @@ function DungeonRun({ templates, run, nickname, onLeave, onRetry, onPlayerChange
         // 화면의 153칸은 그대로라, React가 같은 칸을 재사용하고 내용만 갈아끼운다.
         //
         // 몬스터 칸을 누르면 자동공격 대상으로 고른다(같은 칸을 다시 누르면 해제). 선택이
-        // 일어나는 곳은 규칙서다 — 여기는 "이 몬스터를 골랐다"고 알리기만 한다.
+        // 일어나는 곳은 규칙서다 — 여기는 "이 몬스터를 골랐다"고 알리기만 한다. 여럿이 겹친 칸은 빈 곳을
+        // 눌러서는 누구인지 정할 수 없으므로, 몸이나 막대를 눌러야 고른다.
         <div
           key={`${col},${y}`}
           className={className}
-          onClick={monster ? () => dispatch({ type: 'selectTarget', monsterId: monster.id }) : undefined}
+          onClick={
+            monsters.length === 1
+              ? () => dispatch({ type: 'selectTarget', monsterId: monsters[0].id })
+              : undefined
+          }
         >
           {isPlayer && <Icon of="head" className="tile-icon" />}
-          {/* 몬스터 아이콘은 아직 없다. 이름 첫 글자(F·T·B·S)로 구분한다. */}
-          {monster && <span title={nameOf(monster)}>{nameOf(monster)[0]}</span>}
-          {/* 체력 막대는 대상으로 고른 몬스터만이 아니라 모두에게 단다 — 헤더의 Target 줄은 한 마리만
-              보여 주므로, 범위 스킬로 여럿을 때릴 때 누가 먼저 쓰러질지는 막대로만 보인다. 최대치는
-              상태에 없고 템플릿에 있다(상태의 hp는 지금 남은 값). */}
-          {monster && <MiniHpBar hp={monster.hp} max={templateOf(monster).hp} />}
+          {monsters.length > 0 && (
+            <MonsterStack
+              monsters={monsters}
+              templateOf={templateOf}
+              targetId={state.targetId}
+              withPlayer={isPlayer}
+              onSelect={(monsterId) => dispatch({ type: 'selectTarget', monsterId })}
+            />
+          )}
           {/* 내 막대는 연두색이다 — 몬스터와 같은 빨강이면 붙어 싸울 때 어느 쪽이 내 체력인지 한눈에 안 갈린다. */}
-          {isPlayer && <MiniHpBar hp={state.playerHp} max={state.playerMaxHp} player />}
+          {isPlayer && <MiniHpBar hp={state.playerHp} max={state.playerMaxHp} className="mini-hp-player" />}
         </div>,
       )
     }
