@@ -160,12 +160,13 @@ Last updated: 2026-11-26
 - **Two notations, deliberately kept apart.** Anything centered on a
   character is **range N**; anything projected forward is **N rows ahead**.
   Both would otherwise be spelled "3x3" and mean different shapes.
-- Skill shapes in tiles: Brutal Swing covers **three wide by two rows
-  ahead, plus the player's own tile** (own tile since 2026-11-30), based on facing — the only Scythe skill where facing matters,
-  and the only one that reaches past range 1. Its six tiles are what make
-  the five-target cap mean anything; cutting it to one row ahead would
-  leave three tiles and kill the cap. The tier-1 talent widens it to three
-  rows ahead. Whirling Slash and Tilling both cover range 1.
+- Skill shapes in tiles: Brutal Swing covers **six tiles: the player's own
+  row of three, and the row of three ahead** (2026-11-30, the author's choice;
+  see "Brutal Swing's reach" below), based on facing — the only Scythe skill
+  where facing matters. It was three wide by two rows ahead until then. The
+  cap of five still means something, because monsters can share a tile now.
+  Whirling Slash and Tilling both cover range 1. The tier-1 talent that widens
+  the swing is not built, and its shape is open again.
 - Crossbow and Watering Can ranges stay open — both are paper-only. Rough
   anchor: ranged wants something near 4-6 for "shoots from afar" to read
   at all against a melee range of 1.
@@ -548,7 +549,7 @@ The area builder is on key 2 (slot 2). It is covered by tests F19–F26 and was 
 hand in the browser. The screen shows the six tiles it would hit as a dashed outline, so
 the player can see why facing matters.
 
-- **Area and cap, as the spec had them.** Six tiles: three wide, two rows ahead, in the
+- **Area and cap, as the spec had them** (the area changed on 2026-11-30, see below). Six tiles: three wide, two rows ahead, in the
   direction the player faces. At most 5 enemies are hit. Each enemy hit adds 0.5c.
 - **One hit is 40 before armor**, half of Furious Thrust. That is the "AoE efficiency 0.5"
   from Tier-1 numbers: two enemies hit equal one Furious Thrust in damage and in Rage, which
@@ -577,6 +578,39 @@ the player can see why facing matters.
   2026-11-30: the player walks through, and the swing turns by itself.
 - **Still open:** the tier-1 talent that widens the area to three rows is not built. No
   hit feedback yet: nothing on screen shows a swing that missed or how many it hit.
+
+### Brutal Swing's reach (2026-11-30)
+
+The author asked to bring the swing in from two rows ahead to one, plus the
+player's own row: six tiles, all within range 1, instead of seven with two
+rows of reach.
+
+- **Why.** Measured with the real rules, monsters that cannot die, packs 7 and
+  8, one swing per GCD at the nearest monster, 20 seconds:
+
+  | Situation | Two rows ahead | Own row + one ahead |
+  |---|---|---|
+  | Standing still | 4.60 hit per swing | 4.45 |
+  | Walking through, then standing | 4.55 | 4.60 |
+  | Walking back and forth | 4.00 | 4.55 |
+  | Retreating the whole time | 4.00 | 0.55 |
+
+  Standing fights barely change, because monsters stop one tile away. The
+  first swing at an approaching pack can now hit nobody.
+- **Retreating was nearly free damage.** A chaser stays two tiles behind a
+  walking player and rarely attacks, but the swing reached it. With real health
+  over 33 seconds, two rows killed four of seven and the new area killed one;
+  the player took 130 damage either way.
+- **A target beside the player no longer turns the player**, since it is already in the area.
+- **Where the numbers may mislead:** the script always targets the nearest
+  monster. A player would turn toward the bigger pile.
+- **WoW and Fellowship, as far as a search found:** WoW's Revenge is a
+  melee-range arc at every enemy in front, with reduced damage past five
+  (Warcraft Wiki). That is the same shape of idea, front only and in melee
+  range. Its exact distance was not found, and nothing was found on the area
+  of a Fellowship skill.
+- **Alternatives shown:** own row plus two rows ahead (nine tiles; it keeps the
+  retreat hole), and leaving it as it was.
 
 ### Whirling Slash in code (2026-11-17)
 
