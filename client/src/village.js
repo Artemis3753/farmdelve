@@ -66,3 +66,13 @@ export function spotOutside(id) {
   if (!door) return START
   return { x: door.x, y: door.y + 1, facing: 'down' }
 }
+
+// 기념비에 손이 닿는 칸인가. 옆면에 맞닿은 칸만이고 대각선은 아니다 — 걷기도 네 방향이라 마주 볼 수 없다.
+export function nearMonument(x, y) {
+  const { x: left, y: top, width, height } = MONUMENT
+  const besideX = x === left - 1 || x === left + width
+  const besideY = y === top - 1 || y === top + height
+  const insideX = x >= left && x < left + width
+  const insideY = y >= top && y < top + height
+  return (besideX && insideY) || (besideY && insideX)
+}

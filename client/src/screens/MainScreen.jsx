@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Leaderboard from '../components/Leaderboard.jsx'
 import { KEY_DIRECTIONS } from '../moveKeys.js'
-import { doorAt, spotOutside, stepInVillage, DOORS } from '../village.js'
+import { doorAt, nearMonument, spotOutside, stepInVillage, DOORS, MONUMENT } from '../village.js'
 
 // 메인 화면. 손그림의 18×10 격자(칸 48px)를 걸어 다니고, 문 칸에 서면 그 건물로 들어간다. 마을 그림
 // (art/Village.png)은 배경 한 장이고 어디가 벽인지는 village.js의 표가 정한다.
@@ -21,6 +21,7 @@ const GLIDE_MS = STEP_MS + 30
 function MainScreen({ enterError, lastDoor, onEnter }) {
   const [player, setPlayer] = useState(() => spotOutside(lastDoor))
   const [walking, setWalking] = useState(false)
+  const [boardOpen, setBoardOpen] = useState(false)
 
   // 걷기 루프가 읽을 최신 자리. 루프는 한 번 만든 함수가 계속 도는 것이라 state를 직접 보면 처음 값에 머문다.
   const playerRef = useRef(player)
@@ -41,6 +42,8 @@ function MainScreen({ enterError, lastDoor, onEnter }) {
     function place(next) {
       playerRef.current = next
       setPlayer(next)
+      // 기념비에서 멀어지면 순위판을 닫는다.
+      if (!nearMonument(next.x, next.y)) setBoardOpen(false)
     }
 
     // 입장은 effect가 아니라 걸음에서 일어난다. effect에 두면 개발 모드의 StrictMode가 두 번 돌려서
@@ -86,6 +89,17 @@ function MainScreen({ enterError, lastDoor, onEnter }) {
       // Cmd+A 같은 단축키는 브라우저의 것이다.
       if (event.metaKey || event.ctrlKey || event.altKey) return
 
+      if (event.code === 'Escape') {
+        setBoardOpen(false)
+        return
+      }
+
+      if (event.code === 'KeyE') {
+        const { x, y } = playerRef.current
+        if (!event.repeat && nearMonument(x, y)) setBoardOpen((open) => !open)
+        return
+      }
+
       const direction = KEY_DIRECTIONS[event.code]
       if (!direction) return
       // 방향키는 기본으로 페이지를 스크롤하므로 막는다.
@@ -117,11 +131,14 @@ function MainScreen({ enterError, lastDoor, onEnter }) {
     }
   }, [])
 
+  const canOpenBoard = nearMonument(player.x, player.y) && !boardOpen
+
   return (
     <div className="screen main-screen">
       {/* 좁은 창에서는 이 상자 안에서 마을만 가로로 스크롤한다. 픽셀 그림을 정수배가 아닌 크기로
           줄이면 뭉개지기 때문이다. */}
       <div className="main-scroll">
+        {/* 마을 그림 안에 두면 바로 아래의 기념비 이름표처럼 읽혀서 밖으로 뺐다. */}
         <h1 className="panel main-title">FarmDelve</h1>
 
         <div className="main-grid">
@@ -150,11 +167,24 @@ function MainScreen({ enterError, lastDoor, onEnter }) {
               animationDuration: `${STEP_MS * 2}ms`,
             }}
           />
+
+          {/* 문과 달리 이름표가 위에 있다. 기념비는 아래 칸에 서서 읽으므로 아래에 두면 몸이 가린다. */}
+          <span
+            className="panel monument-label"
+            style={{ left: (MONUMENT.x + MONUMENT.width / 2) * TILE, top: MONUMENT.y * TILE + 6 }}
+          >
+            {canOpenBoard && <kbd className="main-key">E</kbd>}
+            Leaderboard
+          </span>
+
+          {boardOpen && (
+            // onNicknameSaved를 넘기지 않으므로 여기서는 보기만 한다.
+            <aside className="panel main-board">
+              <Leaderboard />
+            </aside>
+          )}
         </div>
       </div>
-
-      {/* onNicknameSaved를 넘기지 않으므로 여기서는 보기만 한다. */}
-      <Leaderboard />
     </div>
   )
 }

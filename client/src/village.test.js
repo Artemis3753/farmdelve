@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   doorAt,
+  nearMonument,
   spotOutside,
   stepInVillage,
   BLOCKED,
@@ -40,6 +41,11 @@ describe('village map', () => {
     const seen = reachable()
     expect(DOORS.map((d) => d.id).sort()).toEqual(['dungeon', 'greenhouse', 'shelter', 'smithy'])
     for (const door of DOORS) expect(seen.has(`${door.x},${door.y}`)).toBe(true)
+  })
+
+  it('V3: a tile next to the monument can be walked to', () => {
+    const spots = [...reachable()].map((k) => k.split(',').map(Number))
+    expect(spots.some(([x, y]) => nearMonument(x, y))).toBe(true)
   })
 })
 
@@ -85,5 +91,18 @@ describe('doors', () => {
 
   it('V10: with no last door the player starts at START', () => {
     expect(spotOutside(null)).toEqual(START)
+  })
+})
+
+describe('nearMonument', () => {
+  it('V11: side by side counts, diagonal and one tile away do not', () => {
+    const { x, y, width, height } = MONUMENT
+    expect(nearMonument(x, y + height)).toBe(true)
+    expect(nearMonument(x + width - 1, y + height)).toBe(true)
+    expect(nearMonument(x - 1, y)).toBe(true)
+    expect(nearMonument(x + width, y + height - 1)).toBe(true)
+    expect(nearMonument(x - 1, y + height)).toBe(false)
+    expect(nearMonument(x, y + height + 1)).toBe(false)
+    expect(nearMonument(START.x, START.y)).toBe(false)
   })
 })

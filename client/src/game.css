@@ -102,14 +102,19 @@
   color: #a02c12;
 }
 
-/* 문 이름표. 기준점(left)이 가운데다. */
-.door-label {
+/* 문과 기념비의 이름표. 기준점(left)이 가운데다. 기념비 것은 기준점 위로 올라간다. */
+.door-label,
+.monument-label {
   position: absolute;
   translate: -50% 0;
   padding: 2px 10px;
   font-weight: 700;
   line-height: 15px;
   white-space: nowrap;
+}
+
+.monument-label {
+  translate: -50% -100%;
 }
 
 .zone-icon {
@@ -139,6 +144,63 @@
 
 @keyframes avatar-walk {
   to { background-position-y: -240px; }
+}
+
+/* 누를 키. 나무판 안에서 눈에 띄도록 색을 뒤집는다. */
+.main-key {
+  margin-right: 6px;
+  padding: 1px 6px;
+  background: #3b2420;
+  color: #ffd9a0;
+  font: inherit;
+}
+
+/* 기념비에서 연 순위판. 마을 가운데를 덮는다. */
+.main-board {
+  position: absolute;
+  z-index: 3;
+  left: 50%;
+  top: 72px;
+  translate: -50% 0;
+  box-sizing: border-box;
+  width: 300px;
+  padding: 8px 12px;
+}
+
+.main-board .leaderboard {
+  margin: 0;
+  max-width: none;
+}
+
+.main-board .leaderboard h2 {
+  margin: 4px 0 12px;
+  font: 700 24px/1 'Galmuri11', monospace;
+  letter-spacing: 0;
+  text-align: center;
+  color: inherit;
+}
+
+.main-board .leaderboard-list li {
+  grid-template-columns: 2em minmax(0, 1fr) auto;
+  gap: 6px;
+  padding: 4px 2px;
+}
+
+.main-board .leaderboard-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.main-board .leaderboard-rank,
+.main-board .leaderboard-time {
+  font-family: inherit;
+}
+
+.main-board .leaderboard-you {
+  background: none;
+  font-weight: 700;
+  color: #a02c12;
 }
 
 /* 장비 5칸. 대장간 아래쪽과 은신처 양옆에서 같은 모양을 쓴다. */
