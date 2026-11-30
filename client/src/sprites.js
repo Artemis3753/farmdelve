@@ -1,0 +1,98 @@
+// 스프라이트 그리기에 필요한 계산. canvas도 React도 모르는 순수 함수라 node에서 바로 시험할 수 있다.
+// 실제로 그리는 것은 components/SpriteLayer.jsx다.
+//
+// 그림은 Ninja Adventure 팩(CC0)이고 client/public/art/sprites/에 있다. 팩의 시트는 열이 방향, 행이 걷기
+// 프레임인 격자다.
+
+import { MOVE_TICKS, TICKS_PER_SECOND } from './combat/rules.js'
+
+// 시트 한 칸의 크기(아트 픽셀).
+export const FRAME_SIZE = 16
+
+// 방향 → 시트의 열.
+const DIRECTION_COLUMNS = { down: 0, up: 1, left: 2, right: 3 }
+
+const WALK_FRAMES = 4
+
+// 걷기 프레임 한 장이 머무는 시간. 네 장이 한 걸음(0.5초) 동안 한 바퀴 돈다.
+const WALK_FRAME_MS = 125
+
+// 마지막으로 칸을 옮긴 뒤 이 시간 동안 걷는 것으로 친다. 한 걸음 간격보다 조금 길어야, 틱이 조금 늦게
+// 와도 계속 걷는 중에 한 프레임 멈췄다 가는 일이 없다.
+const WALK_MS = (MOVE_TICKS / TICKS_PER_SECOND) * 1000 + 100
+
+// Whirling Slash로 도는 동안 한 방향을 보는 시간과 도는 순서.
+const SPIN_STEP_MS = 80
+const SPIN_ORDER = ['down', 'left', 'up', 'right']
+
+// 몬스터가 때릴 때 튀어 나가는 길이(밀리초)와 거리(화면 px). 팩의 몬스터에는 공격 그림이 없어서 움직임으로 대신한다.
+const LUNGE_MS = 180
+const LUNGE_DISTANCE = 12
+
+// 몸 사이의 간격(px)과, 맨 왼쪽 몸과 맨 오른쪽 몸의 최대 거리(px). 많이 겹치면 간격을 좁혀서 이 안에 다
+// 세운다 — 더 벌리면 옆 칸의 몬스터와 섞여서 누가 어느 칸에 있는지 읽히지 않는다.
+const BODY_STEP = 16
+const BODY_SPREAD = 30
+
+// 몬스터 이름 → 시트 파일 이름. 농장 테마에 맞춘 배역이다(백로그 Art and sound assets).
+export const MONSTER_SHEETS = {
+  'Field Rat': 'Mouse',
+  Thresher: 'Larva',
+  'Blight Slug': 'Slime4',
+  Seedspitter: 'Bamboo',
+}
+
+// from에서 to를 볼 때의 방향. 칸 차이가 큰 축으로, 같으면 가로다. 규칙서의 추격(chaseStep)이 같은 축으로
+// 걸어서, 쫓아오는 몬스터는 걷는 쪽을 본다. 같은 칸이면 볼 쪽이 없어서 null이다.
+export function directionToward(from, to) {
+  const dx = to.x - from.x
+  const dy = to.y - from.y
+  if (dx === 0 && dy === 0) return null
+  if (Math.abs(dx) >= Math.abs(dy)) return dx > 0 ? 'right' : 'left'
+  return dy > 0 ? 'down' : 'up'
+}
+
+// 몬스터가 보는 방향. 규칙에는 몬스터의 방향이 없다(사거리만 있고 앞뒤가 없다) — 그래서 상태에 넣지 않고
+// 그릴 때 계산한다. 어그로가 없으면 플레이어가 들어오는 왼쪽을 보고 기다린다.
+export function monsterFacing(monster, player) {
+  if (!monster.aggro) return 'left'
+  return directionToward(monster, player) ?? 'left'
+}
+
+// 시트에서 오려 낼 왼쪽 위 좌표. movedAt은 마지막으로 칸을 옮긴 시각이고 옮긴 적이 없으면 -Infinity다.
+// 프레임을 movedAt이 아니라 시계(now)로 고르는 이유: 걸음마다 0번 프레임으로 돌아가면 계속 걸을 때 발이 튄다.
+export function walkSource(direction, now, movedAt) {
+  const walking = now - movedAt < WALK_MS
+  const frame = walking ? Math.floor(now / WALK_FRAME_MS) % WALK_FRAMES : 0
+  return { sx: DIRECTION_COLUMNS[direction] * FRAME_SIZE, sy: frame * FRAME_SIZE }
+}
+
+// 공격 시트는 방향마다 한 장뿐이라 행이 언제나 0이다.
+export function attackSource(direction) {
+  return { sx: DIRECTION_COLUMNS[direction] * FRAME_SIZE, sy: 0 }
+}
+
+// 도는 동안 지금 보는 방향.
+export function spinDirection(now) {
+  return SPIN_ORDER[Math.floor(now / SPIN_STEP_MS) % SPIN_ORDER.length]
+}
+
+// 돌진 중인 몸의 이동량(화면 px). 나갔다가 제자리로 돌아온다(sin 반 바퀴). 정수로 맞추는 것은 그림이
+// 소수 픽셀에 걸려 흐려지지 않게 하려는 것이다.
+export function lungeOffset(direction, elapsed) {
+  if (elapsed < 0 || elapsed >= LUNGE_MS) return { dx: 0, dy: 0 }
+  const amount = Math.round(Math.sin((elapsed / LUNGE_MS) * Math.PI) * LUNGE_DISTANCE)
+  if (direction === 'left') return { dx: -amount, dy: 0 }
+  if (direction === 'right') return { dx: amount, dy: 0 }
+  if (direction === 'up') return { dx: 0, dy: -amount }
+  return { dx: 0, dy: amount }
+}
+
+// 한 칸에 선 count마리 중 i번째 몸의 가로 이동(px). 순번으로만 정해서 같은 칸에 같은 몬스터가 있으면 늘
+// 같은 자리다. 한 마리면 0이라 칸 한가운데다. 그림(SpriteLayer)과 클릭 영역(MonsterStack)이 같이 써서,
+// 보이는 몸과 눌리는 자리가 어긋나지 않는다.
+export function bodyOffset(i, count) {
+  if (count === 1) return 0
+  const step = Math.min(BODY_STEP, Math.floor(BODY_SPREAD / (count - 1)))
+  return Math.round((i - (count - 1) / 2) * step)
+}

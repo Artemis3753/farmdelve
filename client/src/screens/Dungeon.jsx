@@ -11,6 +11,7 @@ import Icon from '../components/Icon.jsx'
 import EffectLayer from '../components/EffectLayer.jsx'
 import Leaderboard from '../components/Leaderboard.jsx'
 import MonsterStack, { MiniHpBar } from '../components/MonsterStack.jsx'
+import SpriteLayer from '../components/SpriteLayer.jsx'
 import { mergeStack } from '../stacks.js'
 import {
   combatReducer,
@@ -428,7 +429,6 @@ function DungeonRun({ templates, run, nickname, onLeave, onRetry, onPlayerChange
               : undefined
           }
         >
-          {isPlayer && <Icon of="head" className="tile-icon" />}
           {monsters.length > 0 && (
             <MonsterStack
               monsters={monsters}
@@ -523,6 +523,19 @@ function DungeonRun({ templates, run, nickname, onLeave, onRetry, onPlayerChange
         >
           {tiles}
         </div>
+        {/* 몸(주인공·몬스터) 층. 칸보다 위, 체력 막대보다 아래다(game.css의 z-index). */}
+        <SpriteLayer
+          player={state.player}
+          monsters={state.monsters}
+          events={state.events}
+          channel={state.channel}
+          defeated={state.defeated}
+          nameOf={nameOf}
+          viewLeft={viewLeft}
+          columns={VIEW_WIDTH}
+          tile={TILE_SIZE}
+          gap={TILE_GAP}
+        />
         {/* 복도 위에 겹친 이펙트 층. 사건과, 사건이 가리키는 칸을 찾는 데 필요한 것만 넘긴다. */}
         <EffectLayer
           events={state.events}

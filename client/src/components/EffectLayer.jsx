@@ -1,5 +1,6 @@
 // 전투 이펙트 층. 복도(DOM 칸) 위에 투명한 canvas 하나를 겹쳐 놓고, 규칙서가 남긴 사건(state.events)을
-// 보고 짧은 그림을 그린다: 맞은 칸의 번쩍임, 떠오르는 숫자, 죽은 자리의 터짐.
+// 보고 짧은 그림을 그린다: 떠오르는 숫자, 범위기의 번쩍임, 죽은 자리의 터짐. 맞은 몸의 번쩍임은 몸을
+// 그리는 SpriteLayer가 맡는다.
 //
 // 칸 자체(클릭·대상 테두리·범위 표시)는 그대로 DOM이 맡는다. 이 층은 pointer-events: none이라
 // 클릭이 아래 칸으로 그대로 내려간다 — 그림만 얹고 입력은 건드리지 않는다.
@@ -12,8 +13,6 @@ import { inSwingArea, CORRIDOR_HEIGHT, CORRIDOR_LENGTH } from '../combat/rules.j
 
 // 이펙트 길이(밀리초). 틱이 0.1초라, 0.6초짜리 숫자는 6틱 동안 떠 있다 — 연타 중에도 숫자가 읽힐 만큼
 // 남고, 다음 숫자들이 쌓여 칸을 덮기 전에 사라지는 길이다.
-const FLASH_MS = 150
-const PLAYER_FLASH_MS = 200
 const SWING_MS = 250
 const BURST_MS = 400
 const NUMBER_MS = 600
@@ -24,7 +23,6 @@ const NUMBER_ROW = 15
 
 // 색. 몬스터 칸의 붉은색(#B4402F)·출혈 점(#E0162B)은 game.css와 같은 값을 쓴다 — 같은 뜻에 같은 색.
 // canvas는 CSS 변수를 직접 못 읽어서 여기 숫자로 적는다.
-const HIT_FLASH = '255, 255, 255'
 const PLAYER_FLASH = '224, 22, 43'
 // Brutal Swing 범위 점선(.tile-swing)과 같은 보라. "이 칸들이 그 범위"라는 뜻을 이어 준다.
 const SWING_FLASH = '170, 59, 255'
@@ -49,17 +47,13 @@ function effectsFor(event, start, positionOf, player) {
     const offset = (event.seq % 3) - 1
     if (event.target === 'player') {
       return [
-        { kind: 'flash', ...pos, start, duration: PLAYER_FLASH_MS, color: PLAYER_FLASH },
         { kind: 'number', ...pos, start, duration: NUMBER_MS, offset, text: String(event.amount), color: PLAYER_HIT_TEXT, size: 16 },
       ]
     }
     if (event.ability === 'bleed') {
-      // 출혈 틱에는 번쩍임을 넣지 않는다. 번쩍임은 "방금 맞혔다"는 표시라, 저절로 새는 피해까지
-      // 번쩍이면 직접 맞힌 것과 구별되지 않는다.
       return [{ kind: 'number', ...pos, start, duration: NUMBER_MS, offset, text: String(event.amount), color: BLEED_TEXT, size: 13 }]
     }
     return [
-      { kind: 'flash', ...pos, start, duration: FLASH_MS, color: HIT_FLASH },
       { kind: 'number', ...pos, start, duration: NUMBER_MS, offset, text: String(event.amount), color: HIT_TEXT, size: 16 },
     ]
   }
