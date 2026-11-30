@@ -385,10 +385,19 @@ button.plot:enabled:hover {
 
 /* 복도와 이펙트 canvas를 겹치는 틀. canvas가 이 틀의 왼쪽 위(= 복도의 왼쪽 위)에 붙는다. isolation은
    아래 z-index들을 이 틀 안에 가둔다 — 없으면 복도의 숫자가 페이지 전체와 겨루게 된다. 틀 안의 순서는
-   칸(없음) < 몬스터 막대(1) < 대상 막대(2) < 내 막대(3) < 이펙트(4)다. */
+   칸(없음) < 몸(없음, 칸보다 뒤에 나온다) < 몬스터 막대(1) < 대상 막대(2) < 내 막대(3) < 이펙트(4)다. */
 .corridor-frame {
   position: relative;
   isolation: isolate;
+}
+
+/* 몸 층. z-index를 주지 않아서 칸과 같은 높이이고, 칸보다 뒤에 나오므로 칸 위에 그려진다. 막대(1~3)는
+   z-index가 있어서 몸보다 위다. */
+.sprite-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
 }
 
 /* 이펙트 층. 클릭은 그대로 아래 칸이 받아야 해서 마우스 입력을 통과시킨다. 쌓인 막대가 칸보다 위로
@@ -477,8 +486,9 @@ button.plot:enabled:hover {
   background: #E0162B;
 }
 
-/* 몬스터의 몸이 서는 층. 흐름에서 빼서(absolute) 같은 칸의 플레이어 아이콘을 옆으로 밀지 않게 하고, 모두
-   같은 격자 칸에 겹쳐 가운데에 둔 뒤 left로 비켜 세운다. 층 자체는 칸을 덮으므로 클릭을 통과시킨다. */
+/* 몬스터의 몸을 누르는 층. 그림은 SpriteLayer가 그리고 여기는 투명한 클릭 영역만 둔다. 흐름에서 빼고
+   (absolute) 모두 같은 격자 칸에 겹쳐 가운데에 둔 뒤 left로 비켜 세운다. 층 자체는 칸을 덮으므로 클릭을
+   통과시킨다. */
 .monster-bodies {
   position: absolute;
   inset: 0;
@@ -490,19 +500,15 @@ button.plot:enabled:hover {
 .monster-body {
   grid-area: 1 / 1;
   position: relative;
+  width: 100%;
+  height: 100%;
   pointer-events: auto;
 }
 
-/* 겹친 글자끼리, 또는 플레이어 아이콘과 겹친 글자는 바탕색 테두리를 둘러 따로 읽히게 한다. */
+/* 여럿이 겹치면 몸 하나의 폭(48px)이 서로를 덮는다. 폭을 몸 사이 간격만큼으로 좁혀서 보이는 몸의 가운데를
+   누르면 그 몬스터가 골라지게 한다. */
 .monster-body-crowded {
-  text-shadow: 1px 0 var(--bg), -1px 0 var(--bg), 0 1px var(--bg), 0 -1px var(--bg);
-}
-
-/* 플레이어와 같은 칸이면 얼굴을 덮지 않게 칸 바닥에 붙어 선다. 줄 높이를 줄이지 않으면 글자 아래의 빈
-   공간 때문에 얼굴 한가운데까지 올라온다. */
-.monster-bodies-shared {
-  align-items: end;
-  line-height: 1;
+  width: 12px;
 }
 
 /* 복도 맨 윗줄에 쌓인 막대는 위의 글자 줄까지 올라온다. 체력 숫자와 Try again 버튼이 막대에 가리지 않게
@@ -612,11 +618,6 @@ button.plot:enabled:hover {
 .tile-icon {
   width: 70%;
   height: 70%;
-}
-
-/* 플레이어 머리 아이콘을 체력 막대 아래로 조금 내린다. 가운데 그대로면 막대(위 2~10px)가 모자 윗부분을 덮는다. */
-.tile-player .tile-icon {
-  margin-top: 8px;
 }
 
 /* 분노 다섯 칸. 자원을 칸으로 세기로 한 결정이 화면에도 그대로 드러난다. */

@@ -23,7 +23,7 @@ export const CORRIDOR_LENGTH = 90;
 const PACK_SPACING = 10;
 
 // 이동 속도 초당 2칸 = 5틱에 한 칸(백로그 Dungeon space, 잠정).
-const MOVE_TICKS = 5;
+export const MOVE_TICKS = 5;
 
 // 어그로 반경 5칸(백로그 Dungeon space). 거리는 가로·세로 칸 차이 중 큰 쪽으로 잰다 —
 // 사거리 표기(range N = 대각선 포함 정사각형)와 같은 자라서, 대각선으로 다가가도

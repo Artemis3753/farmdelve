@@ -1,14 +1,10 @@
-// 한 칸에 선 몬스터들. 2026-11-30부터 여러 마리가 한 칸에 겹칠 수 있어서, 몸(이름 첫 글자)은 옆으로
-// 조금씩 비켜 세우고 체력 막대는 위로 쌓는다(WoW Plater의 이름표 쌓기와 같은 방식).
+// 한 칸에 선 몬스터들의 클릭 영역과 체력 막대. 2026-11-30부터 여러 마리가 한 칸에 겹칠 수 있어서, 몸은 옆으로
+// 조금씩 비켜 세우고 체력 막대는 위로 쌓는다(WoW Plater의 이름표 쌓기와 같은 방식). 몸의 그림은 여기가
+// 아니라 SpriteLayer의 canvas가 그리고, 여기는 그 위에 투명한 클릭 영역을 깐다 — canvas는 클릭을 통과시킨다.
 //
 // 누가 대상인지, 고르면 무슨 일이 일어나는지는 규칙서가 정한다. 여기는 id를 onSelect로 알리기만 한다.
 
-// 몸 사이의 간격(px). 글자 하나가 8px쯤이라 10이면 서로 닿지 않는다.
-const BODY_STEP = 10
-
-// 맨 왼쪽 몸과 맨 오른쪽 몸의 최대 거리(px). 48px 칸에서 글자 폭을 빼면 양옆에 조금 남는 값이다. 많이
-// 겹치면 간격을 좁혀서 이 안에 다 세운다 — 칸 밖으로 나가면 옆 칸의 몬스터와 섞여 보인다.
-const BODY_SPREAD = 36
+import { bodyOffset } from '../sprites.js'
 
 // 막대 한 줄의 높이(px). 막대 8px에 대상 테두리가 들어갈 틈 2px을 더했다.
 const BAR_STEP = 10
@@ -37,14 +33,6 @@ export function MiniHpBar({ hp, max, className = '', ...rest }) {
   )
 }
 
-// i번째 몸의 가로 이동(px). 순번으로만 정해서 같은 칸에 같은 몬스터가 있으면 늘 같은 자리다. 한 마리면
-// 0이라 칸 한가운데다. 정수로 맞추는 것은 글자가 소수 픽셀에 걸려 흐려지지 않게 하려는 것이다.
-function bodyOffset(i, count) {
-  if (count === 1) return 0
-  const step = Math.min(BODY_STEP, Math.floor(BODY_SPREAD / (count - 1)))
-  return Math.round((i - (count - 1) / 2) * step)
-}
-
 // monsters는 규칙서의 배열에서 이 칸만 거른 것이라 id 순서다. 그래서 막대 순서가 틱마다 바뀌지 않는다.
 // withPlayer는 플레이어도 이 칸에 서 있는가다.
 function MonsterStack({ monsters, templateOf, targetId, withPlayer, onSelect }) {
@@ -59,18 +47,15 @@ function MonsterStack({ monsters, templateOf, targetId, withPlayer, onSelect }) 
 
   return (
     <>
-      <div className={withPlayer ? 'monster-bodies monster-bodies-shared' : 'monster-bodies'}>
+      <div className="monster-bodies">
         {monsters.map((m, i) => (
-          // 몬스터 아이콘은 아직 없다. 이름 첫 글자(F·T·B·S)로 구분한다.
           <span
             key={m.id}
             title={templateOf(m).name}
-            className={stacked || withPlayer ? 'monster-body monster-body-crowded' : 'monster-body'}
+            className={stacked ? 'monster-body monster-body-crowded' : 'monster-body'}
             style={{ left: `${bodyOffset(i, monsters.length)}px` }}
             onClick={(event) => select(event, m)}
-          >
-            {templateOf(m).name[0]}
-          </span>
+          />
         ))}
       </div>
 
