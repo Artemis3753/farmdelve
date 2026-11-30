@@ -374,10 +374,10 @@ button.plot:enabled:hover {
   background: var(--ready-bg);
 }
 
-/* 복도. 가로 칸 수·칸 크기(48px)·틈은 Dungeon.jsx가 인라인 style로 넘긴다 — 이펙트 canvas도
+/* 복도. 가로 칸 수·칸 크기(48px)는 Dungeon.jsx가 인라인 style로 넘긴다 — 이펙트 canvas도
    같은 숫자로 크기를 정해서, 여기 적으면 숫자가 두 파일에 생긴다. 세로 줄 수는 적지 않아도 칸이
    21개(보이는 17칸 + 양옆 2칸씩)마다 다음 줄로 넘어간다. 칸이 고정 크기라 폭 상한(max-width)도 두지 않는다 — 상한이 17칸의
-   폭(848px)보다 좁으면 격자가 넘치고, 넓으면 쓰이지 않는다. */
+   폭(816px)보다 좁으면 격자가 넘치고, 넓으면 쓰이지 않는다. */
 /* 격자는 화면보다 양옆으로 넓게 그려 두고, useMotions가 left로 민다. */
 .corridor {
   position: relative;
@@ -417,9 +417,19 @@ button.plot:enabled:hover {
 
 .tile {
   aspect-ratio: 1;
-  border: 1px solid var(--border);
-  border-radius: 3px;
-  background: var(--code-bg);
+  /* 바닥. 위에서부터 균열 빗금(--rift), 장식(--detail), 밭흙이다. 한 속성에 세 장을 겹쳐 적는 것은, 칸이
+     상태에 따라 background-image를 따로 쓰면 그 순간 흙이 통째로 지워지기 때문이다. 상태는 변수만 바꾼다.
+     색은 그림에 미리 입혀 두었다(밝기 70%, 채도 60%) — filter를 쓰면 칸 안의 막대까지 어두워진다. */
+  --rift: none;
+  --detail: none;
+  --detail-x: 0px;
+  background-image: var(--rift), var(--detail), url(/art/sprites/Soil.png);
+  /* 장식 그림은 세로를 칸에 맞추면 가로(176px 그림)도 같은 3배가 된다. */
+  background-size: auto, auto 100%, 100% 100%;
+  background-position: 0 0, var(--detail-x) 0, 0 0;
+  image-rendering: pixelated;
+  /* 칸 선. 사거리를 칸으로 세는 게임이라 남긴다. border면 그 자리만큼 장식이 잘리므로 안쪽 그림자로 긋는다. */
+  box-shadow: inset 1px 1px 0 rgba(0, 0, 0, 0.22);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -531,8 +541,12 @@ button.plot:enabled:hover {
 /* 복도 밖. 칸은 자리를 차지한 채 안 보이게만 한다 — 지워버리면 뒤의 칸들이
    당겨져서 플레이어가 가운데에서 밀려난다. */
 .tile-void {
-  border-color: transparent;
-  background: transparent;
+  background-image: none;
+  box-shadow: none;
+}
+
+.tile-detail {
+  --detail: url(/art/sprites/SoilDetail.png);
 }
 
 /* 몬스터 칸. 색은 칠하지 않는다 — 몸이 미끄러지는 동안 칸 표시가 한 칸 앞서 가 보인다(2026-11-30). 눌러서
@@ -541,29 +555,30 @@ button.plot:enabled:hover {
   cursor: pointer;
 }
 
-/* Brutal Swing이 닿는 칸(앞 6칸과 내 칸). 점선 테두리만 둘러서 몬스터·플레이어 칸의 색을 가리지 않는다. */
+/* Brutal Swing이 닿는 칸(앞 6칸과 내 칸). 점선 테두리만 둘러서 바닥을 가리지 않는다.
+   강조색(보라)은 밭흙 위에서 거의 안 보여서 흰색이다. */
 .tile-swing {
-  outline: 1px dashed var(--accent-border);
+  outline: 1px dashed rgba(255, 255, 255, 0.8);
   outline-offset: -3px;
 }
 
 /* Whirling Slash를 도는 동안 틱이 닿는 사거리 1칸. 실선 테두리라 Brutal Swing의 점선과 구분된다. */
 .tile-spin {
-  outline: 1px solid var(--accent-border);
+  outline: 1px solid rgba(255, 255, 255, 0.8);
   outline-offset: -3px;
 }
 
 /* Tilling의 균열 3×3. 진짜 그림이 오기 전의 임시 표시라, 다른 범위 표시와 절대 헷갈리지 않는 것이
-   우선이다(2026-11-27 J 요청). 그래서 보라 테두리(Brutal Swing 점선, Whirling Slash 실선)와 겹치지 않는
+   우선이다(2026-11-27 J 요청). 그래서 흰 테두리(Brutal Swing 점선, Whirling Slash 실선)와 겹치지 않는
    흙빛 주황을 쓰고, 선이 아니라 칸 전체를 빗금으로 채운다.
 
-   - 빗금은 background가 아니라 background-image에 둔다. 그래야 칸 바탕색이
-     빗금 아래에 그대로 남는다. 반투명이라 밝은·어두운 테마 양쪽에서 바탕이 비친다.
-   - 테두리는 border·outline이 아니라 안쪽 box-shadow다. border는 칸의 테두리가, outline은 대상·
-     스윙·스핀 표시가 이미 쓰고 있어서, 같은 속성을 쓰면 한쪽이 다른 쪽을 지운다. box-shadow는 글자·체력
+   - 빗금은 바닥 그림 위에 겹치는 변수(--rift)로 넘긴다. 반투명이라 흙이 비친다.
+   - 테두리는 outline이 아니라 안쪽 box-shadow다. outline은 대상·스윙·스핀 표시가 이미 쓰고 있어서,
+     같은 속성을 쓰면 한쪽이 다른 쪽을 지운다. 칸 선(.tile의 box-shadow)은 지우지만 이 테두리가 더
+     굵어서 아쉬울 것이 없다. box-shadow는 글자·체력
      막대·출혈 점보다 아래에 그려져서 위에 놓인 것들을 가리지도 않는다. */
 .tile-rift {
-  background-image: repeating-linear-gradient(
+  --rift: repeating-linear-gradient(
     45deg,
     rgba(214, 120, 40, 0.5) 0 4px,
     rgba(214, 120, 40, 0.18) 4px 8px
@@ -571,7 +586,7 @@ button.plot:enabled:hover {
   box-shadow: inset 0 0 0 3px #D9731F;
 }
 
-/* 균열과 Brutal Swing·Whirling Slash 범위가 겹친 칸. 보라 선이 원래 자리(-3px)에 있으면 주황 안쪽 테두리
+/* 균열과 Brutal Swing·Whirling Slash 범위가 겹친 칸. 흰 선이 원래 자리(-3px)에 있으면 주황 안쪽 테두리
    (3px) 바로 위에 얹혀 묻혀 버리므로, 테두리 안쪽으로 더 들여서 두 표시가 같이 보이게 한다. */
 .tile-rift.tile-swing,
 .tile-rift.tile-spin {
