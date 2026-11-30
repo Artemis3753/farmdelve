@@ -201,8 +201,8 @@ file is `client/src/combat/rules.test.js`; run it with `npm test` in `client/`.
   more than five stand in the area, the selected target comes first if it is in the area,
   then the nearest to the player, and equal distances go to the lower id. Enemies killed by
   the swing count for Rage, and the target moves on only if the target itself died.
-  Pressing a direction key toward a blocked tile turns the player in place (B4, B10),
-  which is how the player aims at monsters standing right next to them.
+  It turns the player toward the selected target first, and also hits the player's own
+  tile (both since 2026-11-30, seam M).
 - **Whirling Slash** (decided 2026-11-17, numbers provisional) spends every whole point
   held and needs at least 1c. It needs no target and no range check, and it starts even
   with nobody in range. It channels for 0.7 s per point (7 ticks) and ticks every 0.7 s,
@@ -342,13 +342,13 @@ the rest arrived.
 | B1 | Holding a direction steps at once, then once every 5 ticks (x = 1, 2 after 5 ticks, 3 after 10, 5 after 20) | The pull timing in the backlog assumes 2 tiles per second | Whether 2 tiles per second feels right (marked provisional) |
 | B2 | With no key held, only the tick counter moves | Idle time must pass without drifting | — |
 | B3 | Corridor edges block the player, who still turns toward them | Walking out of the corridor would put the player in an invalid tile | — |
-| B4 | A monster blocks the tile; the player turns and the step is not spent | The player must move the moment a blocker clears, and must not walk through monsters | — |
+| B4 | A monster does not block the player: a held step lands on its tile and spends the step | The player walks through monsters (2026-11-30) | — |
 | B5 | The direction pressed last wins | Players change direction while holding keys | How the browser turns key events into actions (screen side) |
 | B6 | Releasing the current direction stops; releasing another does not | Releasing an old key must not stop the player who still holds a newer one | Same as B5 |
 | B7 | The reducer never modifies the state it receives, on the walking, blocked, pulling, chasing, attacking, dying, defeated, hunting, killing, queuing and queued-cast paths | React re-renders by comparing object identity; in-place edits leave the screen stale | Mutation inside objects the reducer never touches |
 | B8 | Pressing a direction steps at once, even if released before any tick | A quick tap used to do nothing, which felt unresponsive | Whether a tap should instead turn in place |
 | B9 | Taps cannot beat the step interval: a tap 4 ticks later does nothing, one 5 ticks later steps | Without it, mashing the key would move faster than 2 tiles per second | — |
-| B10 | Pressing toward a monster turns the player and does not spend the step | The immediate step must not walk through monsters or burn the interval | Walls (B3 covers them on the tick path) |
+| B10 | Pressing toward a monster steps onto its tile at once | The immediate step and the tick step must agree | Walls (B3 and M2 cover them) |
 
 ### C. Aggro and chase — `combatReducer`, `tick`
 
@@ -360,7 +360,7 @@ the rest arrived.
 | C4 | An aggroed monster closes in one tile every 5 ticks | Chase speed equals player speed by design | The half-second delay before the first step |
 | C5 | A monster keeps following more than 15 tiles from its spawn | Pins "no leash", the decision that keeps multi-pack pulls possible | Monsters that cannot reach the player |
 | C6 | A chasing monster stops within 1 tile of the player, diagonals included; a monster already diagonal stays put | Monsters must stop where they can hit, not push into the player | — |
-| C7 | Chasing monsters never share a tile with each other or the player, including two monsters aiming at the same tile | Overlapping monsters would hide each other and break target counting | Monsters trapped behind others |
+| C7 | Chasing monsters may share a tile, but never step onto the player; all four of a pack end at distance 1 | Sharing tiles is the rule (2026-11-30); the player's tile is the one exception | — |
 
 ### D. Monster attacks and defeat — `combatReducer`, `tick`
 
@@ -413,8 +413,8 @@ the rest arrived.
 | F20 | Facing up, down and left, a corner tile of the area is hit and the next tile out is not | The area must turn with the player; facing is the reason the skill is not a circle | Diagonal facing (the game only has four directions) |
 | F21 | Each enemy hit makes 0.5c of Rage: 1 hit 0.5c, 2 hits 1c, 5 hits 2.5c, and Rage stops at 5c | Builders make the Rage the spenders use | — |
 | F22 | Armor cuts each hit and it is rounded: 250 gives 32, 100 gives 36, 300 gives 31 | The same armor rule as every other hit | — |
-| F23 | With nobody in the area the swing still happens: no damage, no Rage, the GCD is spent; the same with no monsters and no target | The author's rule: a miss costs the GCD, so facing matters | Feedback for the miss (none yet) |
-| F24 | With six enemies in the area only five are hit: the target first when it is in the area, then the nearest, then the lower id | The cap is what makes the six tiles mean something | Targets standing on the same tile (monsters cannot share one) |
+| F23 | With nobody in the area the swing still happens: no damage, no Rage, the GCD is spent; the same with no monsters and no target. The target stands three tiles away, since a nearer one would be hit after turning | The author's rule: a miss costs the GCD | Feedback for the miss (none yet) |
+| F24 | With six enemies in the area only five are hit: the target first when it is in the area, then the nearest, then the lower id | The cap is what makes the six tiles mean something | Targets standing on the same tile (M5 covers it) |
 | F25 | A press in the last 3 ticks of the GCD is remembered and hits whoever is in the area when it fires; an earlier press is dropped | The queue must read the world when the skill fires | — |
 | F26 | A kill by the swing removes every dead monster, counts them for Rage, and moves the target on only when the target died; a swing with no target selects nothing | Area kills must not break targeting | — |
 
@@ -510,6 +510,52 @@ the bleed ticks (their comments say how many).
 | L9 | With both on, 106, or 84 through 250 armor | Multiply, and round once at the end | — |
 | L10 | Each cooldown records a cast; one pressed on cooldown records nothing | The screen can draw the cast | — |
 
+### M. Sharing tiles, auto-facing and Tab — `combatReducer`
+
+Added 2026-11-30. Claude wrote the list and the tests from the author's rules, and edited B4,
+B10, C7, F23 and G4 (its outside monster now starts at range 3) to match. The author has not
+reviewed any of them yet. The rule changes were written before the tests, so these are not
+test-first.
+
+| ID | Behavior | Why it is needed | What it does not catch |
+|----|----------|------------------|------------------------|
+| M1 | The player walks through a monster and out the other side; the monster stays | The walk-through rule | A pack of many |
+| M2 | The corridor ends still block, and turn the player without spending the step | The only blocker left | — |
+| M3 | A monster on the player's tile can attack and be attacked | Distance 0 must count as in range | — |
+| M4 | The channel hits a whole pile of six, with no cap | The reason for the change | — |
+| M5 | Brutal Swing keeps its cap of five on a pile: the target first, then the lower ids | The tie rule with everyone at one distance | — |
+| M6 | Brutal Swing hits a monster on the player's own tile, whichever way the player faces | Standing in a pack must not make the swing whiff | — |
+| M7 | Brutal Swing turns to a target behind, left, above or below and hits it | Walking through leaves the player facing away | — |
+| M8 | The larger axis decides, and a tie goes sideways | The same input must give the same turn | — |
+| M9 | A target already in the area, or on the player's tile, does not turn the player | A chosen facing is kept | — |
+| M10 | With no target the facing stays; Furious Thrust never turns the player | Only the swing turns | Overhead Slam and Whirling Slash |
+| M11 | Tab picks the nearest, then the next nearest, then wraps; ties go to the lower id | The author's rule | The order changing while monsters move |
+| M12 | Tab ignores aggro, reaches 8 tiles and no farther, does nothing with nobody near, and starts over from a target out of range | The screen's half-width; a sleeping pack stays asleep | — |
+| M13 | A chaser on an exact diagonal steps sideways first | Found by the mutation check | — |
+
+Breakages added for this slice: 29, all caught. Two first survived (the bottom corridor edge and
+the diagonal chase tie), and M2 and M13 were added for them.
+
+### N. Spreading out — `combatReducer`, `tick`
+
+Added 2026-11-30, from the rule the author accepted. Claude wrote the list and tests, and wrote the
+rule first. The author has not reviewed them yet.
+
+| ID | Behavior | Why it is needed | What it does not catch |
+|----|----------|------------------|------------------------|
+| N1 | Four piled beside the player become one up, one down and two in place on the first beat, all at range 1 | The rule itself | — |
+| N2 | A settled pile stays still; a difference of one does not move anyone | No endless swapping | — |
+| N3 | Nothing moves between chase beats | The same pace as the chase | — |
+| N4 | A left pile and a corner pile move along their own side only | A spill to the other side costs the swing | — |
+| N5 | A pile straight above, straight below or on the player's tile stays | The known limit, pinned | — |
+| N6 | At the corridor's edge nobody leaves it | — | — |
+| N7 | Monsters farther than range 1 do not spread | They are still chasing | — |
+| N8 | After spreading, Brutal Swing still hits all five of a side pile | The reason for the side rule | Piles of other sizes (simulated by hand: 2, 4, 6 and 8, in 6 positions) |
+| N9 | With both neighbors open, the emptier one is taken | — | — |
+
+Breakages added for this slice: 18, all caught. Two redundant checks (aggro, left or right side)
+could never be false and were removed instead of tested.
+
 ## Movement rule change (2026-11-17)
 
 The author changed the rule from "the first step comes on the next tick" to "a key
@@ -576,8 +622,6 @@ dropped press does not fire later.
 | Leash 10 tiles from spawn | C4, C5, C6, D1, D4, E5 |
 | Melee range 1 → 0 | C6, C7, D1, D2, D3, D5, D6, E2, E3, E5, E6, E7, E8, E9, F1, F3, F4, F5, F6, F7, F8, F9, F10 |
 | Melee range 1 → 2 | C6, D1, E5 |
-| Monsters ignore each other's tiles | C7 |
-| Chase checks tiles against the list from before the beat | C7 |
 | Chase edits a monster in place | B7 |
 | Pull edits a monster in place | B7 |
 | `aggro` missing from the initial state | A1, C1, C3 |
@@ -971,6 +1015,14 @@ the target, Brutal Swing flashed its six tiles and put 40 over both monsters, th
 hit showed 10 in red, and a kill left a fading burst while the target moved to the next
 monster. No console errors. Not checked: an effect staying on its tile while the camera
 scrolls, and a high-density display.
+
+Stacked monsters (2026-11-30, headless Chrome against a mock API): with two on a tile, every bar
+and body selected its own monster; with eight, all eight bars took clicks and the bodies had 4 px
+each. Bars stack above the tile in id order, the target's bar is outlined, and a single monster
+looks exactly as before. Tab cycled the target, and after a clear it moves focus as usual. No console errors. The eight-monster,
+shared-tile and top-row cases were set up by editing the state, not by playing. Not checked: a
+high-density display, frame rate, and the full 22-monster run. Known: a stack of five or more just
+below the player covers the head icon, and bars take clicks meant for the body in the tile above.
 
 ## Not covered yet
 
