@@ -1054,7 +1054,18 @@ The pipeline:
   matching pack sounds to combat events, and the author replaces the ones
   that sound wrong.
 - **Cut:** background music, and building art on the farm and smithy
-  screens.
+  screens. (Amended 2026-11-30: the main screen does get buildings. They come
+  from the pack's tiles, baked into one 288×160 background drawn at ×3. The Shelter sits further
+  right than the hand drawing, because its roof reaches the row above it.)
+- **Font: Galmuri11, not the pack's (2026-11-30).** The pack font draws a
+  lowercase i as a dot, so "Smithy" could not be read, and nicknames may be
+  Korean. Only the main screen uses it so far.
+- **Icons the pack lacks: Nano Banana, cleaned up in Pixel Snapper
+  (2026-11-30).** The two are used together. Not tried yet: whether the result
+  lands on a 16×16 grid.
+- **Sound effects stay with the pack (2026-11-30).** ElevenLabs' terms forbid
+  making output available as isolated audio files, and this repository is
+  public.
 - **The README credits each pack and says which parts are AI-generated.**
 - **Timing:** the infrastructure finished on 2026-11-25, so this no longer
   waits for 2026-12-10.
@@ -1642,7 +1653,14 @@ Table list is settled — see `data-model.md`. What is left:
 - [ ] REST API endpoint list — the upgrade endpoint first, since it carries
       the server-authoritative roll
 - [ ] Accounts and login (see §4 — deferred)
-- [ ] **Walking into buildings on the main screen** — added 2026-09-08.
+- [x] **Walking into buildings on the main screen** — added 2026-09-08,
+      built 2026-11-30. Standing on a door tile enters, coming out stands one
+      tile below it, and a step takes 0.18 seconds (0.5 in the dungeon, where
+      speed is a rule; 0.25 was tried first and felt slow). The rules are in `client/src/village.js`. The mouse and
+      the Tab key no longer enter anything, so phones cannot play.
+      The leaderboard moved off the screen's edge to a monument, opened with E
+      from a tile beside it: Fellowship shows its leaderboard at a monument in
+      the hub, the Monument of Legends.
       Zones are entered by clicking them; walking a character into a door
       reads better. Parked deliberately: the dungeon needs tile movement
       anyway (see Grid movement above), and building it there first means
