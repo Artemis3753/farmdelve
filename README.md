@@ -236,7 +236,7 @@ The repo has no hooks and no custom commands.
 
 ## 🎨 Credits
 
-The dungeon's hero and monsters, the skill icons and the HP bars come from
+The dungeon's hero, monsters and floor, the skill icons and the HP bars come from
 [Ninja Adventure](https://pixel-boy.itch.io/ninja-adventure-asset-pack) by
 **Pixel-boy** and **AAA**, released under
 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The sickle in
