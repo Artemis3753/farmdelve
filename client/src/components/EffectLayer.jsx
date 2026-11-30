@@ -19,11 +19,14 @@ const BURST_MS = 400
 const NUMBER_MS = 600
 const PLAYER_DEATH_MS = 600
 
+// 숫자 격자의 줄 간격(px). 16px 글자의 숫자 높이보다 조금 크다.
+const NUMBER_ROW = 15
+
 // 색. 몬스터 칸의 붉은색(#B4402F)·출혈 점(#E0162B)은 game.css와 같은 값을 쓴다 — 같은 뜻에 같은 색.
 // canvas는 CSS 변수를 직접 못 읽어서 여기 숫자로 적는다.
 const HIT_FLASH = '255, 255, 255'
 const PLAYER_FLASH = '224, 22, 43'
-// Brutal Swing 범위 점선(.tile-swing)과 같은 보라. "이 6칸이 그 범위"라는 뜻을 이어 준다.
+// Brutal Swing 범위 점선(.tile-swing)과 같은 보라. "이 칸들이 그 범위"라는 뜻을 이어 준다.
 const SWING_FLASH = '170, 59, 255'
 const BURST_COLOR = '180, 64, 47'
 const HIT_TEXT = '#FFFFFF'
@@ -94,6 +97,29 @@ function effectsFor(event, start, positionOf, player) {
   return []
 }
 
+// 같은 순간에 한 칸에서 뜨는 숫자가 여럿이면 한 줄에 세 개씩 격자로 벌린다. 몬스터가 겹칠 수 있게 된 뒤로
+// 범위기 한 번에 숫자 여덟 개가 한 칸에 뜨는데, 일련번호로 비키는 것(±12px)은 두 자리 숫자의 폭(약 20px)보다
+// 좁아서 하나도 읽히지 않았다(2026-11-30 화면 확인). 몸의 자리를 따라가지 않는 것도 같은 이유다 — 몸
+// 간격은 5~10px이다. 숫자가 하나뿐인 칸은 건드리지 않는다.
+function spreadNumbers(effects) {
+  const byTile = new Map()
+  for (const e of effects) {
+    if (e.kind !== 'number') continue
+    const key = `${e.x},${e.y}`
+    byTile.set(key, [...(byTile.get(key) ?? []), e])
+  }
+  for (const numbers of byTile.values()) {
+    if (numbers.length === 1) continue
+    const columns = Math.min(numbers.length, 3)
+    numbers.forEach((e, i) => {
+      // offset 1이 칸의 1/4(12px)이라 1.8이면 약 22px — 두 자리 숫자가 서로 닿지 않는 간격이다.
+      e.offset = ((i % 3) - (columns - 1) / 2) * 1.8
+      e.row = Math.floor(i / 3)
+    })
+  }
+  return effects
+}
+
 function EffectLayer({ events, monsters, player, viewLeft, columns, tile, gap }) {
   const canvasRef = useRef(null)
   // 지금 도는 이펙트 목록. 그리기는 React 렌더가 아니라 requestAnimationFrame이 하므로, 바뀌어도
@@ -127,11 +153,13 @@ function EffectLayer({ events, monsters, player, viewLeft, columns, tile, gap })
       return alive ? { x: alive.x, y: alive.y } : positionsRef.current.get(id)
     }
 
+    const created = []
     for (const event of events) {
       if (event.seq <= lastSeqRef.current) continue
-      effectsRef.current.push(...effectsFor(event, now, positionOf, player))
+      created.push(...effectsFor(event, now, positionOf, player))
       lastSeqRef.current = event.seq
     }
+    effectsRef.current.push(...spreadNumbers(created))
 
     // 자리 기억은 사건을 다 처리한 "뒤에" 새로 쓴다. 먼저 쓰면 이번 상태에서 죽어 사라진 몬스터가
     // 표에서도 빠져서, 바로 위에서 그 몬스터의 터짐을 그릴 자리를 못 찾는다. 죽은 몬스터의 자리는
@@ -190,7 +218,7 @@ function EffectLayer({ events, monsters, player, viewLeft, columns, tile, gap })
           ctx.globalAlpha = 1 - t * t
           const cx = left + tile / 2 + e.offset * tile * 0.25
           // 칸 가운데에서 시작해 한 칸의 0.6만큼 떠오른다.
-          const cy = top + tile / 2 - tile * 0.6 * t
+          const cy = top + tile / 2 - tile * 0.6 * t - (e.row ?? 0) * NUMBER_ROW
           // 어두운 테두리를 먼저 그린다. 밝은 칸·어두운 칸·흰 번쩍임 어디 위에서도 숫자가 읽히게 하려는 것이다.
           ctx.strokeStyle = 'rgba(0, 0, 0, 0.85)'
           ctx.strokeText(e.text, cx, cy)

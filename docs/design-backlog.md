@@ -161,7 +161,7 @@ Last updated: 2026-11-26
   character is **range N**; anything projected forward is **N rows ahead**.
   Both would otherwise be spelled "3x3" and mean different shapes.
 - Skill shapes in tiles: Brutal Swing covers **three wide by two rows
-  ahead**, based on facing — the only Scythe skill where facing matters,
+  ahead, plus the player's own tile** (own tile since 2026-11-30), based on facing — the only Scythe skill where facing matters,
   and the only one that reaches past range 1. Its six tiles are what make
   the five-target cap mean anything; cutting it to one row ahead would
   leave three tiles and kill the cap. The tier-1 talent widens it to three
@@ -484,6 +484,64 @@ spec said only "damage scales with the points spent on a smooth curve, numbers T
   may tilt the choice back toward 5c. That tension was already listed under the talent
   tree and is not settled by this curve.
 
+### Sharing tiles, auto-facing and Tab (2026-11-30)
+
+Monsters no longer block each other or the player. This replaces the rules
+in C7, B4 and B10 (seam M).
+
+- **The problem.** With one monster per tile, the front row of a pack stood
+  in the way and the rows behind it waited. Simulated on the real packs
+  (7+8 and others, standing still and after walking away), only three
+  monsters ever came within range 1, however many were pulled, so
+  Whirling Slash always hit three. `SPIN_TICK_DAMAGE` 90 was tuned for four.
+- **Monsters overlap freely** (the author's choice). On the same runs the
+  channel went from 3 targets to between 6 and 8. Rejected:
+  - *Use empty tiles first, then overlap:* after a walk, only 4 of 7 stood
+    in Brutal Swing's area, against 7.
+  - *Walk around to surround the player:* the channel reached 4, and Brutal
+    Swing dropped from 6 to 4.
+  - *Brutal Swing on all eight tiles around the player:* the cheaper
+    alternative noted on 2026-11-27. Measured while monsters still blocked
+    each other, it hit 3 instead of 6.
+- **Piles spread out beside the player** (the author's choice, the rule
+  proposed by Claude). On each chase beat, a monster at range 1 on the
+  player's left or right steps one tile up or down, to a tile with at least
+  two fewer monsters. A pile of 7 on one corner thins to 4 on a tile,
+  and every monster of a side pile still stands in Brutal Swing's area.
+  Spreading all the way around the player was rejected: in simulation the
+  swing then hit only 1 of 7 in some setups. **Straight above or below the
+  player, monsters stay piled**: spilling them through the corners cost
+  the swing in the same way. A 2019 forum post recalls old WoW mobs fanning
+  out instead of standing on one spot (a player's memory, not Blizzard); no
+  current official source was found.
+- **The player walks through monsters** (the author's choice). That
+  takes away the old way to aim, since a direction key now walks. No source
+  on WoW's collision between a player and a mob was found.
+- **Brutal Swing turns the player toward the selected target** (the
+  author's choice). It does not turn when the target is already in the
+  area, so a chosen facing is kept. Otherwise the larger axis decides and
+  a tie goes sideways. With no target the facing stays. Other skills never
+  turn the player. A whiff is now mostly a target more than two tiles away.
+- **Its area includes the player's own tile** (the author's choice), or a
+  monster overlapping the player could not be hit. The cap of five stays.
+- **Tab cycles the target** (the author's choice): the nearest first, then
+  the next nearest, then around again. Range 8, the half-width of the
+  screen. Aggro is ignored, and selecting a pack does not wake it.
+- **What the comparison found.** WoW lets nameplates overlap, stack or
+  spread, as a setting (warcraft.wiki.gg, `nameplateMotion`), so stacked
+  bars are a screen feature. A 2010 Blizzard post says mobs reposition as
+  soon as the tank moves, because slow repositioning would leave them
+  unable to hit. WoW's Whirlwind also hits behind the player and deals
+  reduced damage past five targets. For Fellowship only guides were found
+  (Helena's and Meiko's grouping abilities), nothing on how its enemies
+  overlap. No source for WoW mob-to-mob collision was found.
+- **Effect on difficulty.** More monsters attack at once: packs 7 and 8
+  together deal 45 a second, so 2000 health lasts about 44 seconds. The
+  tier-1 numbers were not changed. Clear times from before this rule are
+  not comparable with later ones.
+- **Open:** after playing it, the author found it not bad but still missing
+  something. What is missing has not been named yet.
+
 ### Brutal Swing in code (2026-11-17)
 
 The area builder is on key 2 (slot 2). It is covered by tests F19–F26 and was checked by
@@ -495,7 +553,8 @@ the player can see why facing matters.
 - **One hit is 40 before armor**, half of Furious Thrust. That is the "AoE efficiency 0.5"
   from Tier-1 numbers: two enemies hit equal one Furious Thrust in damage and in Rage, which
   is the break-even point the spec asks for. Five enemies are 200 damage and 2.5c in one GCD.
-- **It always fires** (the author's choice, 2026-11-17). With nobody in the area it hits
+- **It always fires** (the author's choice, 2026-11-17; since 2026-11-30 it also turns toward
+  the target, see above). With nobody in the area it hits
   no one, adds no Rage and still spends the GCD. Every other skill costs nothing when it
   cannot be used; Brutal Swing has no unusable state, so a wrong facing is paid for with a
   GCD, which is what gives facing a cost. The alternatives shown were "fires only if at
@@ -503,9 +562,8 @@ the player can see why facing matters.
   source for either was found: a WoW search on the area builder gave no rule for firing at
   nothing, so this follows the author's reasoning and not a comparison.
 - **Which five, when six stand in the area** (the author's choice): the selected target
-  first if it is inside the area, then the nearest to the player, then the lower id. Six
-  enemies need all six tiles filled, and monsters cannot share a tile, so this only
-  matters after merging two packs. Enemies killed by the swing still count for Rage. The
+  first if it is inside the area, then the nearest to the player, then the lower id. Monsters
+  can share a tile since 2026-11-30, so this matters in any merged pull. Enemies killed by the swing still count for Rage. The
   target moves on only if the target itself died; a swing with no target selected does not
   select anything.
 - **WoW and Fellowship, as far as searches found:** WoW's Subtlety area builder (Shuriken
@@ -515,8 +573,8 @@ the player can see why facing matters.
   the target). A Method guide for Fellowship's Mara recommends her area builder from about 3
   targets, with the single-target builder for 1 or 2; no Fellowship source on its shape was
   found. Brutal Swing is closer to a WoW cleave in shape and breaks even at 2 targets, not 3.
-- **Pressing a direction key toward a monster turns the player in place** (already the rule
-  for movement, B4 and B10). Surrounded by chasing monsters, that is how the player aims.
+- ~~Pressing a direction key toward a monster turns the player in place.~~ Replaced on
+  2026-11-30: the player walks through, and the swing turns by itself.
 - **Still open:** the tier-1 talent that widens the area to three rows is not built. No
   hit feedback yet: nothing on screen shows a swing that missed or how many it hit.
 
@@ -1579,17 +1637,6 @@ Table list is settled — see `data-model.md`. What is left:
   off `highest_tier_cleared`. It starts earning its place the day drops
   carry different base levels — and with no migrations, `gear_template` can
   take the column back for the cost of one line.
-- **Monsters sharing a tile, with stacked health bars** (2026-11-27). Raised
-  after the first 22-monster run: let a pack clump onto one tile, as mobs
-  clump on a WoW tank, and stack their health bars upward like the Plater
-  nameplate addon, so the bars double as the way to pick a target. Parked
-  because halving tier-1 health addresses the same difficulty for far less,
-  and because it touches the chase rules and their tests, the tile drawing,
-  click targeting and the effect layer at once. It also weakens "one monster
-  per tile", which is what lets the player count enemies at a glance. Revisit
-  if area skills still feel cramped after the health change; the cheaper
-  alternative then is a Brutal Swing that hits all eight tiles around the
-  player, as WoW's Whirlwind and Thunder Clap hit all around.
 
 ---
 
@@ -1633,7 +1680,7 @@ nine more tiers would mostly be numbers. Everything cut is listed in §4.
       a clear line with the rewards, and the crests reach the smithy. The
       first full 22-monster run played by hand cleared in 2:57, inside the
       5-minute limit (2026-11-27).
-- [ ] **Leaderboard** — fastest tier 1 clear. Small, and it is a ranking
+- [x] **Leaderboard** — fastest tier 1 clear, built 2026-11-27, live 2026-11-30. Small, and it is a ranking
       query on the server rather than more screen work. The server stamps
       the start and end times, so the time is its own clock; only "cleared"
       is self-reported.
@@ -1652,7 +1699,7 @@ nine more tiers would mostly be numbers. Everything cut is listed in §4.
       CSS, and that is the first thing an interviewer sees. Split into
       parts on 2026-11-26; the pipeline is in §1 *Art and sound assets*,
       the rendering in §1 *Drawing sprites on the dungeon grid*.
-  - [ ] A canvas over the dungeon grid, with cells at a fixed pixel size
+  - [x] A canvas over the dungeon grid, with cells at a fixed pixel size
   - [ ] The hero and three monsters from one pack (Ninja Adventure, CC0)
   - [ ] A pixel UI kit and font across every screen
   - [ ] Icons, generated to match the pack
