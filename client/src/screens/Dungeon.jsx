@@ -249,19 +249,28 @@ function DungeonRun({ templates, run, nickname, onLeave, onRetry, onPlayerChange
     }
   }, [state.cleared, state.defeated])
 
-  // complete 요청이 실패한 이유. 보상은 서버가 주므로, 실패하면 받지 못했다는 걸 알려야 한다.
+  // complete 요청이 실패한 이유({ message, canRetry }). 보상은 서버가 주므로, 실패하면 받지 못했다는
+  // 걸 알려야 한다. canRetry는 "다시 보내면 성공할 수 있는가"다 — 네트워크 끊김이나 서버 고장(5xx)은
+  // 그렇고, 서버가 요청을 보고 거절한 것(4xx)은 몇 번을 보내도 같은 답이 온다.
   const [completeError, setCompleteError] = useState(null)
+
+  // 앞선 요청이 서버에는 닿았는데 응답만 잃어버린 경우. 보상은 이미 들어갔지만 이번에 얼마가 늘었는지는
+  // 그 응답에만 있었으므로, clearResult 없이 "저장됨"만 안다.
+  const [alreadySaved, setAlreadySaved] = useState(false)
 
   // complete 응답 그대로. 클리어 줄의 보상 숫자는 gained(이번에 늘어난 양)에서 읽는다 — 보상 규칙은
   // 서버에만 있으므로, 화면이 100이나 5를 따로 알면 규칙이 두 곳에 생긴다. null이면 아직 응답 전이다.
   const [clearResult, setClearResult] = useState(null)
+
+  // 몇 번째 저장 시도인가. Retry가 올리면 아래 effect가 다시 돌아 같은 요청을 한 번 더 보낸다.
+  const [saveAttempt, setSaveAttempt] = useState(1)
 
   // 마지막 몬스터가 죽으면(state.cleared) 서버에 클리어를 알리고 보상을 받는다.
   //
   // 입장과 달리 effect에 두는 이유: 클리어는 클릭이 아니라 틱이 만든 상태 변화라서, "이 값이
   // 바뀌었기 때문에" 일어나는 일이다. StrictMode가 effect를 두 번 돌리는 건 화면이 처음 뜰 때뿐이고
   // 그때 cleared는 언제나 false라 요청은 나가지 않는다. 클리어 뒤에는 규칙서가 상태를 얼려서
-  // cleared가 다시 바뀌지 않으므로, 요청은 런마다 한 번이다.
+  // cleared가 다시 바뀌지 않으므로, 요청은 시도마다 한 번이다.
   //
   // 죽거나 포기한 런은 여기서 알리지 않는다. 다음 입장이 서버에서 failed로 닫는다(2026-11-27).
   useEffect(() => {
@@ -276,8 +285,21 @@ function DungeonRun({ templates, run, nickname, onLeave, onRetry, onPlayerChange
         })
         const data = await res.json()
 
+        // 서버에는 이미 클리어로 적혀 있다. 보상도 그때 들어갔으므로 실패가 아니다. 얼마가 됐는지는
+        // 플레이어를 새로 읽어서 맞춘다. status까지 보는 이유: 다른 탭에서 새 런을 열었으면 같은 reason이
+        // 'failed'로 오는데, 그건 보상이 없는 진짜 거절이다.
+        if (data.reason === 'run_already_ended' && data.details?.status === 'cleared') {
+          const playerRes = await fetch('/api/player')
+          if (!playerRes.ok) throw new Error(`could not load the player (${playerRes.status})`)
+          const player = await playerRes.json()
+
+          onPlayerChange(player)
+          setAlreadySaved(true)
+          return
+        }
+
         if (!res.ok) {
-          setCompleteError(`Rejected: ${data.reason}`)
+          setCompleteError({ message: `Rejected: ${data.reason}`, canRetry: res.status >= 500 })
           return
         }
 
@@ -292,14 +314,22 @@ function DungeonRun({ templates, run, nickname, onLeave, onRetry, onPlayerChange
         }))
         setClearResult(data)
       } catch (err) {
-        setCompleteError(`Request failed: ${err.message}`)
+        // 응답이 아예 없거나, JSON이 아닌 것이 온 경우(서버가 죽었을 때 프록시가 주는 HTML 에러 화면).
+        setCompleteError({ message: `Request failed: ${err.message}`, canRetry: true })
       }
     }
 
     reportClear()
     // runId와 onPlayerChange(App의 setPlayer)는 이 런 동안 바뀌지 않는다. 목록에 넣는 건 effect가
-    // 읽는 값을 빠짐없이 적는 규칙 때문이고, 실제로 다시 돌게 만드는 건 cleared 하나다.
-  }, [state.cleared, run.runId, onPlayerChange])
+    // 읽는 값을 빠짐없이 적는 규칙 때문이고, 실제로 다시 돌게 만드는 건 cleared와 saveAttempt 둘이다.
+  }, [state.cleared, saveAttempt, run.runId, onPlayerChange])
+
+  // 실패를 지우면 아래 clearPending이 다시 참이 되어 버튼들이 응답이 올 때까지 막힌다. 그래서 Retry를
+  // 두 번 눌러 요청이 겹치는 일도 없다.
+  function handleRetrySave() {
+    setCompleteError(null)
+    setSaveAttempt((n) => n + 1)
+  }
 
   // 헤더 숫자. 둘 다 이미 있는 값에서 계산하고 따로 담지 않는다 — 담으면 원래 값과 어긋날 수 있다.
   // 남은 초는 서버가 enter 때 준 제한 시간(1단 300초)에서 흐른 시간을 뺀 값이다.
@@ -309,11 +339,18 @@ function DungeonRun({ templates, run, nickname, onLeave, onRetry, onPlayerChange
   const totalMonsters = templates.packs.reduce((sum, pack) => sum + pack.amount, 0)
   const killed = totalMonsters - state.monsters.length
 
-  // 클리어는 했지만 서버가 아직 기록하지 않은 동안. 이때는 Run again과 헤더의 Leave를 둘 다 막는다 —
+  // 클리어가 서버에 적혔는가. 순위표는 이게 참일 때만 그린다.
+  const clearSaved = clearResult !== null || alreadySaved
+
+  // 클리어는 했지만 서버의 답이 아직 안 온 동안. 이때는 Run again과 헤더의 Leave를 둘 다 막는다 —
   // 서버는 새 런에 들어갈 때 열려 있는 런을 failed로 닫으므로, complete가 도착하기 전에 다시 들어가면
-  // 클리어한 런이 실패로 닫혀 보상이 사라질 수 있다. 응답이 오거나(clearResult) 실패하면(completeError)
-  // 더 기다릴 것이 없어서 풀어 준다. 따로 담지 않고 세 값에서 계산하는 건 헤더 숫자와 같은 이유다.
-  const clearPending = state.cleared && !clearResult && !completeError
+  // 클리어한 런이 실패로 닫혀 보상이 사라질 수 있다. 따로 담지 않고 계산하는 건 헤더 숫자와 같은 이유다.
+  const clearPending = state.cleared && !clearSaved && !completeError
+
+  // 저장에 실패했고 다시 보낼 수 있는 동안. 새 런은 같은 이유로 계속 막지만 Leave는 풀어 준다 — 서버가
+  // 오래 죽어 있을 때 화면에 갇히지 않게 하고, 보상을 포기하는 건 플레이어가 고른다(J 결정, 2026-11-30).
+  // 다시 보내도 소용없는 거절이면 지킬 보상이 없으므로 Run again도 풀린다.
+  const canRetrySave = completeError !== null && completeError.canRetry
 
   // 클리어 줄의 문장 아이콘. gained.crests는 개수뿐이라, 어떤 문장인지는 같은 응답의 stacks(바뀐 가방
   // 줄)에서 찾는다. 문장을 못 받은 클리어(시간 초과)는 stacks가 비어 있으므로 crests > 0일 때만 찾는다.
@@ -434,7 +471,7 @@ function DungeonRun({ templates, run, nickname, onLeave, onRetry, onPlayerChange
       </section>
 
       {/* 클리어를 서버에 알리지 못했을 때만 보인다. 보상은 서버가 주므로 받지 못했다는 뜻이다. */}
-      {completeError && <p className="hint">{completeError}</p>}
+      {completeError && <p className="hint">{completeError.message}</p>}
 
       {/* 백로그: 죽으면 "Try again"만 보여 주고 페널티는 없다. 나가기는 위의 Abandon run이다. */}
       {state.defeated && (
@@ -457,14 +494,16 @@ function DungeonRun({ templates, run, nickname, onLeave, onRetry, onPlayerChange
               <Icon of={crestName} className="stack-icon" /> +{clearResult.gained.crests}
             </span>
           )}
-          <button type="button" onClick={onRetry} disabled={clearPending}>Run again</button>
+          {alreadySaved && <span>Saved</span>}
+          {canRetrySave && <button type="button" onClick={handleRetrySave}>Retry</button>}
+          <button type="button" onClick={onRetry} disabled={clearPending || canRetrySave}>Run again</button>
         </section>
       )}
 
-      {/* 순위는 complete 응답이 온 뒤에 그린다. Leaderboard는 뜰 때 순위를 받으므로, 먼저 그리면 방금
+      {/* 순위는 클리어가 서버에 적힌 뒤에 그린다. Leaderboard는 뜰 때 순위를 받으므로, 먼저 그리면 방금
           깬 기록이 서버에 적히기 전의 순위를 보여 준다. 이름은 여기서만 정한다(J 결정, 2026-11-27).
           저장한 이름은 App의 player에도 넣어 둔다 — 다음 클리어 때 칸이 그 이름으로 채워져 있게. */}
-      {clearResult && (
+      {clearSaved && (
         <Leaderboard
           nickname={nickname}
           onNicknameSaved={(saved) => onPlayerChange((prev) => ({ ...prev, nickname: saved }))}
