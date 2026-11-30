@@ -1104,6 +1104,40 @@ URL would share one save and overwrite each other, and the leaderboard in
 - **Starting state:** the database function `create_player()`, so the seed
   and the server cannot drift apart.
 
+### Leaderboard (2026-11-27)
+
+Fastest tier 1 clear, read from `dungeon_run` (`services/leaderboard.ts`).
+Nothing new is stored: the time is `end_time - start_time`, both stamped
+by the server.
+
+- **Which runs count:** tier 1, `cleared`, and inside the time limit. The
+  limit check is the same boundary `completeDungeon` uses for overtime, so
+  a run that was paid the full reward is always on the board. An overtime
+  clear does not raise the best tier, so it does not rank either.
+- **One row per player:** their fastest run. Ranking every run would let
+  one player fill the top ten alone.
+- **Rank:** `RANK()`, so equal times share a place and the next one skips
+  (1, 1, 3). Top 10, plus the viewer's own rank even when it is lower.
+- **Names:** a nickname set on the clear screen, otherwise `Guest #<id>`.
+  Showing the id is safe because the cookie secret is `guest_token`, not
+  the id.
+  - 2–16 characters: English letters, digits, complete Hangul syllables,
+    space, `_` and `-`. Lone Korean consonants and vowels (`ㅋ`) are left
+    out, because splitting a word into them is a common way past a filter.
+  - Trimmed and NFC-normalized before the check, so a decomposed `한` is
+    not rejected as jamo.
+  - English profanity is rejected with the `obscenity` library.
+    **Korean profanity is not filtered** — accepted as a known limitation.
+  - Duplicates are allowed. Without accounts, copying someone's name cannot
+    be stopped anyway, and `UNIQUE` would add a 409 and the screen for it.
+  - The same rule is a `CHECK` on `player.nickname`, as a last line for
+    writes that skip the service.
+- **Cleanup:** deleting a guest after 30 days removes their runs, so their
+  record leaves the board. Accepted.
+- **Rejected:** random farm names (more code, no backend value), hiding a
+  record until a name is set (a player who skips the box would not know
+  why they are missing).
+
 ### Persistence (2026-08-25)
 
 - Crop growth is stored as a `planted_at` timestamp. "Grown or not" is

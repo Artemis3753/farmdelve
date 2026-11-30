@@ -41,6 +41,9 @@ reports the clear, and the server pays gold and Seed Crests that the smithy
 can spend. The first full 22-monster run played by hand cleared in 2:57,
 inside the 5-minute limit.
 
+A leaderboard on the main screen and the clear screen ranks each player's
+fastest in-time tier 1 clear. A nickname can be set on the clear screen.
+
 ## 🏃 Running it locally
 
 ### With Docker
@@ -170,6 +173,8 @@ Settings, rebuild and teardown steps are in
 | `POST` | `/api/craft/:recipeId` | spends ingredients, returns the result |
 | `POST` | `/api/dungeon/enter` | body `{ tier }`. Closes any leftover run as failed, then starts a new one |
 | `POST` | `/api/dungeon/:runId/complete` | body `{ cleared }`. An overtime clear counts but does not raise the best tier |
+| `GET` | `/api/leaderboard` | fastest tier 1 clears: top 10 plus your own rank |
+| `PUT` | `/api/player/nickname` | body `{ nickname }`. The name shown on the leaderboard |
 
 Every write that touches more than one row runs in one transaction and either
 commits whole or rolls back whole. A **409** means the request itself was fine
@@ -199,18 +204,19 @@ function, `create_player()`, that the seed uses for its development player.
   server is a command typed in by hand.
 - **No migrations.** `schema.sql` drops and recreates everything, so
   `npm run db:reset` wipes the save — and on the demo, a schema change
-  means wiping the database volume and every guest with it.
+  means either wiping the database volume and every guest with it, or an
+  `ALTER TABLE` typed in by hand.
 - **Dungeon clears are self-reported.** The client says whether a run was
   cleared; the server only keeps the clock. Accepted for a portfolio game —
-  a leaderboard built on these runs could be cheated.
+  the leaderboard built on these runs can be cheated.
+- **Only English profanity is filtered in nicknames.** Korean names are
+  allowed, and a Korean swear word gets through.
 
 ## 🎯 Planned
 
 The finish line is fixed in the Definition of Done at the end of
 [`docs/design-backlog.md`](docs/design-backlog.md). What is left on it:
 
-- 🏰 One complete dungeon run — tier 1, from entering to clearing, rewards and an upgrade
-- 🏆 Leaderboard
 - 🎨 Sprites for the hero and monsters, and a few sound effects
 - 🧪 A playtest of the public URL
 

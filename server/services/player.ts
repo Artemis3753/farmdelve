@@ -4,6 +4,7 @@
 // 장비와 재료는 id만 실어 보낸다. 이름·아이콘·기본 스탯은 클라이언트가 이미
 // 템플릿으로 들고 있으므로, 여기서 또 보내면 같은 사실을 두 번 보내는 셈이다.
 
+import { RegExpMatcher, englishDataset, englishRecommendedTransformers } from 'obscenity';
 import pool from '../db/pool.js';
 import { TIME_SCALE } from '../config.js';
 import { serviceError } from './errors.js';
@@ -19,8 +20,9 @@ import { serviceError } from './errors.js';
 // plots는 plots 쿼리의 모양이 된다.
 export async function getPlayer(playerId: number) {
   const [player, gear, slots, stacks, plots] = await Promise.all([
-    pool.query<{ gold: number; highestTierCleared: number }>(
-      `SELECT gold, highest_tier_cleared AS "highestTierCleared"
+    // nickname은 클리어 화면의 이름 칸을 지금 이름으로 채워 두려고 싣는다. 안 정했으면 null이다.
+    pool.query<{ gold: number; highestTierCleared: number; nickname: string | null }>(
+      `SELECT gold, highest_tier_cleared AS "highestTierCleared", nickname
          FROM player
         WHERE player_id = $1`,
       [playerId],
@@ -124,4 +126,58 @@ export async function getPlayer(playerId: number) {
     stacks: stacks.rows,
     plots: plots.rows,
   };
+}
+
+// 닉네임 허용 글자. schema.sql의 CHECK와 같은 규칙이다 — 여기서 먼저 걸러 400과 이유를
+// 돌려주고, DB의 CHECK는 이 함수를 거치지 않은 쓰기를 막는다. 한쪽만 고치면 둘이 갈리므로
+// 바꿀 때는 두 곳을 같이 바꾼다.
+//
+// 한글 범위가 가-힣(완성형)뿐인 이유는 schema.sql 주석에 있다. 문자 클래스 안의 '-'는
+// 맨 끝에 두어야 범위가 아니라 글자 그대로 읽힌다.
+const NICKNAME_PATTERN = /^[A-Za-z0-9가-힣 _-]{2,16}$/;
+
+// 욕설 검사기. 만드는 데 단어 목록을 정규식으로 굽는 비용이 들어서, 요청마다 만들지 않고
+// 모듈이 처음 읽힐 때 한 번 만든다. englishRecommendedTransformers는 'f.u.c.k'나 대소문자
+// 섞기 같은 우회를 펴서 검사하게 해 준다. 영어만 거른다 — 한글 욕설은 걸러지지 않는다는
+// 것을 알려진 한계로 받아들였다(2026-11-27, 백로그).
+const profanityMatcher = new RegExpMatcher({
+  ...englishDataset.build(),
+  ...englishRecommendedTransformers,
+});
+
+// 리더보드 이름을 정한다. 같은 이름으로 몇 번을 불러도 결과가 같아서 라우트가 PUT이다.
+//
+// 순서가 의미 있다:
+//   1. NFC 정규화 — 같은 '한'이 완성형 한 글자로도, ㅎ+ㅏ+ㄴ 세 조각으로도 올 수 있다.
+//      세 조각인 채로 검사하면 자모라서 정규식에 걸리고, 글자 수도 세 배로 센다.
+//   2. 앞뒤 공백 제거 — ' Bob '을 거절하기보다 'Bob'으로 받아 주는 편이 친절하다.
+//      정리한 뒤에 검사해야 '  a  '가 길이 검사를 공백으로 통과하지 못한다.
+//   3. 글자 규칙 → 4. 욕설 — 글자 규칙에서 떨어질 이름을 욕설 검사기에 보낼 이유가 없다.
+export async function setNickname(playerId: number, rawNickname: string) {
+  const nickname = rawNickname.normalize('NFC').trim();
+
+  if (!NICKNAME_PATTERN.test(nickname)) {
+    throw serviceError(400, 'invalid_nickname');
+  }
+
+  if (profanityMatcher.hasMatch(nickname)) {
+    throw serviceError(400, 'profane_nickname');
+  }
+
+  // 한 행, 한 칸만 바꾸는 문장 하나라 트랜잭션을 따로 열지 않는다. 문장 하나는 그 자체로
+  // 원자적이다.
+  const result = await pool.query<{ nickname: string }>(
+    `UPDATE player SET nickname = $2
+      WHERE player_id = $1
+    RETURNING nickname`,
+    [playerId, nickname],
+  );
+
+  if (result.rowCount === 0) {
+    throw serviceError(404, 'player_not_found');
+  }
+
+  // 정리된 이름을 돌려준다. 클라이언트가 보낸 ' Bob '이 아니라 저장된 'Bob'이 화면에 남아야
+  // 리더보드에 보일 이름과 입력칸이 같다.
+  return { nickname: result.rows[0].nickname };
 }

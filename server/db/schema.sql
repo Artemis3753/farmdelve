@@ -52,7 +52,19 @@ CREATE TABLE player (
 
   -- 던전 입장 조건(최고 클리어 단수 + 2)의 기준값. 0은 아직 아무것도 못 깬 상태다.
   highest_tier_cleared INTEGER NOT NULL DEFAULT 0
-    CHECK (highest_tier_cleared BETWEEN 0 AND 10)
+    CHECK (highest_tier_cleared BETWEEN 0 AND 10),
+
+  -- 리더보드에 보일 이름(2026-11-27). 아직 안 정했으면 NULL이고, 그때 리더보드는
+  -- "Guest #<player_id>"를 띄운다. 중복은 허용한다 — 로그인이 없어 남의 이름을 흉내
+  -- 내는 것은 어차피 못 막고, UNIQUE를 걸면 409와 그 화면 처리가 따라온다.
+  --
+  -- 진짜 검사는 services/player.ts의 setNickname이 하고(공백 정리·NFC·욕설 필터),
+  -- 이 CHECK는 그 검사를 거치지 않은 쓰기를 막는 마지막 줄이다. gold >= 0과 같은
+  -- 자리다. 허용 글자: 영문·숫자·한글 완성형·공백·_·-, 2~16자. 자음·모음만 있는
+  -- 글자(ㅋ)는 빠진다 — 자모를 쪼개 쓰는 것이 욕설 필터를 피하는 흔한 방법이라서다.
+  -- 앞뒤 공백은 btrim과 같은지로 막는다. 정규식에 섞으면 읽기 어려워진다.
+  nickname TEXT
+    CHECK (nickname ~ '^[A-Za-z0-9가-힣 _-]{2,16}$' AND nickname = btrim(nickname))
 );
 
 

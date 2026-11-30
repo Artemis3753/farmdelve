@@ -5,7 +5,8 @@ import { rateLimit } from 'express-rate-limit';
 import pool from './db/pool.js';
 import { attemptUpgrade } from './services/upgrade.js';
 import { getTemplates } from './services/templates.js';
-import { getPlayer } from './services/player.js';
+import { getPlayer, setNickname } from './services/player.js';
+import { getLeaderboard } from './services/leaderboard.js';
 import { equipGear } from './services/equip.js';
 import { plantSeed, harvestCrop } from './services/farm.js';
 import { craftItem } from './services/craft.js';
@@ -65,7 +66,7 @@ async function playerIdFromCookie(req: express.Request) {
   return touchGuest(token);
 }
 
-// 검문소. 게임 라우트 8개 앞에서 "이 요청은 누구의 것인가"를 정해 res.locals에
+// 검문소. 게임 라우트 10개 앞에서 "이 요청은 누구의 것인가"를 정해 res.locals에
 // 적는다. 라우트들은 쿠키를 모른 채 res.locals.playerId만 읽는다.
 //
 // 쿠키가 없을 때와 무효일 때를 같은 401 guest_not_found로 합친다. 클라이언트가
@@ -262,8 +263,8 @@ export function createApp() {
       // 예전에는 err.status가 있는지로 갈랐다. strict TS에서 err는 unknown이라
       // err.status를 읽는 줄 자체가 빌드 에러이고, instanceof가 실행 중에 정체를
       // 확인해 주는 방법이다 — 이 검사를 통과한 블록 안에서는 TS도 err를
-      // ServiceError로 보고 status·reason·details를 읽게 해 준다. 아래 일곱
-      // 라우트도 같은 모양이다(errors.ts 맨 위 주석, 2026-11-21 결정).
+      // ServiceError로 보고 status·reason·details를 읽게 해 준다. 아래 서비스
+      // 에러를 받는 라우트도 전부 같은 모양이다(errors.ts 맨 위 주석, 2026-11-21 결정).
       //
       // 같은 catch가 라우트마다 반복되지만, Express의 에러 미들웨어로 묶는 건
       // 여기서도 미룬다 — 이번 변환은 타입만 바꾸고 구조는 건드리지 않는다.
@@ -462,6 +463,45 @@ export function createApp() {
         console.error('player fetch failed:', err);
         res.status(500).json({ reason: 'internal_error' });
       }
+    }
+  });
+
+  // 리더보드 이름 저장. 강화·심기와 달리 PUT이다 — "이름을 이 값으로"는 몇 번을 보내도
+  // 결과가 한 번과 같아서 멱등하다. 장착과 같은 판단이다.
+  //
+  // 경로가 /api/player/nickname인 이유: 바꾸는 것이 플레이어 행의 한 칸이고, 누구의 플레이어인지는
+  // URL이 아니라 쿠키(검문소)가 정한다.
+  app.put('/api/player/nickname', async (req, res) => {
+    // 문자열인지만 여기서 본다. 글자·길이·욕설 규칙은 서비스의 일이다 — 라우트가 다른 라우트에서
+    // Number.isInteger만 보고 범위는 서비스에 맡기는 것과 같은 나눔이다. unknown인 이유는
+    // complete 라우트의 cleared와 같다.
+    const nickname: unknown = req.body?.nickname;
+
+    if (typeof nickname !== 'string') {
+      return res.status(400).json({ reason: 'invalid_body' });
+    }
+
+    try {
+      res.json(await setNickname(res.locals.playerId, nickname));
+    } catch (err) {
+      if (err instanceof ServiceError) {
+        res.status(err.status).json({ reason: err.reason });
+      } else {
+        console.error('nickname update failed:', err);
+        res.status(500).json({ reason: 'internal_error' });
+      }
+    }
+  });
+
+  // 1단 최단 클리어 순위. 검문소 아래에 두는 이유: 응답의 isYou·you가 "이 요청을 보낸 사람"을
+  // 알아야 나온다. 쿠키 없이 열어 둘 이유도 없다 — 화면을 연 사람은 이미 게스트가 있다.
+  app.get('/api/leaderboard', async (req, res) => {
+    try {
+      res.json(await getLeaderboard(res.locals.playerId));
+    } catch (err) {
+      // getLeaderboard는 의도해서 던지는 에러가 없다. 기록이 없으면 빈 목록이 정상 응답이다.
+      console.error('leaderboard fetch failed:', err);
+      res.status(500).json({ reason: 'internal_error' });
     }
   });
 
