@@ -6,13 +6,14 @@
 //
 // 스킬창의 숫자는 아직 자리를 채우는 값이다.
 
-import { useEffect, useReducer, useState } from 'react'
+import { useEffect, useReducer, useRef, useState } from 'react'
 import Icon from '../components/Icon.jsx'
 import EffectLayer from '../components/EffectLayer.jsx'
 import Leaderboard from '../components/Leaderboard.jsx'
 import MonsterStack, { MiniHpBar } from '../components/MonsterStack.jsx'
 import SpriteLayer from '../components/SpriteLayer.jsx'
 import { mergeStack } from '../stacks.js'
+import { useMotions } from '../useMotions.js'
 import {
   combatReducer,
   createInitialState,
@@ -31,6 +32,12 @@ import {
 // 화면에 보이는 가로 칸 수. 플레이어가 가운데 서고 앞뒤로 8칸씩 보인다
 // (백로그 Dungeon space). 홀수여야 "가운데 칸"이 생긴다.
 const VIEW_WIDTH = 17
+
+// 플레이어 왼쪽(과 오른쪽)에 보이는 칸 수.
+const HALF_VIEW = Math.floor(VIEW_WIDTH / 2)
+
+// 화면 양옆 밖에 더 그려 두는 칸 수. 걷는 동안 격자가 한 칸 남짓 밀려 있어서, 없으면 가장자리가 빈다.
+const VIEW_MARGIN = 2
 
 // 칸 한 변(px)과 칸 사이 틈(px). 그림 팩이 16px이라 정수배(3배)인 48로 고정한다 — 1.5배처럼 정수가
 // 아닌 배율은 픽셀마다 늘어나는 폭이 달라져 그림이 뭉개진다. 복도 격자와 이펙트 canvas가 둘 다 이
@@ -374,13 +381,24 @@ function DungeonRun({ templates, run, nickname, onLeave, onRetry, onPlayerChange
   // 뺀다. 플레이어가 x = 0이면 음수가 나오는 것이 정상이다 — 복도 밖이 보인다는 뜻.
   // 17 / 2 = 8.5라 내림이 필요하고, 숫자 8을 적지 않고 VIEW_WIDTH에서 계산하는
   // 것은 화면 폭을 바꿨을 때 이 줄이 따라오게 하려는 것이다.
-  const viewLeft = state.player.x - Math.floor(VIEW_WIDTH / 2)
+  const viewLeft = state.player.x - HALF_VIEW
 
-  // 17 × 9 = 153칸을 위에서 아래로, 왼쪽에서 오른쪽으로 만든다.
-  // col은 화면에서의 칸 번호(0~16), x는 복도에서의 칸 번호다. 둘을 섞지 말 것.
+  // 격자는 이 칸에 맞춰 그리고, 걷는 동안의 "칸 사이"는 useMotions가 격자를 밀어서 보여 준다.
+  const corridorRef = useRef(null)
+  const motionsRef = useMotions({
+    player: state.player,
+    monsters: state.monsters,
+    corridorRef,
+    halfView: HALF_VIEW,
+    marginColumns: VIEW_MARGIN,
+    step: TILE_SIZE + TILE_GAP,
+  })
+
+  // 21 × 9 = 189칸(보이는 17칸 + 양옆 2칸씩)을 위에서 아래로, 왼쪽에서 오른쪽으로 만든다.
+  // col은 화면에서의 칸 번호(-2~18), x는 복도에서의 칸 번호다. 둘을 섞지 말 것.
   const tiles = []
   for (let y = 0; y < CORRIDOR_HEIGHT; y++) {
-    for (let col = 0; col < VIEW_WIDTH; col++) {
+    for (let col = -VIEW_MARGIN; col < VIEW_WIDTH + VIEW_MARGIN; col++) {
       const x = viewLeft + col
 
       // 복도는 x = 0 ~ CORRIDOR_LENGTH - 1이다. y는 물을 필요가 없다 — 바깥 for가
@@ -400,7 +418,6 @@ function DungeonRun({ templates, run, nickname, onLeave, onRetry, onPlayerChange
       if (monsters.some((m) => m.id === state.targetId)) className += ' tile-target'
       // 출혈은 틱마다 조용히 체력을 깎아서, 표시가 없으면 어느 몬스터에 걸려 있는지 알 길이 없다.
       if (monsters.some((m) => m.bleed !== null)) className += ' tile-bleed'
-      if (isPlayer) className += ' tile-player'
       // Brutal Swing이 닿는 칸(앞 6칸과 내 칸)을 연하게 보여 준다. 바라보는 방향이 왜 중요한지 눈으로 보이게 하려는 것이다.
       if (inside && inSwingArea(state.player, x, y)) className += ' tile-swing'
       // Whirling Slash를 도는 동안은 틱이 닿는 사거리 1칸을 칠한다. 몸이 겹친 적도 맞으므로 내 칸을 포함한다.
@@ -415,7 +432,7 @@ function DungeonRun({ templates, run, nickname, onLeave, onRetry, onPlayerChange
 
       tiles.push(
         // key는 복도 좌표(x)가 아니라 화면 좌표(col)다. 걸으면 x는 전부 바뀌지만
-        // 화면의 153칸은 그대로라, React가 같은 칸을 재사용하고 내용만 갈아끼운다.
+        // 화면의 189칸은 그대로라, React가 같은 칸을 재사용하고 내용만 갈아끼운다.
         //
         // 몬스터 칸을 누르면 자동공격 대상으로 고른다(같은 칸을 다시 누르면 해제). 선택이
         // 일어나는 곳은 규칙서다 — 여기는 "이 몬스터를 골랐다"고 알리기만 한다. 여럿이 겹친 칸은 빈 곳을
@@ -439,7 +456,7 @@ function DungeonRun({ templates, run, nickname, onLeave, onRetry, onPlayerChange
             />
           )}
           {/* 내 막대는 연두색이다 — 몬스터와 같은 빨강이면 붙어 싸울 때 어느 쪽이 내 체력인지 한눈에 안 갈린다. */}
-          {isPlayer && <MiniHpBar hp={state.playerHp} max={state.playerMaxHp} className="mini-hp-player" />}
+          {isPlayer && <MiniHpBar data-body="player" hp={state.playerHp} max={state.playerMaxHp} className="mini-hp-player" />}
         </div>,
       )
     }
@@ -510,13 +527,17 @@ function DungeonRun({ templates, run, nickname, onLeave, onRetry, onPlayerChange
         />
       )}
 
-      <section className="corridor-frame">
+      <section
+        className="corridor-frame"
+        style={{ width: `${VIEW_WIDTH * TILE_SIZE + (VIEW_WIDTH - 1) * TILE_GAP}px` }}
+      >
         {/* 칸 수·칸 크기·틈을 CSS에 적지 않고 여기서 넘긴다. 이 숫자들이 두 파일에 적히면
             한쪽만 고쳤을 때 줄이 어긋난다. 줄 높이도 칸 크기로 정해서, 아래 canvas와 높이가 맞는다. */}
         <div
+          ref={corridorRef}
           className="corridor"
           style={{
-            gridTemplateColumns: `repeat(${VIEW_WIDTH}, ${TILE_SIZE}px)`,
+            gridTemplateColumns: `repeat(${VIEW_WIDTH + 2 * VIEW_MARGIN}, ${TILE_SIZE}px)`,
             gridAutoRows: `${TILE_SIZE}px`,
             gap: `${TILE_GAP}px`,
           }}
@@ -531,7 +552,7 @@ function DungeonRun({ templates, run, nickname, onLeave, onRetry, onPlayerChange
           channel={state.channel}
           defeated={state.defeated}
           nameOf={nameOf}
-          viewLeft={viewLeft}
+          motionsRef={motionsRef}
           columns={VIEW_WIDTH}
           tile={TILE_SIZE}
           gap={TILE_GAP}
@@ -539,9 +560,8 @@ function DungeonRun({ templates, run, nickname, onLeave, onRetry, onPlayerChange
         {/* 복도 위에 겹친 이펙트 층. 사건과, 사건이 가리키는 칸을 찾는 데 필요한 것만 넘긴다. */}
         <EffectLayer
           events={state.events}
-          monsters={state.monsters}
           player={state.player}
-          viewLeft={viewLeft}
+          motionsRef={motionsRef}
           columns={VIEW_WIDTH}
           tile={TILE_SIZE}
           gap={TILE_GAP}
