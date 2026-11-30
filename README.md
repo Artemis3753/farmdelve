@@ -236,6 +236,13 @@ The repo has no hooks and no custom commands.
 
 ## 🎨 Credits
 
+The dungeon's hero and monsters, the skill icons and the HP bars come from
+[Ninja Adventure](https://pixel-boy.itch.io/ninja-adventure-asset-pack) by
+**Pixel-boy** and **AAA**, released under
+[CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The sickle in
+the hero's hand is not in the pack: it was drawn with Claude Code, using the
+colors of the pack's sickle icon.
+
 Item, gear and zone icons come from [game-icons.net](https://game-icons.net),
 made by **Lorc**, **Delapouite**, **Lucas** and **Irongamer**, and licensed
 under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).

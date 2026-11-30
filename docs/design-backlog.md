@@ -985,8 +985,8 @@ what was written on 2026-08-25.
 
 The pipeline:
 
-- **Hero and three monsters: one pack** — top-down, four directions,
-  with walk, attack, hit and death. Its palette is the reference everything
+- **Hero and three monsters: one pack** (four, corrected 2026-11-30) —
+  top-down, four directions, with walk, attack, hit and death. Its palette is the reference everything
   else is matched to. The look the author wants (bold outlines, small
   saturated pixel characters) is a filter for picking the pack; the 3/4 view
   stays.
@@ -1059,13 +1059,15 @@ repository, not a price.
   same flash. The pack has a sickle only as a 16×16 item icon, so a 9×11
   in-hand sickle was drawn from that icon's five colors, in the same form as
   the pack's other in-hand weapons.
-- **Pixel size.** The sprites checked (the 32-pixel-frame ninja, the 16-pixel
+- **Pixel size.** (Settled 2026-11-30: 48-pixel cells, sprites at ×3.) The sprites checked (the 32-pixel-frame ninja, the 16-pixel
   characters and the monsters) are drawn at the same density, so scaling the
   whole scene by one integer keeps it consistent. The mockups
   used 48-pixel cells (16 × 3); the final cell size is set with the canvas
   work below.
-- **Not decided yet:** where the pack's files live in this repository, and
-  which of them get committed. That comes with the canvas work.
+- **Files (2026-11-30, the author's choice):** `client/public/art/sprites/`,
+  only the sheets the dungeon uses, renamed (`Mouse.png`, `Villager3Walk.png`)
+  because the pack calls several of them `SpriteSheet.png`. `Idle.png` is left
+  out: it is byte for byte the first row of the hero's `Walk.png`.
 
 ### Drawing sprites on the dungeon grid (2026-11-19)
 
@@ -1080,6 +1082,26 @@ repository, not a price.
   fluid: 720 px across 17 cells with 2 px gaps, about 40.5 px a cell. Pixel
   art only stays sharp when scaled by a whole number (16 px drawn at ×3 is
   48 px), so the cell size is set once the pack is chosen.
+
+**Amended 2026-11-30: two canvases, not one.** Bodies and effects were meant
+to share a canvas. But the damage numbers have to sit above the HP bars and
+the bodies below them, and the bars are DOM elements, so one canvas can only
+be on one side of them. The author chose a second canvas
+(`SpriteLayer.jsx`) between the cells and the bars. Rejected: moving the bars
+onto the canvas, which means writing the click handling for stacked bars
+again. Clicks still land on the DOM: each body has a transparent area, placed
+by the same `bodyOffset` that places the drawing.
+
+- **Movement jumps from tile to tile** (the author's choice). Walk frames play,
+  but bodies do not slide: sliding needs the camera, the bars and the damage
+  numbers to slide together. To be looked at again after playing it.
+- **Monsters have no facing in the rules**, so the screen works it out: toward
+  the player with aggro, otherwise left, toward the entrance.
+- **The hero turns toward what a single-target attack hits**, for the length of
+  the swing (220 ms) and only in the drawing. The rules do not turn the player
+  for these, and the sickle would cut empty air.
+- **The tile flash on a hit moved to the body.** A white silhouette (120 ms)
+  replaces it, for the hero too. Bleed ticks still do not flash.
 
 ### Deployment (2026-08-25, replaced 2026-11-20)
 
@@ -1700,7 +1722,8 @@ nine more tiers would mostly be numbers. Everything cut is listed in §4.
       parts on 2026-11-26; the pipeline is in §1 *Art and sound assets*,
       the rendering in §1 *Drawing sprites on the dungeon grid*.
   - [x] A canvas over the dungeon grid, with cells at a fixed pixel size
-  - [ ] The hero and three monsters from one pack (Ninja Adventure, CC0)
+  - [x] The hero and four monsters from one pack (Ninja Adventure, CC0) —
+        this said three until 2026-11-30; the dungeon has four kinds
   - [ ] A pixel UI kit and font across every screen
   - [ ] Icons, generated to match the pack
   - [ ] Four skill effects and the hit, from pixelfx
