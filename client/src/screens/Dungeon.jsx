@@ -197,7 +197,12 @@ function DungeonRun({ templates, run, nickname, onLeave, onRetry, onPlayerChange
 
   // 키 입력. 키를 누르면 "그 방향으로 가기 시작"(moveStart), 떼면 "멈춤"(moveStop)을
   // 규칙서에 알리기만 한다. 실제로 걷는 것은 위의 틱이다.
+  //
+  // 클리어하거나 죽으면 리스너를 뗀다(틱 타이머와 같은 조건). 클리어 화면에는 이름 입력칸이
+  // 있는데, 리스너가 남아 있으면 1~6과 WASD의 기본 동작을 막아서 그 글자들을 칠 수 없다.
   useEffect(() => {
+    if (state.cleared || state.defeated) return
+
     function handleKeyDown(event) {
       // 스킬 키. 누를 때마다 "이 스킬을 쓰려 한다"고 알린다. 쓸 수 있는지, GCD가 끝났는지, 끝나기
       // 직전이라 기억해 둘지는 규칙서가 정한다. 반복 입력은 걸러서, 키를 꾹 눌러도 한 번만 알린다.
@@ -249,7 +254,7 @@ function DungeonRun({ templates, run, nickname, onLeave, onRetry, onPlayerChange
       window.removeEventListener('keyup', handleKeyUp)
       window.removeEventListener('blur', handleBlur)
     }
-  }, [])
+  }, [state.cleared, state.defeated])
 
   // complete 요청이 실패한 이유. 보상은 서버가 주므로, 실패하면 받지 못했다는 걸 알려야 한다.
   const [completeError, setCompleteError] = useState(null)
