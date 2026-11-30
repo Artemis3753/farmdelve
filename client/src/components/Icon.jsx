@@ -38,12 +38,6 @@ const ICONS = {
   legs:   { slug: 'irongamer/armored-pants', shape: 'none', fg: '#4A5245' },
   feet:   { slug: 'lorc/walking-boot',       shape: 'none', fg: '#4A5245' },
   weapon: { slug: 'lorc/scythe',             shape: 'none', fg: '#9e9994' },
-
-  // 존 — 키는 ZONES의 id와 같다
-  greenhouse: { slug: 'delapouite/greenhouse',  shape: 'none', fg: '#3F6B4F' },
-  dungeon:    { slug: 'lorc/guarded-tower',     shape: 'none', fg: '#4A4A55' },
-  smithy:     { slug: 'lorc/anvil-impact',      shape: 'none', fg: '#6B4A3F' },
-  shelter:    { slug: 'delapouite/wood-cabin',  shape: 'none', fg: '#6B5A3F' },
 }
 
 // 배경에서 파생되는 색 — 봉지의 접힌 띠와 원판의 테두리. 표에 색을 두 개씩

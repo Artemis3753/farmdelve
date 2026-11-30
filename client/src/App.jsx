@@ -60,6 +60,9 @@ function App() {
   // 들어가기 전에는 null이다. 던전 문과 Try again 두 입구가 모두 여기를 새 런으로 갈아끼운다.
   const [run, setRun] = useState(null)
 
+  // 마지막으로 들어간 문. 돌아왔을 때 그 문 앞에 세운다. 던전에서 Try again이 거절되어 돌아와도 던전 앞이다.
+  const [lastDoor, setLastDoor] = useState(null)
+
   // 던전 입장이 실패한 이유(서버의 reason이나 네트워크 에러). 메인 화면에 한 줄로 보여 준다.
   const [enterError, setEnterError] = useState(null)
 
@@ -85,7 +88,7 @@ function App() {
 
   const goHome = () => setScreen('main')
 
-  // 던전 입장. 문을 눌렀을 때와 Try again을 눌렀을 때 둘 다 여기로 온다(2026-11-27).
+  // 던전 입장. 문 칸을 밟았을 때와 Try again을 눌렀을 때 둘 다 여기로 온다(2026-11-27).
   //
   // effect(화면이 뜨면 보내기)가 아니라 클릭에서 보내는 이유: 입장은 "눌렀기 때문에" 일어나는
   // 일이다. effect에 두면 개발 모드의 StrictMode가 두 번 돌려서 런이 둘 생기고, 앞의 것은 다음
@@ -109,14 +112,16 @@ function App() {
       if (!res.ok) {
         setEnterError(`Rejected: ${data.reason}`)
         setScreen('main')
-        return
+        return false
       }
 
       setRun(data)
       setScreen('dungeon')
+      return true
     } catch (err) {
       setEnterError(`Request failed: ${err.message}`)
       setScreen('main')
+      return false
     }
   }
 
@@ -170,19 +175,20 @@ function App() {
   }
 
 
-  // MainScreen은 눌린 문의 id를 그대로 넘겨준다. 그 id가 곧 화면 이름이라 대부분은 바로
+  // MainScreen은 밟은 문의 id를 그대로 넘겨준다. 그 id가 곧 화면 이름이라 대부분은 바로
   // setScreen으로 간다. 던전만 서버에 런을 먼저 열어야 해서 handleEnterDungeon을 거친다.
-  // 다른 문을 누르면 지난 입장 실패 문구는 지운다 — 돌아왔을 때 옛 실패가 남아 있지 않게.
+  // 다른 문으로 들어가면 지난 입장 실패 문구는 지운다 — 돌아왔을 때 옛 실패가 남아 있지 않게.
+  // 들어갔는지를 돌려주는 것은, 거절되면 MainScreen이 주인공을 문에서 물러나게 해야 해서다.
   return (
     <MainScreen
       enterError={enterError}
+      lastDoor={lastDoor}
       onEnter={(id) => {
-        if (id === 'dungeon') {
-          handleEnterDungeon()
-          return
-        }
+        setLastDoor(id)
+        if (id === 'dungeon') return handleEnterDungeon()
         setEnterError(null)
         setScreen(id)
+        return true
       }}
     />
   )
