@@ -54,37 +54,62 @@
   color: #3b2420;
 }
 
-/* 메인 화면의 18×10 격자. 손그림의 5×5 구역 넷이 여기 얹힌다.
-   aspect-ratio로 칸을 정사각형에 가깝게 유지한다. */
+/* 홈은 OS 테마와 상관없이 어둡다 — 마을이 저녁이라 흰 바탕에서는 떠 보인다. #root는 1126px에서
+   멈추므로 그 바깥까지 같은 색으로 칠하려고 그림자를 넓게 펴고 좌우로만 보이게 자른다. */
+.main-screen {
+  box-sizing: border-box;
+  min-height: 100svh;
+  background: #16171d;
+  box-shadow: 0 0 0 100vmax #16171d;
+  clip-path: inset(0 -100vmax);
+  font: 12px/1.4 'Galmuri11', monospace;
+  letter-spacing: 0;
+  -webkit-font-smoothing: none;
+}
+
+.main-scroll {
+  max-width: 864px;
+  margin: 0 auto;
+  overflow-x: auto;
+}
+
+/* 18×10칸, 칸 48px. 그림은 288×160을 정확히 3배로 키운다. */
 .main-grid {
-  display: grid;
-  grid-template-columns: repeat(18, 1fr);
-  grid-template-rows: repeat(10, 1fr);
-  gap: 2px;
-  aspect-ratio: 18 / 10;
-  width: 100%;
-  border: 1px solid var(--border);
-  background: var(--code-bg);
+  position: relative;
+  width: 864px;
+  height: 480px;
+  background: url('/art/Village.png') 0 0 / 864px 480px;
+  image-rendering: pixelated;
 }
 
-/* 문 하나. 격자 위 어디에 놓일지는 인라인 style로 각자 정한다. */
-.zone {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  border: 2px solid var(--accent-border);
-  background: var(--accent-bg);
-  border-radius: 6px;
-  cursor: pointer;
-  font: inherit;
-  color: var(--text-h);
+.main-screen .main-title {
+  width: fit-content;
+  margin: 0 auto 6px;
+  padding: 4px 14px;
+  font: 700 24px/26px 'Galmuri11', monospace;
+  letter-spacing: 0;
+  color: #3b2420;
 }
 
-.zone:hover {
-  background: var(--accent);
-  color: #fff;
+.main-error {
+  position: absolute;
+  left: 50%;
+  translate: -50% 0;
+  white-space: nowrap;
+  top: 72px;
+  z-index: 1;
+  padding: 2px 10px;
+  color: #a02c12;
+}
+
+/* 문 이름표. 기준점(left)이 가운데다. */
+.door-label {
+  position: absolute;
+  translate: -50% 0;
+  padding: 2px 10px;
+  font-weight: 700;
+  line-height: 15px;
+  white-space: nowrap;
 }
 
 .zone-icon {
@@ -92,16 +117,28 @@
   height: 32px;
 }
 
-.zone-label {
-  font-size: 13px;
+/* 캐릭터. 시트(64×80)를 3배로 키우고, 열(방향)은 x, 행(걷기 프레임)은 y로 고른다. left·top이 바뀌면
+   미끄러진다(시간은 걸음 간격에서 나오므로 MainScreen이 style로 준다). 이름표보다 앞에 그려야 문 앞에서 가려지지 않는다. */
+.avatar {
+  position: absolute;
+  z-index: 1;
+  width: 48px;
+  height: 60px;
+  background: url('/art/sprites/Villager3WalkLegs.png') 0 0 / 192px 240px;
+  image-rendering: pixelated;
+  transition: left linear, top linear;
 }
 
-/* 캐릭터. 아직 이미지가 없어서 이모지 한 글자로 자리만 잡아둔다. */
-.avatar {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 28px;
+.avatar[data-facing='up'] { background-position-x: -48px; }
+.avatar[data-facing='left'] { background-position-x: -96px; }
+.avatar[data-facing='right'] { background-position-x: -144px; }
+
+.avatar-walking {
+  animation: avatar-walk steps(4) infinite;
+}
+
+@keyframes avatar-walk {
+  to { background-position-y: -240px; }
 }
 
 /* 장비 5칸. 대장간 아래쪽과 은신처 양옆에서 같은 모양을 쓴다. */

@@ -1,56 +1,159 @@
-import Icon from '../components/Icon.jsx'
+import { useEffect, useRef, useState } from 'react'
 import Leaderboard from '../components/Leaderboard.jsx'
+import { KEY_DIRECTIONS } from '../moveKeys.js'
+import { doorAt, spotOutside, stepInVillage, DOORS } from '../village.js'
 
-// 메인 화면. 손그림의 18×10 격자에 5×5 구역 넷을 얹은 것이다.
+// 메인 화면. 손그림의 18×10 격자(칸 48px)를 걸어 다니고, 문 칸에 서면 그 건물로 들어간다. 마을 그림
+// (art/Village.png)은 배경 한 장이고 어디가 벽인지는 village.js의 표가 정한다.
 //
-// 좌상단 밭 / 좌하단 대장간 / 우상단 던전 / 우중단 은신처. 밭 구역이 곧
-// 온실 입구다 — 심고 거두는 일은 온실 안에서 하기로 했으므로(백로그 2026-08-26),
-// 여기 보이는 밭은 들어가는 문이지 작업대가 아니다.
-//
-// 배치는 인라인 style의 gridColumn / gridRow로 준다. CSS 파일에 네 구역의
-// 좌표를 따로 적어두는 것보다, 어느 칸을 차지하는지가 여기서 바로 읽힌다.
+// 마우스로 들어가는 길은 없다(J 결정 2026-11-30). 여기 보이는 밭은 들어가는 문이지 작업대가 아니다 —
+// 심고 거두는 일은 온실 안에서 한다(백로그 2026-08-26).
 
-const ZONES = [
-  { id: 'greenhouse', label: 'Greenhouse', col: '2 / 7', row: '1 / 6' },
-  { id: 'dungeon', label: 'Dungeon', col: '13 / 18', row: '1 / 6' },
-  { id: 'smithy', label: 'Smithy', col: '2 / 7', row: '6 / 11' },
-  { id: 'shelter', label: 'Shelter', col: '13 / 18', row: '6 / 11' },
-]
+const TILE = 48
 
-function MainScreen({ enterError, onEnter }) {
+// 한 칸을 걷는 시간. 던전(0.5초)보다 빠르다 — 마을에는 피할 것이 없어서 느리면 기다리는 시간이 될 뿐이다.
+const STEP_MS = 180
+
+// 한 칸을 미끄러지는 시간. 걸음 간격과 똑같으면 프레임이 조금 늦을 때마다 다 와서 멈칫하므로 조금 길게
+// 잡는다(던전의 SLIDE_MS와 같은 이유).
+const GLIDE_MS = STEP_MS + 30
+
+function MainScreen({ enterError, lastDoor, onEnter }) {
+  const [player, setPlayer] = useState(() => spotOutside(lastDoor))
+  const [walking, setWalking] = useState(false)
+
+  // 걷기 루프가 읽을 최신 자리. 루프는 한 번 만든 함수가 계속 도는 것이라 state를 직접 보면 처음 값에 머문다.
+  const playerRef = useRef(player)
+  const onEnterRef = useRef(onEnter)
+  useEffect(() => {
+    onEnterRef.current = onEnter
+  })
+
+  useEffect(() => {
+    // 누르고 있는 방향들, 나중에 누른 것이 뒤. 맨 뒤로 걷고, 떼면 그 앞의 것으로 돌아간다.
+    let held = []
+    let nextStepAt = 0
+    // 문을 밟은 뒤부터 화면이 바뀔 때까지. 그동안 더 걷거나 두 번 입장하지 않게 막는다.
+    let entering = false
+    let frameId
+    let enterId
+
+    function place(next) {
+      playerRef.current = next
+      setPlayer(next)
+    }
+
+    // 입장은 effect가 아니라 걸음에서 일어난다. effect에 두면 개발 모드의 StrictMode가 두 번 돌려서
+    // 던전 런이 둘 생긴다(App의 handleEnterDungeon 설명과 같은 이유).
+    function enter(door) {
+      entering = true
+      held = []
+      // 문까지 걸어 들어가는 모습이 보이도록 한 걸음을 기다렸다 바꾼다.
+      enterId = setTimeout(async () => {
+        const entered = await onEnterRef.current(door.id)
+        if (entered) return
+        // 던전 입장이 거절되면 화면이 그대로 남는다. 문에서 물러나야 다시 들어갈 수 있다.
+        place(spotOutside(door.id))
+        entering = false
+      }, STEP_MS)
+    }
+
+    function loop(now) {
+      frameId = requestAnimationFrame(loop)
+      if (now < nextStepAt) return
+
+      const direction = held.at(-1)
+      if (!direction || entering) {
+        setWalking(false)
+        return
+      }
+
+      const before = playerRef.current
+      const next = stepInVillage(before, direction)
+      const moved = next.x !== before.x || next.y !== before.y
+      setWalking(moved)
+      // 벽을 밀고 있으면 매 프레임 같은 값이 나온다. 바뀐 것이 없으면 다시 그리지 않는다.
+      if (!moved && next.facing === before.facing) return
+      place(next)
+      if (!moved) return
+
+      nextStepAt = now + STEP_MS
+      const door = doorAt(next.x, next.y)
+      if (door) enter(door)
+    }
+
+    function handleKeyDown(event) {
+      // Cmd+A 같은 단축키는 브라우저의 것이다.
+      if (event.metaKey || event.ctrlKey || event.altKey) return
+
+      const direction = KEY_DIRECTIONS[event.code]
+      if (!direction) return
+      // 방향키는 기본으로 페이지를 스크롤하므로 막는다.
+      event.preventDefault()
+      if (event.repeat || entering) return
+      held = [...held.filter((d) => d !== direction), direction]
+    }
+
+    function handleKeyUp(event) {
+      const direction = KEY_DIRECTIONS[event.code]
+      if (direction) held = held.filter((d) => d !== direction)
+    }
+
+    // 누른 채 다른 창으로 가면 keyup이 오지 않아 계속 걷는다.
+    function handleBlur() {
+      held = []
+    }
+
+    frameId = requestAnimationFrame(loop)
+    window.addEventListener('keydown', handleKeyDown)
+    window.addEventListener('keyup', handleKeyUp)
+    window.addEventListener('blur', handleBlur)
+    return () => {
+      cancelAnimationFrame(frameId)
+      clearTimeout(enterId)
+      window.removeEventListener('keydown', handleKeyDown)
+      window.removeEventListener('keyup', handleKeyUp)
+      window.removeEventListener('blur', handleBlur)
+    }
+  }, [])
+
   return (
-    <div className="screen">
-      <div className="screen-header">
-        <h1>FarmDelve</h1>
-      </div>
+    <div className="screen main-screen">
+      {/* 좁은 창에서는 이 상자 안에서 마을만 가로로 스크롤한다. 픽셀 그림을 정수배가 아닌 크기로
+          줄이면 뭉개지기 때문이다. */}
+      <div className="main-scroll">
+        <h1 className="panel main-title">FarmDelve</h1>
 
-      {/* 던전 입장이 실패했을 때만 보인다. 문구는 App이 만들어 넘긴다. */}
-      {enterError && <p className="hint">{enterError}</p>}
+        <div className="main-grid">
+          {/* 던전 입장이 실패했을 때만 보인다. 문구는 App이 만들어 넘긴다. */}
+          {enterError && <p className="panel main-error">{enterError}</p>}
 
-      <div className="main-grid">
-        {ZONES.map((zone) => (
-          <button
-            key={zone.id}
-            type="button"
-            className="zone"
-            style={{ gridColumn: zone.col, gridRow: zone.row }}
-            // 어느 화면으로 갈지는 이 컴포넌트가 결정하지 않는다. 눌렸다는
-            // 사실과 어느 문인지만 위로 올려보내고, 전환은 App이 한다.
-            onClick={() => onEnter(zone.id)}
-          >
-            <Icon of={zone.id} className="zone-icon" />
-            <span className="zone-label">{zone.label}</span>
-          </button>
-        ))}
+          {DOORS.map((door) => (
+            <span
+              key={door.id}
+              className="panel door-label"
+              style={{ left: (door.x + 0.5) * TILE, top: (door.y + 1) * TILE + 2 }}
+            >
+              {door.label}
+            </span>
+          ))}
 
-        {/* 캐릭터. 격자 한가운데에 세워두고, 이동은 아직 없다. */}
-        <div className="avatar" style={{ gridColumn: '9 / 11', gridRow: '5 / 7' }}>
-          🧑‍🌾
+          {/* 캐릭터. 칸은 48×48이고 그림은 48×60이라 발을 칸 바닥에 맞추고 머리가 위로 나간다. */}
+          <div
+            className={`avatar${walking ? ' avatar-walking' : ''}`}
+            data-facing={player.facing}
+            style={{
+              left: player.x * TILE,
+              top: player.y * TILE - 12,
+              transitionDuration: `${GLIDE_MS}ms`,
+              // 네 프레임이 두 걸음에 한 바퀴 돈다.
+              animationDuration: `${STEP_MS * 2}ms`,
+            }}
+          />
         </div>
       </div>
 
-      {/* 격자 아래에 둔다. 격자 안의 칸은 손그림 배치대로 문 넷이 차지하고 있고, 순위는 문이 아니라
-          읽는 것이라서다. onNicknameSaved를 넘기지 않으므로 여기서는 보기만 한다. */}
+      {/* onNicknameSaved를 넘기지 않으므로 여기서는 보기만 한다. */}
       <Leaderboard />
     </div>
   )

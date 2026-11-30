@@ -13,6 +13,7 @@ import Leaderboard from '../components/Leaderboard.jsx'
 import MonsterStack, { MiniHpBar } from '../components/MonsterStack.jsx'
 import SpriteLayer from '../components/SpriteLayer.jsx'
 import { floorDetail } from '../floor.js'
+import { KEY_DIRECTIONS } from '../moveKeys.js'
 import { mergeStack } from '../stacks.js'
 import { useMotions } from '../useMotions.js'
 import {
@@ -101,21 +102,6 @@ const KEY_SKILLS = {
   Digit4: 'whirlingSlash',
   Digit5: 'marketPriceRage',
   Digit6: 'tilling',
-}
-
-// 키 → 방향. 방향키와 WASD를 같이 받는다. event.key가 아니라 event.code("KeyW")를
-// 쓰는 것은, 한글 입력 상태에서는 W를 눌러도 event.key가 'ㅈ'이 되기 때문이다.
-// code는 키보드의 물리 위치라 입력 언어와 상관없다. 키 재설정은 전투 슬라이스에서
-// 이 표를 바꾸는 방식으로 붙일 수 있다.
-const KEY_DIRECTIONS = {
-  ArrowUp: 'up',
-  ArrowDown: 'down',
-  ArrowLeft: 'left',
-  ArrowRight: 'right',
-  KeyW: 'up',
-  KeyS: 'down',
-  KeyA: 'left',
-  KeyD: 'right',
 }
 
 // 남은 초 → 헤더의 타이머 문구. 남아 있으면 "4:37", 제한 시간을 넘기면 넘긴 만큼 "+0:12".
