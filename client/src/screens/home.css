@@ -96,8 +96,10 @@
   content: '';
   position: absolute;
   inset: 0;
-  background: url(/art/sprites/Villager3WalkLegs.png) 0 0 / calc(64px * var(--scale)) calc(80px * var(--scale));
+  background: url(/art/sprites/Villager3WalkLegs.png) 0 0 / calc(64px * var(--scale)) calc(100px * var(--scale));
   image-rendering: pixelated;
+  /* 서 있을 때. 박자는 던전의 IDLE_STEPS(sprites.js)와 같아야 한다. */
+  animation: avatar-idle 1.2s step-end infinite;
 }
 
 .avatar[data-facing='up']::after { background-position-x: calc(-16px * var(--scale)); }
@@ -108,6 +110,12 @@
 .avatar-walking::after {
   animation: avatar-walk steps(4) infinite;
   animation-duration: inherit;
+}
+
+/* 4번 줄이 쉬는 자세다. */
+@keyframes avatar-idle {
+  0% { background-position-y: 0; }
+  50% { background-position-y: calc(-80px * var(--scale)); }
 }
 
 @keyframes avatar-walk {
