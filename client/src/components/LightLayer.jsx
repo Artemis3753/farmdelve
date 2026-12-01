@@ -7,6 +7,7 @@
 // 달라졌을 때만 다시 그린다.
 
 import { useEffect, useRef } from 'react'
+import { darknessAt } from '../light.js'
 import { slideAt } from '../motion.js'
 import { FRAME_SIZE } from '../sprites.js'
 
@@ -14,9 +15,7 @@ import { FRAME_SIZE } from '../sprites.js'
 const DARK = [14, 8, 26]
 const DARK_ALPHA = 0.5
 
-// 등불이 닿는 반지름(아트 px)과, 어둠이 걷히는 계단의 수. 3/4 시점의 바닥에 놓인 빛이라 세로로 납작하다.
-const RADIUS = 120
-const FLATTEN = 0.75
+// 어둠이 걷히는 계단의 수.
 const STEPS = 7
 
 // 4×4 디더 행렬(Bayer). 계단과 계단 사이를 점으로 섞는다. 그냥 나누면 동심원 테두리가 보인다.
@@ -27,9 +26,7 @@ function paintDarkness(ctx, width, height, cx, cy) {
   const image = ctx.createImageData(width, height)
   for (let y = 0; y < height; y++) {
     for (let x = 0; x < width; x++) {
-      const distance = Math.hypot(x - cx, (y - cy) / FLATTEN) / RADIUS
-      // 가운데 0, 등불 밖 1. 가까이는 천천히, 가장자리는 빨리 어두워진다.
-      const dark = Math.min(1, distance) ** 1.6
+      const dark = darknessAt(x - cx, y - cy)
       const threshold = (BAYER[(y % 4) * 4 + (x % 4)] + 0.5) / 16
       const level = Math.min(STEPS, Math.floor(dark * STEPS + threshold)) / STEPS
       image.data.set([...DARK, Math.round(level * DARK_ALPHA * 255)], (y * width + x) * 4)
