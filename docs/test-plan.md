@@ -1077,6 +1077,13 @@ village was ×4 and ×3, and its leaderboard opened and closed. The three buildi
 1440 × 707 only. Not checked: a save that fails, the harvest line, an upgrade result, buildings below
 1100 px, and the buildings against the real server.
 
+Skill effects (2026-12-01, headless Chrome at 1440 × 707, densities 1 and 2, against a mock API with
+tougher monsters): Furious Thrust, Brutal Swing, Overhead Slam and Whirling Slash drew on their tiles, and effects on
+the top row went past the corridor's edge. About 60 frames a second during a spin against two
+monsters, the slowest frame 34 ms; no console errors. Which event draws which effect, where and which way
+is tested in `skillEffects.test.js` (24 mutations, all caught). A kill was also seen at ×5 (1920 × 940, density 1).
+Not checked: many stacked monsters, real play.
+
 ## Not covered yet
 
 - Ranged monsters hold their ground while they can reach the player. Today they chase

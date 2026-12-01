@@ -247,6 +247,10 @@ the hero's hand is not in the pack: it was drawn with Claude Code, using the
 colors of the pack's sickle icon. The hero's legs were
 drawn the same way, in the colors of the hero's own sprite.
 
+The skill effects are [pixelfx](https://github.com/patch-gg/pixelfx) by **Patch**
+and **Hugo Duprez**, under the [MIT License](client/src/pixelfx/LICENSE), copied
+with a few changes ([notices](client/src/pixelfx/NOTICE.md)).
+
 The font is [Galmuri11](https://github.com/quiple/galmuri)
 by **Lee Minseo**, under the
 [SIL Open Font License 1.1](client/public/fonts/LICENSE.txt).
