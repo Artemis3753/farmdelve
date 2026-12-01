@@ -126,10 +126,15 @@ function percent(ratio) {
 }
 
 // 납작한 막대 하나. ratio는 찬 비율이고, 규칙이 바뀌어 0~1을 벗어나도 틀 밖으로 나가지 않게 자른다.
-function HudBar({ className, ratio, left, right }) {
+// extraRatio는 그 바로 뒤에 다른 색으로 이어 붙이는 비율이다. 넘친 쪽은 막대의 overflow가 자른다.
+function HudBar({ className, ratio, extraRatio = 0, left, right }) {
+  const filled = Math.min(1, Math.max(0, ratio)) * 100
   return (
     <div className={`hud-bar ${className}`}>
-      <div className="hud-bar-fill" style={{ width: `${Math.min(1, Math.max(0, ratio)) * 100}%` }} />
+      <div className="hud-bar-fill" style={{ width: `${filled}%` }} />
+      {extraRatio > 0 && (
+        <div className="hud-bar-fill hud-bar-extra" style={{ left: `${filled}%`, width: `${extraRatio * 100}%` }} />
+      )}
       <span>{left}</span>
       <span>{right}</span>
     </div>
@@ -364,6 +369,8 @@ function DungeonRun({ templates, run, nickname, onLeave, onRetry, onPlayerChange
   // 배열에서 빼므로, 처치 수는 전체에서 남은 수를 뺀 것이다.
   const totalMonsters = templates.packs.reduce((sum, pack) => sum + pack.amount, 0)
   const killed = totalMonsters - state.monsters.length
+  // 풀했지만 아직 안 잡은 수. 숫자는 처치와 합치고 막대에서만 색으로 나눈다(J 결정, 2026-12-01).
+  const pulled = state.monsters.filter((m) => m.aggro).length
 
   // 클리어가 서버에 적혔는가. 순위표는 이게 참일 때만 그린다.
   const clearSaved = clearResult !== null || alreadySaved
@@ -569,8 +576,9 @@ function DungeonRun({ templates, run, nickname, onLeave, onRetry, onPlayerChange
           <HudBar
             className="hud-bar-kills"
             ratio={killed / totalMonsters}
-            left={`${killed}/${totalMonsters}`}
-            right={percent(killed / totalMonsters)}
+            extraRatio={pulled / totalMonsters}
+            left={`${killed + pulled}/${totalMonsters}`}
+            right={percent((killed + pulled) / totalMonsters)}
           />
         </section>
 

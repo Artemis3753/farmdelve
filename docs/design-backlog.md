@@ -250,6 +250,9 @@ Last updated: 2026-11-26
   complexity if there were more monsters than the run requires, and on one
   straight corridor there is nothing to route around. A pack counter was
   the earlier plan, but chain pulling would make it jump two at a time.
+  (Amended 2026-12-01: the count and its percentage include the monsters pulled but not killed yet,
+  and the bar shows those in a lighter, striped segment. The percentage was added with the run
+  panel. WoW players get the same preview from addons such as MDT Next Pull Tracker.)
 - **A pack of 2–4 cannot fill Brutal Swing's five-target cap on its own.**
   Merging two packs is what reaches five, and nothing is gained past it —
   so the cap is the reward for chain pulling and the brake on it at once.
