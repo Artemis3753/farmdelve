@@ -760,6 +760,8 @@ enemies inside take 10% more. The rules and their reasons are in `docs/test-plan
 
 ### Trash mechanics (2026-08-27)
 
+*The boss got one mechanic on 2026-12-02 — see The boss below.*
+
 Three of the five mechanics are written. **The two boss mechanics are left
 for after the dungeon actually runs** — the boss is the last monster in the
 chain, so settling it later shakes nothing structural, and fighting the
@@ -971,8 +973,7 @@ costs 420, under half of 1000.
 - The potion now comes up at most twice a run. That second use is a brake
   nobody designed, and it is worth watching once runs are real.
 
-Still open: the pickup's lifetime and spawn distance, the boss's numbers,
-and the starting gear — its armor of 2 per slot is two orders of magnitude off
+Still open: the pickup's lifetime and spawn distance, and the starting gear — its armor of 2 per slot is two orders of magnitude off
 what `armor / (armor + 1000)` needs to mean anything.
 
 ### How gear is obtained (2026-08-25)
@@ -1307,6 +1308,41 @@ Chosen by the author from two mockups (a counter facing the hearth; the other wa
 - Headless Chrome on an M1 (production build, fake API): about 60 fps, seven window sizes from 1280×650 to
   2560×1300. Not checked: other browsers, a Retina display, and a real server. In a window taller than about
   1060 px at ×3, flat color shows above and below the room.
+
+### The boss (2026-12-02)
+
+**Rootmaw.** The boss was cut on 2026-11-22 and came back with a limit: one
+boss, one mechanic.
+
+- It stands where the last monster died, pulled inside the walls. It arrives
+  with aggro, so resting stops on that tick, and its first swing is one
+  interval later.
+- It covers 3×3 tiles (`reach` 1). Distances are measured to its nearest edge,
+  so melee reaches it from two tiles off its centre. Area skills hit it once
+  however many of its tiles they cover.
+- **The charge.** It picks a direction toward the player (across or down),
+  stands still for 2 seconds, then runs 8 tiles in a lane 3 wide and hits once
+  for 300. The first wind-up starts 6 seconds after it appears, then every 10.
+- The direction is fixed when the wind-up starts: one that kept turning could
+  not be walked out of. Stepping aside or walking through to its back is safe,
+  and Whirling Slash does not root the player, so a spin does not cost the dodge.
+- The numbers (2400 health, 250 armor, a 20 swing every 2 seconds) are
+  provisional. The 60-second budget times 100 DPS gives 6000 effective health,
+  halved like the other tier-1 monsters. Armor covers the rest.
+- The kill count stays 22/22. The boss is not in it and has its own bar.
+- Times recorded before the boss came from a run without it.
+
+On screen:
+
+- The art is the pack's `GiantBamboo`, which faces the camera only. The feet
+  sit on the bottom edge of the 3×3 tiles, so the body covers what can be hit.
+- The lane is a red fill that darkens as the charge gets closer. It is drawn
+  with the rules' own `inChargeLane`, like the rift. It uses the background
+  colour only, so hatching and outlines stay visible on top of it.
+- A click on any of the nine tiles selects it, and one outline goes around the
+  body. The small bar over its head is left out because the big one replaces it.
+- A hero inside its body is drawn in front, or the player would lose track of
+  where they stand.
 
 ### Standing still (2026-12-02)
 
@@ -1741,8 +1777,8 @@ equipping slices are built on it.
 
 Blocking the dungeon, not the code:
 
-- **The two boss mechanics.** Deliberately parked until the trash is
-  playable — see Trash mechanics above. The hard constraint carries over:
+- ~~The two boss mechanics~~ — **one was built on 2026-12-02** (The boss),
+  the second is cut. The hard constraint carries over:
   Whirling Slash cannot be interrupted, so anything dodge-or-die has to
   leave a window wider than a 3.5-second channel.
 - ~~**Dungeon grid size**~~ — **settled 2026-09-10.** A corridor nine
@@ -1852,7 +1888,7 @@ Non-blocking:
 - In-game calendar (days, seasons) or real elapsed time only?
 - ~~Farm-themed monster roster~~ — **named 2026-09-30**: Field Rat,
   Thresher, Blight Slug, Seedspitter. Each name hints at its mechanic. The
-  boss is still unnamed.
+  boss is Rootmaw (2026-12-02).
 
 ---
 
@@ -1884,7 +1920,7 @@ Non-blocking:
 - [x] **Trash mechanics** — spin, pools, volley
 - [ ] Names for the thirteen talents (owner: Jihwan) — *outside the DoD
       since 2026-11-22*
-- [ ] The two boss mechanics — *outside the DoD since 2026-11-22*
+- [x] The boss, with one mechanic (2026-12-02). The second is cut
 - [x] **Monster base numbers and roster** — trash only, provisional,
       2026-09-30. The boss waits on its mechanics
 - [ ] Crossbow skill list *(outside the DoD — paper only)*
@@ -1976,7 +2012,8 @@ Table list is settled — see `data-model.md`. What is left:
   - **Dungeon tiers 2 through 10.** The tier rules in §1 stay as designed;
     only tier 1 gets built.
   - **The Scythe talent tree.** Its thirteen talents stay designed in §1.
-  - **The boss and its two mechanics.** A tier-1 run is cleared on trash.
+  - **The boss's second mechanic.** The boss was cut here too, and came back
+    with one mechanic on 2026-12-02.
   - **Key rebinding.** It was added for fourteen bindings; four skills and
     movement do not need it yet.
 - **A commercial (Steam) release** (2026-11-22). The project is built to
@@ -2044,8 +2081,8 @@ nine more tiers would mostly be numbers. Everything cut is listed in §4.
       built (2026-11-17/18). Crossbow and Watering Can stay on paper. One
       working spec is enough to prove the skill; building three triples the
       schedule. The talent tree was cut on 2026-11-22.
-- [x] Monster data — the trash roster (2026-09-30). The boss was cut with
-      its mechanics.
+- [x] Monster data — the trash roster (2026-09-30). The boss was added on
+      2026-12-02.
 - [x] **A complete dungeon loop, tier 1 only** — enter -> fight -> clear ->
       rewards (gold and crests) -> spend them on an upgrade. Death shows
       "try again" with no penalty. Narrowed from tiers 1 through 10 on
