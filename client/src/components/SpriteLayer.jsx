@@ -187,6 +187,14 @@ function SpriteLayer({ player, monsters, events, channel, glowing, defeated, nam
       ctx.restore()
     }
 
+    // 발밑의 그림자. 몸이 바닥에 떠 보이지 않게 한다. 다른 픽셀 그림과 같은 굵기로 세 줄을 쌓아 타원을 만든다.
+    function drawShadow(left, top) {
+      ctx.fillStyle = 'rgba(12, 6, 20, 0.45)'
+      for (const [inset, row] of [[3, 13], [2, 14], [3, 15]]) {
+        ctx.fillRect(left + inset * scale, top + row * scale, (FRAME_SIZE - 2 * inset) * scale, scale)
+      }
+    }
+
     function drawHero(scene, attacking, now, left, top) {
       const flashing = now - (flashesRef.current.get('player') ?? -Infinity) < FLASH_MS
       // 쓰러진 그림은 앞으로 엎어져 다리가 몸 뒤에 가린 모양이라 다리 없이 칸에 꼭 맞는다.
@@ -250,6 +258,9 @@ function SpriteLayer({ player, monsters, events, channel, glowing, defeated, nam
       const hero = tileAt('player')
       const heroDepth = attacking ? CORRIDOR_HEIGHT : hero.top / tile + 0.25
 
+      // 그림자는 바닥에 지는 것이라 어느 몸보다도 먼저 그린다.
+      drawShadow(hero.left, hero.top)
+
       const bodies = [{
         depth: heroDepth,
         paint: () => drawHero(scene, attacking, now, hero.left, hero.top),
@@ -260,6 +271,7 @@ function SpriteLayer({ player, monsters, events, channel, glowing, defeated, nam
         if (left < -tile || left > width) continue
         // 같은 칸에 겹친 몸이 비켜 선 만큼. 표가 MonsterStack의 클릭 영역과 같은 bodyOffset으로 정한다.
         const offset = slideAt(motions.get(monster.id).offset, now)
+        drawShadow(left + Math.round(offset.x), top + Math.round(offset.y))
         const withHero = monster.x === scene.player.x && monster.y === scene.player.y
         bodies.push({
           // 주인공과 같은 칸이면 내려 선 만큼(offset.y) 앞이 된다. 휘두르는 주인공은 맨 앞이라, 그동안 몬스터가

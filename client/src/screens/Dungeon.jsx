@@ -1,4 +1,4 @@
-// 던전. 화면 전체가 복도와 숲이고, 오른쪽 위에 단수·남은 시간·처치 수, 아래 한 줄에 체력·분노, 스킬, 대상이 있다.
+// 던전. 화면 전체가 헛간이고, 오른쪽 위에 단수·남은 시간·처치 수, 아래 한 줄에 체력·분노, 스킬, 대상이 있다.
 //
 // 이 파일은 화면이다. 무엇이 어떻게 움직이는지는 combat/rules.js(규칙서)가
 // 정하고, 여기는 그 상태를 받아 그리기만 한다. 규칙서는 화면이 몇 칸인지
@@ -9,11 +9,13 @@ import { playMusic, playSound } from '../audio.js'
 import Icon from '../components/Icon.jsx'
 import EffectLayer from '../components/EffectLayer.jsx'
 import Leaderboard from '../components/Leaderboard.jsx'
+import BarnLayer from '../components/BarnLayer.jsx'
+import LightLayer from '../components/LightLayer.jsx'
 import MonsterStack, { MiniHpBar } from '../components/MonsterStack.jsx'
 import SpriteLayer from '../components/SpriteLayer.jsx'
-import { floorDetail } from '../floor.js'
+import { WALL_HEIGHT } from '../barn.js'
 import { KEY_DIRECTIONS } from '../moveKeys.js'
-import { FRAME_SIZE, HERO_RISE } from '../sprites.js'
+import { FRAME_SIZE } from '../sprites.js'
 import { mergeStack } from '../stacks.js'
 import { useMotions } from '../useMotions.js'
 import { useScale } from '../useScale.js'
@@ -37,11 +39,15 @@ import {
 // Dungeon space). 창이 넓으면 이보다 더 보인다.
 const MIN_VIEW_WIDTH = 17
 
-// 배율을 정할 때 쓰는 지도의 원래 크기(아트 px). 맨 윗줄에 선 주인공의 머리가 나갈 자리까지 센다. 배율과
-// 칸 크기는 여기서만 정하고 격자·canvas·CSS(--scale)가 받아 쓴다 — 따로 적으면 서로 어긋난다.
+// 언제나 보여야 하는 벽의 높이(아트 px). 창이 낮으면 벽의 위쪽부터 잘리는데, 이만큼은 남아야 벽으로 읽힌다.
+// 맨 윗줄에 선 주인공의 머리(HERO_RISE)가 나갈 자리도 여기에 들어간다.
+const MIN_WALL = 18
+
+// 배율을 정할 때 쓰는 지도의 원래 크기(아트 px). 배율과 칸 크기는 여기서만 정하고 격자·canvas·CSS(--scale)가
+// 받아 쓴다 — 따로 적으면 서로 어긋난다.
 const MAP_ART = {
   width: MIN_VIEW_WIDTH * FRAME_SIZE,
-  height: CORRIDOR_HEIGHT * FRAME_SIZE + HERO_RISE,
+  height: MIN_WALL + CORRIDOR_HEIGHT * FRAME_SIZE,
 }
 
 // 지도 아래 한 줄(체력·스킬·대상)의 높이(px). 아이콘이 고정 크기라 배율과 상관없다.
@@ -406,8 +412,10 @@ function DungeonRun({ templates, run, nickname, onLeave, onRetry, onPlayerChange
   const stageWidth = Math.max(windowWidth, MAP_ART.width * scale)
   const stageHeight = Math.max(windowHeight, MAP_ART.height * scale + HUD_HEIGHT)
   const mapHeight = CORRIDOR_HEIGHT * tileSize
-  // 배율이 정수라 세로가 남는다. 남는 만큼을 위아래 숲이 나눠 갖는다.
-  const mapTop = HERO_RISE * scale + Math.floor((stageHeight - MAP_ART.height * scale - HUD_HEIGHT) / 2)
+  // 배율이 정수라 세로가 남는다. 남는 만큼 벽을 더 보여 주고, 벽을 다 보여 주고도 남으면 위아래로 나눈다.
+  const spare = stageHeight - mapHeight - HUD_HEIGHT
+  const wallShown = Math.min(spare, WALL_HEIGHT * scale)
+  const mapTop = wallShown + Math.floor((spare - wallShown) / 2)
 
   // 카메라. 주인공 칸이 화면 가운데에 온다. 창 폭이 칸의 배수가 아니므로 격자는 양옆으로 넘치게 그리고
   // useMotions가 px로 민다. 내림은 픽셀 그림이 반 픽셀에 걸리지 않게 하려는 것이다.
@@ -420,12 +428,12 @@ function DungeonRun({ templates, run, nickname, onLeave, onRetry, onPlayerChange
 
   // 격자는 이 칸에 맞춰 그리고, 걷는 동안의 "칸 사이"는 useMotions가 격자를 밀어서 보여 준다.
   const corridorRef = useRef(null)
-  const forestRef = useRef(null)
+  const barnRef = useRef(null)
   const motionsRef = useMotions({
     player: state.player,
     monsters: state.monsters,
     corridorRef,
-    forestRef,
+    barnRef,
     heroLeft,
     leftColumns,
     step: tileSize,
@@ -449,7 +457,6 @@ function DungeonRun({ templates, run, nickname, onLeave, onRetry, onPlayerChange
       const isPlayer = x === state.player.x && y === state.player.y
 
       let className = 'tile'
-      if (!inside) className += ' tile-void'
       // 칸 표시는 "이 칸에 그런 몬스터가 있다"는 뜻이다. 그중 누구인지는 MonsterStack이 막대마다 단다.
       if (monsters.length > 0) className += ' tile-monster'
       if (monsters.some((m) => m.id === state.targetId)) className += ' tile-target'
@@ -467,10 +474,6 @@ function DungeonRun({ templates, run, nickname, onLeave, onRetry, onPlayerChange
       // 걸쳐도 칠하지 않는다(그 칸에는 아무것도 설 수 없다).
       if (inside && inRift(state, x, y)) className += ' tile-rift'
 
-      // 바닥 장식. 그림 한 장에 늘어선 칸 중 하나를 골라 보여 주므로, 그만큼 왼쪽으로 민 자리를 CSS에 넘긴다.
-      const detail = inside ? floorDetail(x, y) : null
-      if (detail !== null) className += ' tile-detail'
-
       tiles.push(
         // key는 복도 좌표(x)가 아니라 격자 좌표(col)다. 걸으면 x는 전부 바뀌지만
         // 격자의 칸은 그대로라, React가 같은 칸을 재사용하고 내용만 갈아끼운다.
@@ -481,7 +484,6 @@ function DungeonRun({ templates, run, nickname, onLeave, onRetry, onPlayerChange
         <div
           key={`${col},${y}`}
           className={className}
-          style={detail === null ? undefined : { '--detail-x': `${-detail * tileSize}px` }}
           onClick={
             monsters.length === 1
               ? () => dispatch({ type: 'selectTarget', monsterId: monsters[0].id })
@@ -513,11 +515,15 @@ function DungeonRun({ templates, run, nickname, onLeave, onRetry, onPlayerChange
   return (
     <div className="dungeon">
       <div className="dungeon-stage" style={{ '--scale': scale, width: stageWidth, height: stageHeight }}>
-        {/* 복도 바깥의 숲. 위 조각은 나무 밑동이 복도의 윗변에, 아래 조각은 나무 끝이 아랫변에 맞는다. */}
-        <div
-          ref={forestRef}
-          className="forest"
-          style={{ '--map-top': `${mapTop}px`, '--map-bottom': `${mapTop + mapHeight}px` }}
+        {/* 헛간의 벽과 바닥, 그 위의 어둠과 등불. 칸과 몸은 이 둘보다 위라 어두워지지 않는다. */}
+        <BarnLayer barnRef={barnRef} scale={scale} top={mapTop} />
+        <LightLayer
+          motionsRef={motionsRef}
+          width={stageWidth}
+          height={stageHeight}
+          mapTop={mapTop}
+          heroLeft={heroLeft}
+          scale={scale}
         />
 
         <section className="corridor-frame" style={{ top: mapTop, height: mapHeight }}>
