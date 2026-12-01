@@ -175,9 +175,10 @@ Last updated: 2026-11-26
 
 - **The dungeon is one corridor, nine tiles tall, that scrolls
   horizontally.** The route runs left to right and the camera follows the
-  player, who stays centred — so seventeen tiles are on screen: eight
+  player, who stays centred — so at least seventeen tiles are on screen: eight
   ahead, eight behind, and the player's own. (Written as sixteen until
-  2026-09-30; a centred player needs an odd width.)
+  2026-09-30; a centred player needs an odd width. Exactly seventeen until
+  2026-12-01; a wide window now shows more, see Screen scale.)
 - **Movement speed is 2.5 tiles per second** — one step every 0.4 seconds
   (*provisional*, 2026-12-01). It was 2 (0.5 seconds) from 2026-09-30, the
   slowest speed that covers the 10 tiles between packs in the 5 seconds of
@@ -209,7 +210,7 @@ Last updated: 2026-11-26
 - **The two axes do different jobs.** Left and right is approach; up and
   down is dodging. Movement is four-directional, so the split stays
   readable.
-- **Volley range is 8 tiles — exactly the screen edge.** Any longer and
+- **Volley range is 8 tiles — the edge of the narrowest view.** Any longer and
   the player is shot from off-screen; any shorter and walking over is
   cheap. WoW settles the same problem the same way: 40-yard abilities
   against a camera that stops at 39.
@@ -1074,7 +1075,7 @@ The pipeline:
   right than the hand drawing, because its roof reaches the row above it.)
 - **Font: Galmuri11, not the pack's (2026-11-30).** The pack font draws a
   lowercase i as a dot, so "Smithy" could not be read, and nicknames may be
-  Korean. Only the main screen uses it so far.
+  Korean. Every screen uses it since 2026-12-01.
 - **Icons the pack lacks: Nano Banana, cleaned up in Pixel Snapper
   (2026-11-30).** The two are used together. Not tried yet: whether the result
   lands on a 16×16 grid.
@@ -1138,7 +1139,8 @@ repository, not a price.
   (the grid re-renders every 0.1 s, which restarts CSS animations, and large
   effects do not fit in a cell) and drawing everything on the canvas (click
   handling rewritten for no gain).
-- **Cells become a fixed whole number of pixels.** Today the corridor is
+- **Cells become a fixed whole number of pixels.** (Superseded 2026-12-01: still
+  whole, no longer fixed. See Screen scale.) Today the corridor is
   fluid: 720 px across 17 cells with 2 px gaps, about 40.5 px a cell. Pixel
   art only stays sharp when scaled by a whole number (16 px drawn at ×3 is
   48 px), so the cell size is set once the pack is chosen.
@@ -1196,9 +1198,37 @@ by the same `bodyOffset` that places the drawing.
     multiplication and addition, repeated every nine tiles along the corridor.
   - Brightness and saturation are baked into the two PNGs. A CSS `filter`
     would darken the HP bars inside the cell too.
-  - Outside the corridor stays empty.
+  - ~~Outside the corridor stays empty.~~ It shows the forest since 2026-12-01.
 - **The tile flash on a hit moved to the body.** A white silhouette (120 ms)
   replaces it, for the hero too. Bleed ticks still do not flash.
+
+### Screen scale (2026-12-01)
+
+- **Art is drawn at the largest whole multiple that fits the window, never below
+  ×3** (`fitScale` in `scale.js`). A fraction would make pixels uneven. There
+  is no upper limit (the author's choice): stopping at ×5 would show 32 columns on
+  a 2560 px monitor, so a bigger monitor would see the next pack far earlier.
+- **The dungeon fills the window.** A scale must fit 17 × 9 tiles, the four art
+  pixels the hero's head rises, and a 58 px row below. Width left over shows more tiles (22.5 at
+  1440 px and ×4), height left over goes to forest above and below. Aggro radius and
+  ranges did not change.
+- **The fight is one row under the map:** health and Rage left, six skills in the
+  middle, the target and its bleed right. The run panel is at the top right and
+  ends of runs open over the map. Chosen by the author from mockups, after
+  WarpDeplete and WeakAuras in WoW. The default layouts of WoW and Fellowship could
+  not be confirmed by searching.
+  - The skill icons stay 48 px, so on a large monitor they look small next to the map.
+  - The run panel was 160 px and covered none of the 17 columns. The author found it too
+    small; at 260 px it covers about a column and a half of the top right corner.
+- **A cooldown sweeps off the icon.** The GCD sweep ends when a press starts being
+  remembered (`QUEUE_WINDOW_TICKS`), the moment the icon used to brighten.
+- **Market Price Rage draws a gold outline on the hero that pulses.** A glow around the
+  body was tried first and hid the hero.
+- **The target outline is blue**, like the target's bar in a stack. Red sank into the soil.
+- **The village and the three buildings follow the same look:** the village at a whole
+  multiple with forest around it, the buildings in wooden panels over a darkened village.
+- **Shelter: left click equips** (the author's choice). Right click needed a sentence on
+  screen to be found.
 
 ### Deployment (2026-08-25, replaced 2026-11-20)
 

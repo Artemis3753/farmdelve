@@ -592,6 +592,24 @@ list twice, which walked the same because a release removes every copy; B13 now 
 the list itself, and all 13 are caught. The checking script first read only stdout and
 reported every breakage as surviving; it was fixed to use the exit code and run again.
 
+## Screen scale (2026-12-01) — `fitScale`
+
+The author approved S1–S7 before any code was written; they failed against a stub, then passed.
+
+| # | Case |
+|---|---|
+| S1 | An exact fit gets that scale |
+| S2 | One pixel short, in either direction, gets the scale below |
+| S3 | The scale is a whole number |
+| S4 | In a wide, short space the height decides |
+| S5 | In a narrow, tall space the width decides |
+| S6 | A space too small, zero or negative still gets 3 |
+| S7 | A large monitor has no upper limit |
+
+Eight mutations of `fitScale` (rounding up or to nearest, not rounding, max for min, a minimum of
+1, dropping either axis, a cap at 5) were all caught. The tests of `motion.js` and
+`sprites.js` were adjusted to their new arguments, not extended. The layout has no tests.
+
 ## Mutation check
 
 Each rule in `rules.js` was broken on purpose, one at a time, and the suite was
@@ -1051,6 +1069,13 @@ looks exactly as before. Tab cycled the target, and after a clear it moves focus
 shared-tile and top-row cases were set up by editing the state, not by playing. Not checked: a
 high-density display, frame rate, and the full 22-monster run. Known: a stack of five or more just
 below the player covers the head icon, and bars take clicks meant for the body in the tile above.
+
+Screen scale (2026-12-01, headless Chrome, density 2 unless noted, against a mock API): the dungeon
+was ×4 at 1440 × 707 and 1440 × 665, ×3 at 900 × 520, ×8 at 2560 × 1300 (density 1). A fight, defeat, a
+clear, leaving, resizing mid-fight, and monsters stacked on the top row gave no console errors. The
+village was ×4 and ×3, and its leaderboard opened and closed. The three buildings were seen at
+1440 × 707 only. Not checked: a save that fails, the harvest line, an upgrade result, buildings below
+1100 px, and the buildings against the real server.
 
 ## Not covered yet
 
