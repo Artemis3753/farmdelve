@@ -6,8 +6,11 @@
 
 import { bodyOffset, HERO_RISE } from '../sprites.js'
 
-// 막대 한 줄의 높이(px). 막대 8px에 대상 테두리가 들어갈 틈 2px을 더했다.
-const BAR_STEP = 10
+// 막대 줄 사이의 틈(px). 대상 테두리가 들어갈 자리다.
+const BAR_GAP = 2
+
+// 막대의 두께(아트 픽셀). 막대는 몸보다 한 배 작게 그린다(game.css의 .mini-hp).
+const BAR_HEIGHT = 4
 
 // 막대 줄 0의 위치(px). game.css의 .mini-hp와 같은 자리라, 한 마리면 막대가 늘 있던 곳에 있다.
 const BAR_TOP = 2
@@ -22,7 +25,7 @@ function hpPercent(hp, max) {
 // 칸 위쪽의 작은 체력 막대. 바탕(빈 막대)을 깔고 그 위에 빨간 막대를 비율만큼만 보이게 잘라 얹는다.
 // 빨간 막대를 줄여 그리지 않고 "잘라서" 보이는 폭만 바꾸는 이유: 그림을 가로로 눌러 버리면 픽셀이
 // 정수배가 아니게 되어 뭉개지고, 오른쪽 끝의 테두리 픽셀까지 같이 줄어든다. 잘라 내면 그림은 늘 같은
-// 2배 크기 그대로이고 끝만 가려진다. 크기와 그림은 game.css가 맡고, 여기는 비율만 넘긴다.
+// 크기 그대로이고 끝만 가려진다. 크기와 그림은 game.css가 맡고, 여기는 비율만 넘긴다.
 //
 // 나머지 속성(onClick·style·title)은 몬스터 막대만 쓴다. 플레이어 막대는 누를 일이 없다. data-body는 누구의
 // 막대인지이고, useMotions가 이걸 보고 미끄러지는 몸을 따라 막대를 민다(클릭 영역도 같다).
@@ -35,9 +38,15 @@ export function MiniHpBar({ hp, max, className = '', ...rest }) {
 }
 
 // monsters는 규칙서의 배열에서 이 칸만 거른 것이라 id 순서다. 그래서 막대 순서가 틱마다 바뀌지 않는다.
-// withPlayer는 플레이어도 이 칸에 서 있는가다.
-function MonsterStack({ monsters, templateOf, targetId, withPlayer, onSelect }) {
+// withPlayer는 플레이어도 이 칸에 서 있는가, scale은 배율, roomAbove는 이 칸 위로 화면 끝까지 남은 길이(px)다.
+function MonsterStack({ monsters, templateOf, targetId, withPlayer, scale, roomAbove, onSelect }) {
   const stacked = monsters.length > 1
+  const barStep = BAR_HEIGHT * (scale - 1) + BAR_GAP
+
+  // 플레이어와 같은 칸이면 플레이어 막대(머리 높이)보다 한 줄 위에서 시작한다.
+  const firstBar = withPlayer ? BAR_TOP - HERO_RISE * scale - barStep : BAR_TOP
+  // 지도 바로 위가 화면 끝이라 맨 윗줄에서 높이 쌓이면 잘린다. 넘치는 만큼 통째로 내린다.
+  const lowered = Math.max(0, -roomAbove - (firstBar - (monsters.length - 1) * barStep))
 
   // 몸과 막대를 누르면 그 몬스터만 고른다. 위로 올려 보내면(bubble) 한 마리일 때 칸의 onClick이 같은
   // 몬스터를 한 번 더 골라서, 고르자마자 해제된다.
@@ -55,18 +64,16 @@ function MonsterStack({ monsters, templateOf, targetId, withPlayer, onSelect }) 
             data-body={m.id}
             title={templateOf(m).name}
             className={stacked ? 'monster-body monster-body-crowded' : 'monster-body'}
-            style={{ left: `${bodyOffset(i, monsters.length)}px` }}
+            style={{ left: `${bodyOffset(i, monsters.length, scale)}px` }}
             onClick={(event) => select(event, m)}
           />
         ))}
       </div>
 
-      {/* 체력 막대는 대상으로 고른 몬스터만이 아니라 모두에게 단다 — 헤더의 Target 줄은 한 마리만 보여
+      {/* 체력 막대는 대상으로 고른 몬스터만이 아니라 모두에게 단다 — 아래의 대상 막대는 한 마리만 보여
           주므로, 범위 스킬로 여럿을 때릴 때 누가 먼저 쓰러질지는 막대로만 보인다. 최대치는 상태에 없고
           템플릿에 있다(상태의 hp는 지금 남은 값). */}
       {monsters.map((m, i) => {
-        // 플레이어와 같은 칸이면 플레이어 막대(머리 높이)보다 한 줄 위에서 시작한다.
-        const bottom = withPlayer ? BAR_TOP - HERO_RISE - BAR_STEP : BAR_TOP
         let className = 'monster-bar'
         // 한 마리면 칸의 테두리(.tile-target)와 점(.tile-bleed)이 이미 누구인지 말해 준다. 여럿이면 칸
         // 표시만으로는 그중 누구인지 알 수 없어서 막대마다 단다.
@@ -79,7 +86,7 @@ function MonsterStack({ monsters, templateOf, targetId, withPlayer, onSelect }) 
             hp={m.hp}
             max={templateOf(m).hp}
             className={className}
-            style={{ top: `${bottom - i * BAR_STEP}px` }}
+            style={{ top: `${firstBar + lowered - i * barStep}px` }}
             title={templateOf(m).name}
             onClick={(event) => select(event, m)}
           />

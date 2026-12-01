@@ -1,10 +1,8 @@
-// 던전. 위쪽 헤더에 단수·남은 시간·진행도, 가운데 복도, 아래 분노 바와 스킬창.
+// 던전. 화면 전체가 복도와 숲이고, 오른쪽 위에 단수·남은 시간·처치 수, 아래 한 줄에 체력·분노, 스킬, 대상이 있다.
 //
 // 이 파일은 화면이다. 무엇이 어떻게 움직이는지는 combat/rules.js(규칙서)가
 // 정하고, 여기는 그 상태를 받아 그리기만 한다. 규칙서는 화면이 몇 칸인지
 // 모른다 — 그래서 "복도의 어느 구간을 보여줄까"(카메라)는 이쪽 일이다.
-//
-// 스킬창의 숫자는 아직 자리를 채우는 값이다.
 
 import { useEffect, useReducer, useRef, useState } from 'react'
 import Icon from '../components/Icon.jsx'
@@ -14,8 +12,10 @@ import MonsterStack, { MiniHpBar } from '../components/MonsterStack.jsx'
 import SpriteLayer from '../components/SpriteLayer.jsx'
 import { floorDetail } from '../floor.js'
 import { KEY_DIRECTIONS } from '../moveKeys.js'
+import { FRAME_SIZE, HERO_RISE } from '../sprites.js'
 import { mergeStack } from '../stacks.js'
 import { useMotions } from '../useMotions.js'
+import { useScale } from '../useScale.js'
 import {
   combatReducer,
   createInitialState,
@@ -25,29 +25,31 @@ import {
   COOLDOWN_SKILLS,
   CORRIDOR_HEIGHT,
   CORRIDOR_LENGTH,
+  GCD_TICKS,
   MELEE_RANGE,
   QUEUE_WINDOW_TICKS,
   RAGE_PER_POINT,
   TICKS_PER_SECOND,
 } from '../combat/rules.js'
 
-// 화면에 보이는 가로 칸 수. 플레이어가 가운데 서고 앞뒤로 8칸씩 보인다
-// (백로그 Dungeon space). 홀수여야 "가운데 칸"이 생긴다.
-const VIEW_WIDTH = 17
+// 언제나 보여야 하는 가로 칸 수. 플레이어가 가운데 서고 앞뒤로 8칸(몬스터 원거리 사거리)이 보인다(백로그
+// Dungeon space). 창이 넓으면 이보다 더 보인다.
+const MIN_VIEW_WIDTH = 17
 
-// 플레이어 왼쪽(과 오른쪽)에 보이는 칸 수.
-const HALF_VIEW = Math.floor(VIEW_WIDTH / 2)
+// 배율을 정할 때 쓰는 지도의 원래 크기(아트 px). 맨 윗줄에 선 주인공의 머리가 나갈 자리까지 센다. 배율과
+// 칸 크기는 여기서만 정하고 격자·canvas·CSS(--scale)가 받아 쓴다 — 따로 적으면 서로 어긋난다.
+const MAP_ART = {
+  width: MIN_VIEW_WIDTH * FRAME_SIZE,
+  height: CORRIDOR_HEIGHT * FRAME_SIZE + HERO_RISE,
+}
+
+// 지도 아래 한 줄(체력·스킬·대상)의 높이(px). 아이콘이 고정 크기라 배율과 상관없다.
+const HUD_HEIGHT = 58
 
 // 화면 양옆 밖에 더 그려 두는 칸 수. 걷는 동안 격자가 한 칸 남짓 밀려 있어서, 없으면 가장자리가 빈다.
 const VIEW_MARGIN = 2
 
-// 칸 한 변(px). 그림 팩이 16px이라 정수배(3배)인 48로 고정한다 — 1.5배처럼 정수가 아닌 배율은 픽셀마다
-// 늘어나는 폭이 달라져 그림이 뭉개진다. 칸 사이에 틈은 두지 않는다 — 바닥 그림이 칸마다 끊긴다. 복도 격자와
-// 이펙트 canvas가 둘 다 이 값을 쓴다. 한쪽(CSS)에만 적으면 그쪽만 고쳤을 때 이펙트가 칸에서 어긋나므로,
-// 여기 한 곳에 둔다.
-const TILE_SIZE = 48
-
-const SKILL_SLOTS = [1, 2, 3, 4, 5, 6, 7]
+const SKILL_SLOTS = [1, 2, 3, 4, 5, 6]
 
 // 칸 번호 → 그 칸에 놓인 스킬. 스펙의 스킬 번호를 그대로 쓴다.
 // 칸에 마우스를 올리면 이름이 보이게 title로 쓴다.
@@ -104,7 +106,7 @@ const KEY_SKILLS = {
   Digit6: 'tilling',
 }
 
-// 남은 초 → 헤더의 타이머 문구. 남아 있으면 "4:37", 제한 시간을 넘기면 넘긴 만큼 "+0:12".
+// 남은 초 → 타이머 문구. 남아 있으면 "4:37", 제한 시간을 넘기면 넘긴 만큼 "+0:12".
 //
 // 남은 쪽은 올림, 넘긴 쪽은 내림이다. 그래야 시작 직후(299.9초 남음)가 "4:59"가 아니라 "5:00"이고,
 // 0을 지나는 순간 "0:01" → "+0:00"으로 끊김 없이 이어진다. 온실의 formatTime(내림만)과 따로 둔 이유다.
@@ -114,6 +116,23 @@ function formatTimer(remainingSeconds) {
   const m = Math.floor(seconds / 60)
   const s = seconds % 60
   return `${over ? '+' : ''}${m}:${String(s).padStart(2, '0')}`
+}
+
+// 비율 → "64%". 0보다 크면 적어도 1%다 — 살아 있는데 0%로 보이지 않게.
+function percent(ratio) {
+  if (ratio <= 0) return '0%'
+  return `${Math.max(1, Math.round(ratio * 100))}%`
+}
+
+// 납작한 막대 하나. ratio는 찬 비율이고, 규칙이 바뀌어 0~1을 벗어나도 틀 밖으로 나가지 않게 자른다.
+function HudBar({ className, ratio, left, right }) {
+  return (
+    <div className={`hud-bar ${className}`}>
+      <div className="hud-bar-fill" style={{ width: `${Math.min(1, Math.max(0, ratio)) * 100}%` }} />
+      <span>{left}</span>
+      <span>{right}</span>
+    </div>
+  )
 }
 
 // 한 번의 도전. 죽어서 다시 시작하면 이 컴포넌트를 통째로 새로 만든다(맨 아래 Dungeon).
@@ -137,7 +156,7 @@ function DungeonRun({ templates, run, nickname, onLeave, onRetry, onPlayerChange
     (t) => createInitialState(t.monsters, t.packs),
   )
 
-  // 헤더 타이머의 시계(2026-11-27). 틱 수(state.tick)가 아니라 벽시계(Date.now)로 잰다 —
+  // 타이머의 시계(2026-11-27). 틱 수(state.tick)가 아니라 벽시계(Date.now)로 잰다 —
   // 브라우저는 백그라운드 탭의 1초 미만 interval을 약 1초로 늘려서, 탭을 내리면 틱이 10배 느려진다.
   // 리더보드와 시간 초과 판정은 서버 시계라, 틱으로 재면 화면과 서버가 어긋난다.
   //
@@ -149,7 +168,7 @@ function DungeonRun({ templates, run, nickname, onLeave, onRetry, onPlayerChange
   // 틱 타이머. 던전 화면이 떠 있는 동안 0.1초마다 "틱이 지났다"고 규칙서에 알린다.
   // 규칙서는 시간을 스스로 재지 않는다 — 이 알람이 울려야만 시간이 흐른다.
   //
-  // 클리어하거나 죽으면 알람을 끈다. 그러면 now도 더 이상 바뀌지 않아 헤더 타이머가 그 자리에
+  // 클리어하거나 죽으면 알람을 끈다. 그러면 now도 더 이상 바뀌지 않아 타이머가 그 자리에
   // 멈춘다. 멈춘 시각을 따로 담는 state를 effect에서 고치는 방식은 렌더를 한 번 더 일으켜서
   // lint(react-hooks/set-state-in-effect)가 막는다. 규칙서도 그 뒤로는 상태를 얼리므로 틱이 없어도
   // 잃는 것은 없다. 스킬 키로 마지막 몬스터를 잡으면 시계는 직전 틱(최대 0.1초 전)에 멈춘다.
@@ -325,7 +344,7 @@ function DungeonRun({ templates, run, nickname, onLeave, onRetry, onPlayerChange
     setSaveAttempt((n) => n + 1)
   }
 
-  // 헤더 숫자. 둘 다 이미 있는 값에서 계산하고 따로 담지 않는다 — 담으면 원래 값과 어긋날 수 있다.
+  // 오른쪽 위 패널의 숫자. 둘 다 이미 있는 값에서 계산하고 따로 담지 않는다 — 담으면 원래 값과 어긋날 수 있다.
   // 남은 초는 서버가 enter 때 준 제한 시간(1단 300초)에서 흐른 시간을 뺀 값이다.
   const remainingSeconds = run.timeLimitSeconds - (now - startedAt) / 1000
   // 전체 마릿수는 규칙서가 몬스터를 세운 재료(팩 구성)와 같은 곳에서 센다. 죽은 몬스터는 규칙서가
@@ -336,9 +355,9 @@ function DungeonRun({ templates, run, nickname, onLeave, onRetry, onPlayerChange
   // 클리어가 서버에 적혔는가. 순위표는 이게 참일 때만 그린다.
   const clearSaved = clearResult !== null || alreadySaved
 
-  // 클리어는 했지만 서버의 답이 아직 안 온 동안. 이때는 Run again과 헤더의 Leave를 둘 다 막는다 —
+  // 클리어는 했지만 서버의 답이 아직 안 온 동안. 이때는 Run again과 Leave를 둘 다 막는다 —
   // 서버는 새 런에 들어갈 때 열려 있는 런을 failed로 닫으므로, complete가 도착하기 전에 다시 들어가면
-  // 클리어한 런이 실패로 닫혀 보상이 사라질 수 있다. 따로 담지 않고 계산하는 건 헤더 숫자와 같은 이유다.
+  // 클리어한 런이 실패로 닫혀 보상이 사라질 수 있다. 따로 담지 않고 계산하는 건 위의 숫자와 같은 이유다.
   const clearPending = state.cleared && !clearSaved && !completeError
 
   // 저장에 실패했고 다시 보낼 수 있는 동안. 새 런은 같은 이유로 계속 막지만 Leave는 풀어 준다 — 서버가
@@ -361,31 +380,43 @@ function DungeonRun({ templates, run, nickname, onLeave, onRetry, onPlayerChange
   // (상태의 hp는 지금 남은 값이다).
   const target = state.monsters.find((m) => m.id === state.targetId)
 
-  // 카메라. 화면 맨 왼쪽 칸이 복도의 몇 번째 칸(x)인가.
-  //
-  // 플레이어가 가운데 칸(왼쪽에서 9번째, col 8)에 오도록 플레이어 x에서 반폭만
-  // 뺀다. 플레이어가 x = 0이면 음수가 나오는 것이 정상이다 — 복도 밖이 보인다는 뜻.
-  // 17 / 2 = 8.5라 내림이 필요하고, 숫자 8을 적지 않고 VIEW_WIDTH에서 계산하는
-  // 것은 화면 폭을 바꿨을 때 이 줄이 따라오게 하려는 것이다.
-  const viewLeft = state.player.x - HALF_VIEW
+  // 화면 배치(px). 창이 ×3 지도보다 작으면 지도 크기를 지키고 스크롤한다.
+  const { scale, width: windowWidth, height: windowHeight } = useScale(MAP_ART, HUD_HEIGHT)
+  const tileSize = FRAME_SIZE * scale
+  const stageWidth = Math.max(windowWidth, MAP_ART.width * scale)
+  const stageHeight = Math.max(windowHeight, MAP_ART.height * scale + HUD_HEIGHT)
+  const mapHeight = CORRIDOR_HEIGHT * tileSize
+  // 배율이 정수라 세로가 남는다. 남는 만큼을 위아래 숲이 나눠 갖는다.
+  const mapTop = HERO_RISE * scale + Math.floor((stageHeight - MAP_ART.height * scale - HUD_HEIGHT) / 2)
+
+  // 카메라. 주인공 칸이 화면 가운데에 온다. 창 폭이 칸의 배수가 아니므로 격자는 양옆으로 넘치게 그리고
+  // useMotions가 px로 민다. 내림은 픽셀 그림이 반 픽셀에 걸리지 않게 하려는 것이다.
+  const heroLeft = Math.floor((stageWidth - tileSize) / 2)
+  const leftColumns = Math.ceil(heroLeft / tileSize) + VIEW_MARGIN
+  const columns = leftColumns * 2 + 1
+
+  // 격자의 맨 왼쪽 칸이 복도의 몇 번째 칸(x)인가. 플레이어가 x = 0이면 음수다 — 복도 밖이 보인다는 뜻.
+  const gridLeft = state.player.x - leftColumns
 
   // 격자는 이 칸에 맞춰 그리고, 걷는 동안의 "칸 사이"는 useMotions가 격자를 밀어서 보여 준다.
   const corridorRef = useRef(null)
+  const forestRef = useRef(null)
   const motionsRef = useMotions({
     player: state.player,
     monsters: state.monsters,
     corridorRef,
-    halfView: HALF_VIEW,
-    marginColumns: VIEW_MARGIN,
-    step: TILE_SIZE,
+    forestRef,
+    heroLeft,
+    leftColumns,
+    step: tileSize,
   })
 
-  // 21 × 9 = 189칸(보이는 17칸 + 양옆 2칸씩)을 위에서 아래로, 왼쪽에서 오른쪽으로 만든다.
-  // col은 화면에서의 칸 번호(-2~18), x는 복도에서의 칸 번호다. 둘을 섞지 말 것.
+  // 격자의 칸을 위에서 아래로, 왼쪽에서 오른쪽으로 만든다.
+  // col은 격자에서의 칸 번호(0부터), x는 복도에서의 칸 번호다. 둘을 섞지 말 것.
   const tiles = []
   for (let y = 0; y < CORRIDOR_HEIGHT; y++) {
-    for (let col = -VIEW_MARGIN; col < VIEW_WIDTH + VIEW_MARGIN; col++) {
-      const x = viewLeft + col
+    for (let col = 0; col < columns; col++) {
+      const x = gridLeft + col
 
       // 복도는 x = 0 ~ CORRIDOR_LENGTH - 1이다. y는 물을 필요가 없다 — 바깥 for가
       // 복도 높이만큼만 돌기 때문이다.
@@ -421,8 +452,8 @@ function DungeonRun({ templates, run, nickname, onLeave, onRetry, onPlayerChange
       if (detail !== null) className += ' tile-detail'
 
       tiles.push(
-        // key는 복도 좌표(x)가 아니라 화면 좌표(col)다. 걸으면 x는 전부 바뀌지만
-        // 화면의 189칸은 그대로라, React가 같은 칸을 재사용하고 내용만 갈아끼운다.
+        // key는 복도 좌표(x)가 아니라 격자 좌표(col)다. 걸으면 x는 전부 바뀌지만
+        // 격자의 칸은 그대로라, React가 같은 칸을 재사용하고 내용만 갈아끼운다.
         //
         // 몬스터 칸을 누르면 자동공격 대상으로 고른다(같은 칸을 다시 누르면 해제). 선택이
         // 일어나는 곳은 규칙서다 — 여기는 "이 몬스터를 골랐다"고 알리기만 한다. 여럿이 겹친 칸은 빈 곳을
@@ -430,7 +461,7 @@ function DungeonRun({ templates, run, nickname, onLeave, onRetry, onPlayerChange
         <div
           key={`${col},${y}`}
           className={className}
-          style={detail === null ? undefined : { '--detail-x': `${-detail * TILE_SIZE}px` }}
+          style={detail === null ? undefined : { '--detail-x': `${-detail * tileSize}px` }}
           onClick={
             monsters.length === 1
               ? () => dispatch({ type: 'selectTarget', monsterId: monsters[0].id })
@@ -443,6 +474,8 @@ function DungeonRun({ templates, run, nickname, onLeave, onRetry, onPlayerChange
               templateOf={templateOf}
               targetId={state.targetId}
               withPlayer={isPlayer}
+              scale={scale}
+              roomAbove={mapTop + y * tileSize}
               onSelect={(monsterId) => dispatch({ type: 'selectTarget', monsterId })}
             />
           )}
@@ -453,183 +486,256 @@ function DungeonRun({ templates, run, nickname, onLeave, onRetry, onPlayerChange
     }
   }
 
+  // GCD가 끝날 때까지 남은 틱. 채널(Whirling Slash)은 GCD를 더 길게 잡으므로 막대는 가득 찬 채로 멈춰 있다가 준다.
+  const gcdLeft = Math.max(0, state.gcdReadyTick - state.tick)
+  const buffed = state.tick < state.marketPriceRage.endTick
+
   return (
-    <div className="screen">
-      <div className="screen-header">
-        <h1>Dungeon</h1>
-        {/* 클리어한 런은 버리는 게 아니라 끝난 것이라 이름만 바꾼다. 하는 일(onLeave)은 같다. */}
-        <button type="button" onClick={onLeave} disabled={clearPending}>
-          {state.cleared ? 'Leave' : 'Abandon run'}
-        </button>
-      </div>
-
-      <section className="dungeon-header">
-        <span>Tier {run.tier}</span>
-        <span className={remainingSeconds < 0 ? 'overtime' : undefined}>{formatTimer(remainingSeconds)}</span>
-        <span>Kills {killed} / {totalMonsters}</span>
-        <span>HP {state.playerHp} / {state.playerMaxHp}</span>
-      </section>
-
-      <section className="dungeon-header">
-        <span>
-          {target
-            ? `Target: ${nameOf(target)} ${target.hp} / ${templateOf(target).hp}`
-            : 'No target'}
-        </span>
-      </section>
-
-      {/* 클리어를 서버에 알리지 못했을 때만 보인다. 보상은 서버가 주므로 받지 못했다는 뜻이다. */}
-      {completeError && <p className="hint">{completeError.message}</p>}
-
-      {/* 백로그: 죽으면 "Try again"만 보여 주고 페널티는 없다. 나가기는 위의 Abandon run이다. */}
-      {state.defeated && (
-        <section className="defeat">
-          <span>You were defeated.</span>
-          <button type="button" onClick={onRetry}>Try again</button>
-        </section>
-      )}
-
-      {/* 클리어 줄. 죽었을 때의 줄과 같은 자리·같은 모양이라, 런이 어떻게 끝났든 눈이 같은 곳으로 간다.
-          보상은 응답이 온 뒤에만 그린다 — 응답 전이나 실패했을 때는 아직 받지 못한 보상이라서다
-          (실패 이유는 위의 hint 줄이 보여 준다). */}
-      {state.cleared && (
-        <section className="cleared">
-          <span>Cleared</span>
-          {clearResult?.overtime && <span className="overtime">Overtime</span>}
-          {clearResult && <span>🪙 +{clearResult.gained.gold}</span>}
-          {crestName && (
-            <span>
-              <Icon of={crestName} className="stack-icon" /> +{clearResult.gained.crests}
-            </span>
-          )}
-          {alreadySaved && <span>Saved</span>}
-          {canRetrySave && <button type="button" onClick={handleRetrySave}>Retry</button>}
-          <button type="button" onClick={onRetry} disabled={clearPending || canRetrySave}>Run again</button>
-        </section>
-      )}
-
-      {/* 순위는 클리어가 서버에 적힌 뒤에 그린다. Leaderboard는 뜰 때 순위를 받으므로, 먼저 그리면 방금
-          깬 기록이 서버에 적히기 전의 순위를 보여 준다. 이름은 여기서만 정한다(J 결정, 2026-11-27).
-          저장한 이름은 App의 player에도 넣어 둔다 — 다음 클리어 때 칸이 그 이름으로 채워져 있게. */}
-      {clearSaved && (
-        <Leaderboard
-          nickname={nickname}
-          onNicknameSaved={(saved) => onPlayerChange((prev) => ({ ...prev, nickname: saved }))}
-        />
-      )}
-
-      <section
-        className="corridor-frame"
-        style={{ width: `${VIEW_WIDTH * TILE_SIZE}px` }}
-      >
-        {/* 칸 수·칸 크기를 CSS에 적지 않고 여기서 넘긴다. 이 숫자들이 두 파일에 적히면
-            한쪽만 고쳤을 때 줄이 어긋난다. 줄 높이도 칸 크기로 정해서, 아래 canvas와 높이가 맞는다. */}
+    <div className="dungeon">
+      <div className="dungeon-stage" style={{ '--scale': scale, width: stageWidth, height: stageHeight }}>
+        {/* 복도 바깥의 숲. 위 조각은 나무 밑동이 복도의 윗변에, 아래 조각은 나무 끝이 아랫변에 맞는다. */}
         <div
-          ref={corridorRef}
-          className="corridor"
-          style={{
-            gridTemplateColumns: `repeat(${VIEW_WIDTH + 2 * VIEW_MARGIN}, ${TILE_SIZE}px)`,
-            gridAutoRows: `${TILE_SIZE}px`,
-          }}
-        >
-          {tiles}
-        </div>
-        {/* 몸(주인공·몬스터) 층. 칸보다 위, 체력 막대보다 아래다(game.css의 z-index). */}
-        <SpriteLayer
-          player={state.player}
-          monsters={state.monsters}
-          events={state.events}
-          channel={state.channel}
-          defeated={state.defeated}
-          nameOf={nameOf}
-          motionsRef={motionsRef}
-          columns={VIEW_WIDTH}
-          tile={TILE_SIZE}
+          ref={forestRef}
+          className="forest"
+          style={{ '--map-top': `${mapTop}px`, '--map-bottom': `${mapTop + mapHeight}px` }}
         />
-        {/* 복도 위에 겹친 이펙트 층. 사건과, 사건이 가리키는 칸을 찾는 데 필요한 것만 넘긴다. */}
-        <EffectLayer
-          events={state.events}
-          player={state.player}
-          motionsRef={motionsRef}
-          columns={VIEW_WIDTH}
-          tile={TILE_SIZE}
-        />
-      </section>
 
-      <section>
-        {/* 분노(Rage) 바. 다섯 칸으로 세는 자원이라 칸을 나눠 그린다. */}
-        <div className="rage-bar">
-          {/* 분노는 정수 단위(1c = 10)라, 칸 i가 차려면 (i + 1)c 이상이어야 한다. */}
-          {Array.from({ length: 5 }, (_, i) => (
-            <div
-              key={i}
-              className={state.rage >= (i + 1) * 10 ? 'rage-cell rage-cell-full' : 'rage-cell'}
+        <section className="corridor-frame" style={{ top: mapTop, height: mapHeight }}>
+          {/* 칸 수·칸 크기를 CSS에 적지 않고 여기서 넘긴다. 이 숫자들이 두 파일에 적히면
+              한쪽만 고쳤을 때 줄이 어긋난다. 줄 높이도 칸 크기로 정해서, 아래 canvas와 높이가 맞는다. */}
+          <div
+            ref={corridorRef}
+            className="corridor"
+            style={{
+              gridTemplateColumns: `repeat(${columns}, ${tileSize}px)`,
+              gridAutoRows: `${tileSize}px`,
+            }}
+          >
+            {tiles}
+          </div>
+          {/* 몸(주인공·몬스터) 층. 칸보다 위, 체력 막대보다 아래다(game.css의 z-index). */}
+          <SpriteLayer
+            player={state.player}
+            monsters={state.monsters}
+            events={state.events}
+            channel={state.channel}
+            glowing={buffed}
+            defeated={state.defeated}
+            nameOf={nameOf}
+            motionsRef={motionsRef}
+            width={stageWidth}
+            heroLeft={heroLeft}
+            tile={tileSize}
+          />
+          {/* 복도 위에 겹친 이펙트 층. 사건과, 사건이 가리키는 칸을 찾는 데 필요한 것만 넘긴다. */}
+          <EffectLayer
+            events={state.events}
+            player={state.player}
+            motionsRef={motionsRef}
+            width={stageWidth}
+            heroLeft={heroLeft}
+            tile={tileSize}
+          />
+        </section>
+
+        {/* 단수·남은 시간·처치 수(WoW의 WarpDeplete 자리). 클릭은 통과시킨다. */}
+        <section className="run-panel" style={{ top: mapTop + 8 }}>
+          <div className="run-panel-sub">
+            <span>Tier {run.tier}</span>
+            <span>Dungeon</span>
+          </div>
+          <div className="run-panel-clock">
+            <strong className={remainingSeconds < 0 ? 'run-panel-time overtime' : 'run-panel-time'}>
+              {formatTimer(remainingSeconds)}
+            </strong>
+            <span>/ {formatTimer(run.timeLimitSeconds)}</span>
+          </div>
+          <HudBar className="hud-bar-time" ratio={remainingSeconds / run.timeLimitSeconds} />
+          <HudBar
+            className="hud-bar-kills"
+            ratio={killed / totalMonsters}
+            left={`${killed}/${totalMonsters}`}
+            right={percent(killed / totalMonsters)}
+          />
+        </section>
+
+        {/* 아래 한 줄(WoW의 WeakAuras 자리): 왼쪽 나, 가운데 스킬, 오른쪽 대상. */}
+        <section className="hud" style={{ top: mapTop + mapHeight, height: HUD_HEIGHT }}>
+          <div className="hud-side hud-player">
+            <HudBar
+              className="hud-bar-hp"
+              ratio={state.playerHp / state.playerMaxHp}
+              left={state.playerHp}
+              right={percent(state.playerHp / state.playerMaxHp)}
             />
-          ))}
-        </div>
+            {/* 분노(Rage). 다섯 칸으로 세는 자원이라 칸을 나눠 그린다. 분노는 정수 단위(1c = 10)라, 칸
+                i가 차려면 (i + 1)c 이상이어야 한다. */}
+            <div className="rage-bar">
+              {Array.from({ length: 5 }, (_, i) => (
+                <div
+                  key={i}
+                  className={state.rage >= (i + 1) * RAGE_PER_POINT ? 'rage-cell rage-cell-full' : 'rage-cell'}
+                />
+              ))}
+            </div>
+          </div>
 
-        <ul className="slot-row">
-          {SKILL_SLOTS.map((n) => {
-            // 스킬이 놓인 칸은 색을 입히고, 지금 눌러도 소용없는 동안은 어둡게 한다.
-            //
-            // GCD가 끝나기 QUEUE_WINDOW_TICKS 전부터는 눌러도 받아 주고(끝나는 틱에 나간다) 연타와
-            // 같은 속도가 나오므로, 그 시점에 밝힌다. GCD가 완전히 끝난 뒤에야 밝히면 밝아진 걸 보고
-            // 누르는 사람은 반응 시간만큼 늦어서, 연타가 더 빠른 구조가 된다(2026-11-17 직접 눌러 확인).
-            const skill = SLOT_SKILLS[n]
-            // 쿨기(5·6번)면 그 스킬의 { endTick, readyTick }, 아니면 null. 빈 칸(skill이 undefined)도 null이다.
-            const cooldown = COOLDOWN_SKILLS[skill] ? state[skill] : null
-            // 지속(15초)이 쿨(30·60초)보다 짧아서, 효과가 켜져 있는 동안은 언제나 쿨도 돌고 있다.
-            const active = cooldown !== null && state.tick < cooldown.endTick
-            const onCooldown = cooldown !== null && state.tick < cooldown.readyTick
-            let className = 'skill-key'
-            if (skill) className += ' skill-key-bound'
-            // 쿨기는 GCD를 쓰지 않아 GCD 중에도 바로 나간다(규칙서 castCooldown). 같이 어두워지면 "지금은
-            // 못 쓴다"로 읽혀서 누를 수 있는 순간을 놓치므로, GCD 표시에서 뺀다.
-            if (skill && !cooldown && state.gcdReadyTick - state.tick > QUEUE_WINDOW_TICKS) {
-              className += ' skill-key-gcd'
-            }
-            // 스펜더는 분노가 1c도 없으면 눌러도 나가지 않으므로, GCD와 상관없이 어둡게 한다.
-            // 이때는 아이콘도 팩의 회색판으로 바꾼다. 어둡게 하는 것(opacity)은 GCD와 같은 표시라
-            // "곧 밝아진다"로 읽히지만, 회색은 "분노가 모자라 지금은 못 쓴다"는 다른 이유를 보여 준다.
-            const noRage = SPENDER_SKILLS.includes(skill) && state.rage < RAGE_PER_POINT
-            if (noRage) className += ' skill-key-gcd'
-            // 효과가 켜져 있으면 칸을 빛나게 한다. 버프와 균열은 눈에 보이는 몸체가 없어서(균열은 칸이
-            // 칠해지지만 버프는 아무 데도 안 보인다) 스킬창이 "지금 켜져 있다"를 알려 줘야 한다.
-            if (active) className += ' skill-key-active'
+          <div className="hud-skills">
+            <ul className="skill-row">
+              {SKILL_SLOTS.map((n) => {
+                const skill = SLOT_SKILLS[n]
+                // 쿨기(5·6번)면 그 스킬의 { endTick, readyTick }, 아니면 null.
+                const cooldown = COOLDOWN_SKILLS[skill] ? state[skill] : null
+                // 지속(15초)이 쿨(30·60초)보다 짧아서, 효과가 켜져 있는 동안은 언제나 쿨도 돌고 있다.
+                const active = cooldown !== null && state.tick < cooldown.endTick
+                const onCooldown = cooldown !== null && state.tick < cooldown.readyTick
 
-            // 칸 가운데 숫자는 하나만 둔다. 켜져 있는 동안은 효과가 꺼질 때까지, 꺼진 뒤에는 다시 쓸 수
-            // 있을 때까지의 초다. 둘을 같이 띄우면 44px 칸에 숫자 두 개가 붙어 어느 쪽인지 헷갈린다. 어느
-            // 숫자인지는 칸이 알려 준다 — 빛나는 원래 색 칸이면 효과, 회색 칸이면 쿨이다. 숫자 색으로 나누는
-            // 것도 해 봤지만 금색 숫자가 금덩이·흙색 아이콘 위에서 묻혀서 흰색 하나로 두었다(2026-11-27 화면 확인).
-            let timer = null
-            if (active) timer = secondsLeft(state.tick, cooldown.endTick)
-            else if (onCooldown) timer = secondsLeft(state.tick, cooldown.readyTick)
-            // 회색판은 "지금 눌러도 안 나간다"는 뜻이다. 켜져 있는 동안도 쿨이라 못 누르지만, 그때 회색이면
-            // 빛나는 테두리와 반대 뜻이 한 칸에 겹친다 — 켜진 동안은 원래 색을 두고, 꺼진 뒤 쿨만 남았을 때 회색으로 바꾼다.
-            const greyIcon = noRage || (onCooldown && !active)
+                // 스펜더는 분노가 1c도 없으면 눌러도 나가지 않는다. 부채꼴(GCD)은 "곧 밝아진다"로 읽히지만, 팩의
+                // 회색판은 "분노가 모자라 지금은 못 쓴다"는 다른 이유를 보여 준다.
+                const noRage = SPENDER_SKILLS.includes(skill) && state.rage < RAGE_PER_POINT
 
-            return (
-              <li key={n} className={className} title={skill ? SKILL_LABELS[skill] : undefined}>
-                {/* alt는 비운다. 이름은 칸의 title이 이미 알려 주고, 그림이 안 뜰 때 이름이 칸 안에
-                    글자로 튀어나오면 칸이 깨진다. */}
-                {skill && (
-                  <img
-                    className="skill-icon"
-                    src={`/art/${SKILL_ICONS[skill]}${greyIcon ? 'Disabled' : ''}.png`}
-                    alt=""
-                  />
+                // 칸을 덮는 부채꼴이 걷힌 비율(0~1). null이면 덮지 않는다.
+                //
+                // GCD가 끝나기 QUEUE_WINDOW_TICKS 전부터는 눌러도 받아 주고(끝나는 틱에 나간다) 연타와 같은
+                // 속도가 나오므로, 부채꼴은 그 시점에 다 걷힌다. GCD가 완전히 끝난 뒤에야 밝히면 밝아진 걸 보고
+                // 누르는 사람은 반응 시간만큼 늦어서, 연타가 더 빠른 구조가 된다(2026-11-17 직접 눌러 확인).
+                //
+                // 쿨기는 GCD를 쓰지 않아 GCD 중에도 바로 나간다(규칙서 castCooldown). 같이 덮으면 "지금은 못
+                // 쓴다"로 읽혀서 누를 수 있는 순간을 놓치므로, 자기 쿨만 그린다. 켜져 있는 동안은 빛나는 테두리가
+                // 있어서 덮지 않는다.
+                let swept = null
+                if (cooldown) {
+                  if (onCooldown && !active) {
+                    const { cooldownTicks, durationTicks } = COOLDOWN_SKILLS[skill]
+                    swept = 1 - (cooldown.readyTick - state.tick) / (cooldownTicks - durationTicks)
+                  }
+                } else if (gcdLeft > QUEUE_WINDOW_TICKS) {
+                  swept = Math.max(0, 1 - (gcdLeft - QUEUE_WINDOW_TICKS) / (GCD_TICKS - QUEUE_WINDOW_TICKS))
+                }
+
+                // 칸 가운데 숫자는 하나만 둔다. 켜져 있는 동안은 효과가 꺼질 때까지, 꺼진 뒤에는 다시 쓸 수
+                // 있을 때까지의 초다. 어느 숫자인지는 칸이 알려 준다 — 빛나는 원래 색 칸이면 효과, 회색 칸이면 쿨이다.
+                // 숫자 색으로 나누는 것도 해 봤지만 금색 숫자가 금덩이·흙색 아이콘 위에서 묻혀서 흰색 하나로
+                // 두었다(2026-11-27 화면 확인).
+                let timer = null
+                if (active) timer = secondsLeft(state.tick, cooldown.endTick)
+                else if (onCooldown) timer = secondsLeft(state.tick, cooldown.readyTick)
+                // 회색판은 "지금 눌러도 안 나간다"는 뜻이다. 켜져 있는 동안도 쿨이라 못 누르지만, 그때 회색이면
+                // 빛나는 테두리와 반대 뜻이 한 칸에 겹친다 — 켜진 동안은 원래 색을 두고, 꺼진 뒤 쿨만 남았을 때 회색으로 바꾼다.
+                const greyIcon = noRage || (onCooldown && !active)
+
+                return (
+                  <li
+                    key={n}
+                    className={active ? 'skill-key skill-key-active' : 'skill-key'}
+                    title={SKILL_LABELS[skill]}
+                  >
+                    {/* alt는 비운다. 이름은 칸의 title이 이미 알려 주고, 그림이 안 뜰 때 이름이 칸 안에
+                        글자로 튀어나오면 칸이 깨진다. */}
+                    <img
+                      className={noRage ? 'skill-icon skill-icon-dim' : 'skill-icon'}
+                      src={`/art/${SKILL_ICONS[skill]}${greyIcon ? 'Disabled' : ''}.png`}
+                      alt=""
+                    />
+                    {swept !== null && (
+                      <span className="skill-key-sweep" style={{ '--swept': `${swept * 100}%` }} />
+                    )}
+                    {timer !== null && <span className="skill-key-timer">{timer}</span>}
+                    {/* 칸 번호 = 누를 키. 아이콘이 칸을 다 차지해서 구석에 작게 얹는다. */}
+                    <span className="skill-key-number">{n}</span>
+                  </li>
+                )
+              })}
+            </ul>
+            <div className="gcd-bar">
+              <div style={{ width: `${Math.min(1, gcdLeft / GCD_TICKS) * 100}%` }} />
+            </div>
+          </div>
+
+          <div className="hud-side hud-target">
+            {target && (
+              <>
+                <HudBar
+                  className="hud-bar-enemy"
+                  ratio={target.hp / templateOf(target).hp}
+                  left={nameOf(target)}
+                  right={percent(target.hp / templateOf(target).hp)}
+                />
+                {/* 출혈을 거는 스킬(Whirling Slash)의 아이콘에 남은 초를 붙인다. */}
+                {target.bleed && (
+                  <span className="hud-bleed">
+                    <img src={`/art/${SKILL_ICONS.whirlingSlash}.png`} alt="" />
+                    {secondsLeft(state.tick, target.bleed.endTick)}
+                  </span>
                 )}
-                {timer !== null && (
-                  <span className="skill-key-timer">{timer}</span>
-                )}
-                {/* 칸 번호 = 누를 키. 아이콘이 칸 가운데를 차지해서 구석에 작게 둔다. */}
-                <span className="skill-key-number">{n}</span>
-              </li>
-            )
-          })}
-        </ul>
+              </>
+            )}
+          </div>
+        </section>
 
-      </section>
+        {/* 클리어하면 결과창의 Leave가 같은 일을 하므로 숨긴다. */}
+        {!state.cleared && (
+          <button type="button" className="hud-button leave-button" onClick={onLeave}>Abandon run</button>
+        )}
+
+        {/* 결과창. 런이 끝난 뒤라 칸을 덮어도 된다(J 결정, 2026-12-01). 죽었든 깼든 같은 자리에 뜬다. */}
+        {(state.defeated || state.cleared) && (
+          <div className="run-result-place" style={{ top: mapTop, height: mapHeight }}>
+            <section className="run-result">
+              {/* 백로그: 죽으면 "Try again"만 보여 주고 페널티는 없다. 나가기는 Abandon run이다. */}
+              {state.defeated && (
+                <>
+                  <h2 className="run-result-title overtime">Defeated</h2>
+                  <button type="button" className="hud-button" onClick={onRetry}>Try again</button>
+                </>
+              )}
+
+              {/* 보상은 응답이 온 뒤에만 그린다 — 응답 전이나 실패했을 때는 아직 받지 못한 보상이라서다
+                  (실패 이유는 아래 줄이 보여 준다). */}
+              {state.cleared && (
+                <>
+                  <h2 className="run-result-title">Cleared</h2>
+                  <div className="run-result-row">
+                    {clearResult?.overtime && <span className="overtime">Overtime</span>}
+                    {clearResult && <span>🪙 +{clearResult.gained.gold}</span>}
+                    {crestName && (
+                      <span>
+                        <Icon of={crestName} className="stack-icon" /> +{clearResult.gained.crests}
+                      </span>
+                    )}
+                    {alreadySaved && <span>Saved</span>}
+                  </div>
+                  {/* 클리어를 서버에 알리지 못했을 때만 보인다. 보상은 서버가 주므로 받지 못했다는 뜻이다. */}
+                  {completeError && <p className="overtime">{completeError.message}</p>}
+                  <div className="run-result-row">
+                    {canRetrySave && <button type="button" className="hud-button" onClick={handleRetrySave}>Retry</button>}
+                    <button
+                      type="button"
+                      className="hud-button"
+                      onClick={onRetry}
+                      disabled={clearPending || canRetrySave}
+                    >
+                      Run again
+                    </button>
+                    <button type="button" className="hud-button" onClick={onLeave} disabled={clearPending}>Leave</button>
+                  </div>
+                </>
+              )}
+
+              {/* 순위는 클리어가 서버에 적힌 뒤에 그린다. Leaderboard는 뜰 때 순위를 받으므로, 먼저 그리면 방금
+                  깬 기록이 서버에 적히기 전의 순위를 보여 준다. 이름은 여기서만 정한다(J 결정, 2026-11-27).
+                  저장한 이름은 App의 player에도 넣어 둔다 — 다음 클리어 때 칸이 그 이름으로 채워져 있게. */}
+              {clearSaved && (
+                <Leaderboard
+                  title="Leaderboard"
+                  nickname={nickname}
+                  onNicknameSaved={(saved) => onPlayerChange((prev) => ({ ...prev, nickname: saved }))}
+                />
+              )}
+            </section>
+          </div>
+        )}
+      </div>
     </div>
   )
 }

@@ -4,30 +4,41 @@ import { cameraLeft, followAll, slideAt, snap } from './motion.js'
 // 몸들의 움직임 표를 상태에 맞춰 두고, DOM으로 그린 것(바닥 격자, 체력 막대, 클릭 영역)을 매 프레임 같은
 // 자리로 민다. canvas 두 장은 돌려받은 motionsRef를 직접 읽는다.
 //
-// corridorRef는 격자, marginColumns는 화면 왼쪽 밖에 더 그린 칸 수다.
-export function useMotions({ player, monsters, corridorRef, halfView, marginColumns, step }) {
+// corridorRef는 격자, forestRef는 복도 바깥의 숲이다. heroLeft는 화면에서 주인공 칸의 왼쪽 끝(px), leftColumns는
+// 격자가 주인공 왼쪽에 그려 둔 칸 수다.
+export function useMotions({ player, monsters, corridorRef, forestRef, heroLeft, leftColumns, step }) {
   const motionsRef = useRef(new Map())
   // 격자의 맨 왼쪽 칸은 지금 상태의 player.x에 맞춰 그려져 있다. 그 값을 루프가 읽게 건넨다.
-  const viewLeftRef = useRef(0)
+  const gridLeftRef = useRef(0)
+  const stepRef = useRef(step)
 
   // useEffect가 아니라 useLayoutEffect인 이유: useEffect는 화면을 칠한 뒤에 돌 수 있다. 그러면 격자는 이미 한
-  // 칸 옮겨 그려졌는데 표는 옛것인 프레임이 한 번 생겨서, 걸음마다 바닥이 한 칸(48px) 튀었다 돌아온다.
+  // 칸 옮겨 그려졌는데 표는 옛것인 프레임이 한 번 생겨서, 걸음마다 바닥이 한 칸 튀었다 돌아온다.
   useLayoutEffect(() => {
+    // 표의 자리는 px이라 칸 크기가 바뀌면(창 크기 조절) 옛 값이 틀린다. 그대로 이으면 모두가 엉뚱한 곳에서
+    // 미끄러져 오므로 새로 시작한다.
+    if (stepRef.current !== step) {
+      motionsRef.current = new Map()
+      stepRef.current = step
+    }
     motionsRef.current = followAll(motionsRef.current, player, monsters, step, performance.now())
-    viewLeftRef.current = player.x - halfView
-  }, [player, monsters, step, halfView])
+    gridLeftRef.current = player.x - leftColumns
+  }, [player, monsters, step, leftColumns])
 
   useLayoutEffect(() => {
     const corridor = corridorRef.current
+    const forest = forestRef.current
 
     function place(now) {
       const dpr = window.devicePixelRatio || 1
       const motions = motionsRef.current
-      const camera = cameraLeft(motions, halfView, step, now, dpr)
+      const camera = cameraLeft(motions, heroLeft, now, dpr)
 
       // transform이 아니라 left로 민다. transform을 주면 격자가 따로 쌓이는 층(stacking context)이 되어, 안의
       // 체력 막대가 z-index와 상관없이 몸 canvas 아래로 깔린다.
-      corridor.style.left = `${(viewLeftRef.current - marginColumns) * step - camera}px`
+      corridor.style.left = `${gridLeftRef.current * step - camera}px`
+      // 숲도 복도와 같이 흐른다. 변수를 숲에만 거는 것은, 위쪽에 걸면 매 프레임 칸 수백 개의 스타일을 다시 계산한다.
+      forest.style.setProperty('--camera', `${-camera}px`)
 
       // 막대와 클릭 영역은 규칙의 칸 안에 있으므로, 그려진 자리와의 차이만큼 민다. 매 프레임 다시 찾는 것은
       // 몬스터가 칸을 옮기면 React가 그 요소를 새로 만들기 때문이다.
@@ -49,7 +60,7 @@ export function useMotions({ player, monsters, corridorRef, halfView, marginColu
       frameId = requestAnimationFrame(loop)
     })
     return () => cancelAnimationFrame(frameId)
-  }, [corridorRef, halfView, marginColumns, step])
+  }, [corridorRef, forestRef, heroLeft, step])
 
   return motionsRef
 }

@@ -12,8 +12,8 @@ export const FRAME_SIZE = 16
 // 다리를 붙인 주인공의 한 칸 높이(아트 픽셀). 발을 칸 바닥에 맞추므로 머리가 칸 위로 나간다.
 export const HERO_FRAME_HEIGHT = 20
 
-// 머리가 칸 위로 나가는 길이(화면 px). 48px 칸은 그림의 3배다. 주인공의 그림과 체력 막대가 같이 쓴다.
-export const HERO_RISE = (HERO_FRAME_HEIGHT - FRAME_SIZE) * 3
+// 머리가 칸 위로 나가는 길이(아트 픽셀). 주인공의 그림과 체력 막대가 같이 쓴다.
+export const HERO_RISE = HERO_FRAME_HEIGHT - FRAME_SIZE
 
 // 방향 → 시트의 열.
 const DIRECTION_COLUMNS = { down: 0, up: 1, left: 2, right: 3 }
@@ -31,14 +31,14 @@ const WALK_MS = (MOVE_TICKS / TICKS_PER_SECOND) * 1000 + 100
 const SPIN_STEP_MS = 80
 const SPIN_ORDER = ['down', 'left', 'up', 'right']
 
-// 몬스터가 때릴 때 튀어 나가는 길이(밀리초)와 거리(화면 px). 팩의 몬스터에는 공격 그림이 없어서 움직임으로 대신한다.
+// 몬스터가 때릴 때 튀어 나가는 길이(밀리초)와 거리(아트 픽셀). 팩의 몬스터에는 공격 그림이 없어서 움직임으로 대신한다.
 const LUNGE_MS = 180
-const LUNGE_DISTANCE = 12
+const LUNGE_DISTANCE = 4
 
-// 몸 사이의 간격(px)과, 맨 왼쪽 몸과 맨 오른쪽 몸의 최대 거리(px). 많이 겹치면 간격을 좁혀서 이 안에 다
+// 몸 사이의 간격과, 맨 왼쪽 몸과 맨 오른쪽 몸의 최대 거리(아트 픽셀). 많이 겹치면 간격을 좁혀서 이 안에 다
 // 세운다 — 더 벌리면 옆 칸의 몬스터와 섞여서 누가 어느 칸에 있는지 읽히지 않는다.
-const BODY_STEP = 16
-const BODY_SPREAD = 30
+const BODY_STEP = 6
+const BODY_SPREAD = 10
 
 // 몬스터 이름 → 시트 파일 이름. 농장 테마에 맞춘 배역이다(백로그 Art and sound assets).
 export const MONSTER_SHEETS = {
@@ -83,22 +83,23 @@ export function spinDirection(now) {
   return SPIN_ORDER[Math.floor(now / SPIN_STEP_MS) % SPIN_ORDER.length]
 }
 
-// 돌진 중인 몸의 이동량(화면 px). 나갔다가 제자리로 돌아온다(sin 반 바퀴). 정수로 맞추는 것은 그림이
+// 돌진 중인 몸의 이동량(화면 px). scale은 아트 픽셀 하나가 화면에서 몇 px인가다. 나갔다가 제자리로 돌아온다(sin 반 바퀴). 정수로 맞추는 것은 그림이
 // 소수 픽셀에 걸려 흐려지지 않게 하려는 것이다.
-export function lungeOffset(direction, elapsed) {
+export function lungeOffset(direction, elapsed, scale) {
   if (elapsed < 0 || elapsed >= LUNGE_MS) return { dx: 0, dy: 0 }
-  const amount = Math.round(Math.sin((elapsed / LUNGE_MS) * Math.PI) * LUNGE_DISTANCE)
+  const amount = Math.round(Math.sin((elapsed / LUNGE_MS) * Math.PI) * LUNGE_DISTANCE * scale)
   if (direction === 'left') return { dx: -amount, dy: 0 }
   if (direction === 'right') return { dx: amount, dy: 0 }
   if (direction === 'up') return { dx: 0, dy: -amount }
   return { dx: 0, dy: amount }
 }
 
-// 한 칸에 선 count마리 중 i번째 몸의 가로 이동(px). 순번으로만 정해서 같은 칸에 같은 몬스터가 있으면 늘
+// 한 칸에 선 count마리 중 i번째 몸의 가로 이동(화면 px). 순번으로만 정해서 같은 칸에 같은 몬스터가 있으면 늘
 // 같은 자리다. 한 마리면 0이라 칸 한가운데다. 그림(SpriteLayer)과 클릭 영역(MonsterStack)이 같이 써서,
 // 보이는 몸과 눌리는 자리가 어긋나지 않는다.
-export function bodyOffset(i, count) {
+export function bodyOffset(i, count, scale) {
   if (count === 1) return 0
-  const step = Math.min(BODY_STEP, Math.floor(BODY_SPREAD / (count - 1)))
+  // 간격은 아트 픽셀이 아니라 화면 px로 내림한다. 아트 픽셀로 내림하면 열두 마리부터 간격이 0이 된다.
+  const step = Math.min(BODY_STEP * scale, Math.floor((BODY_SPREAD * scale) / (count - 1)))
   return Math.round((i - (count - 1) / 2) * step)
 }

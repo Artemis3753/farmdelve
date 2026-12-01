@@ -6,31 +6,8 @@
   text-align: left;
 }
 
-.screen-header {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
-  margin-bottom: 16px;
-}
-
-.screen-header h1 {
-  font-size: 24px;
-  margin: 0;
-}
-
-/* margin-left: auto가 남는 가로 공간을 전부 왼쪽에 몰아준다. 그래서 제목은
-   왼쪽에, 골드와 Leave는 오른쪽 끝에 붙는다 — 화면 폭이 달라져도 유지된다.
-
-   고정폭 글꼴을 쓰는 것은 밭의 남은 시간과 같은 이유다. 골드는 거둘 때마다
-   자릿수가 늘어나는데, 일반 글꼴이면 숫자가 바뀔 때 옆의 Leave가 흔들린다. */
-.screen-gold {
-  margin-left: auto;
-  font-family: var(--mono);
-  font-size: 14px;
-}
-
 /* 픽셀 글꼴. 한글 닉네임이 허용되므로 한글이 있는 글꼴이어야 한다 — 없으면 한글 이름만 시스템
-   글꼴로 섞인다. 12px의 배수에서만 픽셀이 또렷하다. 지금은 홈에서만 쓴다. */
+   글꼴로 섞인다. 12px의 배수에서만 픽셀이 또렷하다. 홈과 던전이 쓴다. */
 @font-face {
   font-family: 'Galmuri11';
   font-weight: 400;
@@ -65,12 +42,6 @@
   font: 12px/1.4 'Galmuri11', monospace;
   letter-spacing: 0;
   -webkit-font-smoothing: none;
-}
-
-.main-scroll {
-  max-width: 864px;
-  margin: 0 auto;
-  overflow-x: auto;
 }
 
 /* 18×10칸, 칸 48px. 그림은 288×160을 정확히 3배로 키운다. */
@@ -115,11 +86,6 @@
 
 .monument-label {
   translate: -50% -100%;
-}
-
-.zone-icon {
-  width: 32px;
-  height: 32px;
 }
 
 /* 캐릭터. 시트(64×80)를 3배로 키우고, 열(방향)은 x, 행(걷기 프레임)은 y로 고른다. left·top이 바뀌면
@@ -172,14 +138,6 @@
   max-width: none;
 }
 
-.main-board .leaderboard h2 {
-  margin: 4px 0 12px;
-  font: 700 24px/1 'Galmuri11', monospace;
-  letter-spacing: 0;
-  text-align: center;
-  color: inherit;
-}
-
 .main-board .leaderboard-list li {
   grid-template-columns: 2em minmax(0, 1fr) auto;
   gap: 6px;
@@ -203,63 +161,12 @@
   color: #a02c12;
 }
 
-/* 장비 5칸. 대장간 아래쪽과 은신처 양옆에서 같은 모양을 쓴다. */
-.slot-row {
-  display: flex;
-  gap: 8px;
-  list-style: none;
-  padding: 0;
-  margin: 0;
-}
-
-.slot {
-  width: 72px;
-  min-height: 72px;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  padding: 6px;
-  font-size: 12px;
-  text-align: center;
-}
-
-.slot-empty {
-  color: var(--text);
-  opacity: 0.5;
-}
-
-.slot-name {
-  display: block;
-  font-size: 11px;
-  opacity: 0.6;
-  margin-bottom: 4px;
-}
-
 /* 가방 10×3. 지금은 빈 칸만 그린다. */
 .bag {
   display: grid;
   grid-template-columns: repeat(10, 1fr);
   gap: 4px;
   max-width: 520px;
-}
-
-.bag-cell {
-  aspect-ratio: 1;
-  border: 1px solid var(--border);
-  border-radius: 4px;
-  padding: 0;
-}
-
-/* 물건이 든 칸만 눌리게 보인다. 빈 칸은 그냥 격자다. */
-.bag-item {
-  background: var(--accent-bg);
-  border-color: var(--accent-border);
-  cursor: context-menu;
-  font-size: 20px;
-}
-
-.bag-icon {
-  width: 20px;
-  height: 20px;
 }
 
 .hint {
@@ -417,105 +324,332 @@ button.plot:enabled:hover {
   background: var(--accent-bg);
 }
 
-/* 씨앗 칸도 누를 수 있게 button이 됐다. .slot이 크기와 테두리를 이미 정해서
-   여기서는 버튼 기본값만 지운다. */
-.seed-slot {
-  font: inherit;
+/* 던전은 창 전체를 덮는다(#root의 1126px 폭과 페이지 여백을 벗어난다). 창이 ×3 지도보다 작으면 이 안에서 스크롤한다.
+   OS 테마와 상관없이 어둡고 글자는 모두 픽셀 글꼴이다. 검은 외곽선은 흙색 위에서도 읽히게 한다. */
+.dungeon {
+  position: fixed;
+  inset: 0;
+  overflow: auto;
+  background: #0c0d10;
+  color: #f2efe6;
+  font: 12px/1.3 'Galmuri11', monospace;
+  letter-spacing: 0;
+  -webkit-font-smoothing: none;
+  text-align: left;
+  text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000;
+}
+
+/* 크기와 --scale(아트 픽셀 하나가 화면에서 몇 px인가)은 Dungeon.jsx가 넘긴다. */
+.dungeon-stage {
+  position: relative;
+  overflow: clip;
+}
+
+/* 복도 바깥의 숲. 나무 한 그루(32×32)를 이어 붙인다. --camera는 useMotions가 매 프레임 넘겨서, 숲도 복도와
+   같이 흐른다. 복도가 홀수 칸 높이라 한 장으로는 위아래 중 한쪽의 나무가 잘리므로 두 조각으로 나눴다. */
+.forest {
+  position: absolute;
+  inset: 0;
+}
+
+.forest::before,
+.forest::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  background: url(/art/sprites/Forest.png) var(--camera) 0 / calc(32px * var(--scale));
+  image-rendering: pixelated;
+}
+
+.forest::before {
+  top: 0;
+  height: var(--map-bottom);
+  background-position-y: var(--map-top);
+}
+
+.forest::after {
+  top: var(--map-bottom);
+  bottom: 0;
+}
+
+/* 제한 시간을 넘긴 타이머와 실패. 넘겨도 클리어는 되지만 보상이 줄어서(골드 절반, 문장 없음) 붉게 알린다. */
+.overtime {
+  color: #ff6b5a;
+}
+
+/* 오른쪽 위 패널. 좁은 창에서는 지도를 너무 덮지 않게 작게 두고, 넓은 창에서는 글자를 두 배로 키운다(아래 @media). */
+.run-panel {
+  position: absolute;
+  right: 16px;
+  box-sizing: border-box;
+  width: 160px;
+  padding: 10px 12px;
+  display: grid;
+  gap: 6px;
+  background: rgba(10, 12, 16, 0.62);
+  pointer-events: none;
+}
+
+.run-panel-sub {
+  display: flex;
+  justify-content: space-between;
+  color: #b9b4a6;
+}
+
+/* 제한 시간을 넘기면 "+0:12"라 폭이 모자란다. 그때는 제한 시간이 다음 줄로 내려간다. */
+.run-panel-clock {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+  color: #b9b4a6;
+}
+
+.run-panel-time {
+  color: #f2efe6;
+  font-size: 36px;
+  line-height: 1;
+}
+
+.run-panel-time.overtime {
+  color: #ff6b5a;
+}
+
+/* 1440px 창의 ×4에서 원래 보이던 17칸의 오른쪽 위 구석을 한 칸 반쯤 덮는다. 160px은 덮지 않았지만 너무 작았다(J 2026-12-01). */
+@media (min-width: 1200px) {
+  .run-panel {
+    width: 260px;
+    padding: 14px 16px;
+    gap: 8px;
+    font-size: 24px;
+  }
+
+  .run-panel-time {
+    font-size: 48px;
+  }
+
+  .run-panel .hud-bar {
+    height: 32px;
+  }
+
+  .run-panel .hud-bar-time {
+    height: 20px;
+  }
+}
+
+/* 막대: 검은 1px 테두리에 납작한 색. 글자는 막대 안에 둔다. */
+.hud-bar {
+  position: relative;
+  box-sizing: border-box;
+  height: 20px;
+  padding: 0 6px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  border: 1px solid #000;
+  background: #1b1c20;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.hud-bar-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+}
+
+/* 채운 색 위에 글자가 온다. */
+.hud-bar > span {
+  position: relative;
+}
+
+.hud-bar-time { height: 14px; }
+.hud-bar-time .hud-bar-fill { background: linear-gradient(#5aa0c8, #35708f); }
+.hud-bar-kills .hud-bar-fill { background: linear-gradient(#d09a3e, #9a6a22); }
+.hud-bar-hp .hud-bar-fill { background: linear-gradient(#5fae4b, #3f7f31); }
+.hud-bar-enemy .hud-bar-fill { background: linear-gradient(#c9523f, #8f2f24); }
+
+/* 지도 아래 한 줄. 스킬이 정확히 가운데 오게 양옆을 같은 폭으로 나눈다. 양 끝 120px은 Abandon run의 자리이고,
+   좁은 창에서는 양옆 막대가 줄어든다. 맨 아랫줄 몬스터의 막대나 숫자가 걸쳐도 클릭을 가로채지 않는다. */
+.hud {
+  position: absolute;
+  left: 0;
+  /* 창 폭이 홀수여도 가운데가 반 픽셀에 걸리지 않게 짝수로 맞춘다. */
+  width: round(down, 100%, 2px);
+  box-sizing: border-box;
+  padding: 4px 120px 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: 20px;
+}
+
+/* 스킬 아이콘(48px)의 세로 가운데에 맞춘다. */
+.hud-side {
+  width: 100%;
+  max-width: 260px;
+  height: 48px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 4px;
+}
+
+.hud-player {
+  justify-self: end;
+}
+
+/* 대상이 있다가 없어져도, 출혈이 붙어도 막대가 움직이지 않게 위에 붙인다. */
+.hud-target {
+  justify-content: flex-start;
+}
+
+.hud-bleed {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.hud-bleed img {
+  width: 24px;
+  height: 24px;
+  image-rendering: pixelated;
+}
+
+.hud-button {
+  padding: 4px 10px;
+  border: 1px solid #000;
+  background: #1b1c20;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
   color: inherit;
-  background: var(--code-bg);
+  font: inherit;
+  text-shadow: inherit;
   cursor: pointer;
 }
 
-/* 이름이 한 줄이든 두 줄이든 숫자가 같은 높이에 오게 한다. "Chili Pepper"만
-   두 줄이라 그 카드의 숫자가 아래로 밀려 있었다.
-
-   line-height를 같이 적는 것이 핵심이다. 기본값 normal은 폰트가 정하는 값이라
-   브라우저와 글꼴에 따라 달라지는데, 그 위에서 "두 줄만큼"을 계산할 수 없다.
-   여기서 못 박아야 아래 min-height가 뜻을 갖는다.
-
-   단위가 em이라 .slot-name의 font-size를 기준으로 삼는다. 글자 크기를 바꿔도
-   두 줄 높이가 따라오는 이유다.
-
-   ★ 한 줄이 1.3이니 두 줄은?
-
-   세 줄짜리 이름이 생기면 다시 어긋난다. 지금 가장 긴 것이 두 줄이라 거기까지만
-   맞췄고, 그때는 이 값이 아니라 이름 쪽을 다시 볼 자리다. */
-.seed-slot .slot-name {
-  line-height: 1.3;
-  min-height: 2.6em; /* 1.3 × 2 = 2.6em */
+.hud-button:hover:enabled {
+  background: #2c2e35;
 }
 
-/* 0개인 씨앗. 사라지지 않고 흐려지는 이유는 "없다"와 "원래 없는 작물이다"를
-   가르기 위해서다 — 목록에서 빠지면 뭘 심을 수 있었는지도 같이 사라진다. */
-.seed-slot:disabled {
+.hud-button:disabled {
   opacity: 0.4;
   cursor: default;
 }
 
-/* 손에 든 씨앗. 가방의 물건 든 칸과 같은 강조색을 쓴다. */
-.seed-selected {
-  border-color: var(--accent-border);
-  background: var(--accent-bg);
+.leave-button {
+  position: absolute;
+  right: 16px;
+  bottom: 14px;
 }
 
-/* 던전 헤더 — 단수, 남은 시간, 진행도가 한 줄에 선다. */
-.dungeon-header {
+/* 결과창을 지도 가운데에 놓는 상자. transform으로 가운데를 잡으면 반 픽셀에 걸려 픽셀 글꼴이 흐려진다. */
+.run-result-place {
+  position: absolute;
+  left: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+
+.run-result {
+  box-sizing: border-box;
+  min-width: 320px;
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 20px 28px;
   display: flex;
-  gap: 24px;
-  font-family: var(--mono);
-  margin-bottom: 12px;
+  flex-direction: column;
+  align-items: center;
+  gap: 14px;
+  border: 1px solid #000;
+  background: rgba(10, 12, 16, 0.88);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.09);
+  pointer-events: auto;
 }
 
-/* 제한 시간을 넘긴 타이머. 넘겨도 클리어는 되지만 보상이 줄어서(골드 절반, 문장 없음) 몬스터와
-   같은 붉은색으로 알린다. */
-.overtime {
-  color: #B4402F;
+.run-result-title {
+  margin: 0;
+  color: inherit;
+  font: 700 36px/1 'Galmuri11', monospace;
+  letter-spacing: 0;
 }
 
-/* 죽었을 때 나오는 줄. 몬스터와 같은 붉은색으로 알린다. */
-.defeat {
+.run-result-title.overtime {
+  color: #ff6b5a;
+}
+
+.run-result-row {
   display: flex;
   align-items: center;
   gap: 16px;
-  border: 1px solid #B4402F;
-  border-radius: 6px;
-  padding: 12px 16px;
-  margin-bottom: 12px;
-  color: #B4402F;
+  font-size: 24px;
 }
 
-/* 클리어했을 때 나오는 줄. 죽었을 때의 줄과 같은 모양에 색만 바꾼다. 다 큰 칸과 같은 "끝났다·받을
-   수 있다" 초록(--ready-*)을 써서 새 색을 늘리지 않는다. 글자는 붉은 줄과 달리 기본색으로 둔다 —
-   초록 변수는 반투명이라 글자에 쓰면 흐려지고, Overtime만 붉게 튀어야 눈에 띈다. */
-.cleared {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  border: 1px solid var(--ready-border);
-  border-radius: 6px;
-  padding: 12px 16px;
-  margin-bottom: 12px;
-  background: var(--ready-bg);
+.run-result .hud-button {
+  font-size: 24px;
+  padding: 4px 16px;
 }
 
-/* 복도. 가로 칸 수·칸 크기(48px)는 Dungeon.jsx가 인라인 style로 넘긴다 — 이펙트 canvas도
-   같은 숫자로 크기를 정해서, 여기 적으면 숫자가 두 파일에 생긴다. 세로 줄 수는 적지 않아도 칸이
-   21개(보이는 17칸 + 양옆 2칸씩)마다 다음 줄로 넘어간다. 칸이 고정 크기라 폭 상한(max-width)도 두지 않는다 — 상한이 17칸의
-   폭(816px)보다 좁으면 격자가 넘치고, 넓으면 쓰이지 않는다. */
-/* 격자는 화면보다 양옆으로 넓게 그려 두고, useMotions가 left로 민다. */
+.run-result .leaderboard {
+  margin: 0;
+  width: 320px;
+}
+
+.run-result .leaderboard h2 {
+  color: inherit;
+  font: 700 12px/1 'Galmuri11', monospace;
+  letter-spacing: 0;
+}
+
+.run-result .leaderboard-rank,
+.run-result .leaderboard-time {
+  font-family: inherit;
+}
+
+.run-result .leaderboard-you {
+  background: none;
+  color: #ffd24a;
+  font-weight: 700;
+}
+
+.run-result .nickname-form input {
+  min-width: 0;
+  flex: 1;
+  padding: 4px 8px;
+  border: 1px solid #000;
+  background: #1b1c20;
+  color: inherit;
+  font: inherit;
+}
+
+.run-result .nickname-form button {
+  padding: 4px 10px;
+  border: 1px solid #000;
+  background: #2c2e35;
+  color: inherit;
+  font: inherit;
+}
+
+.run-result .nickname-form button:disabled {
+  opacity: 0.4;
+}
+
+/* 격자는 화면보다 양옆으로 넓게 그려 두고, useMotions가 left로 민다. 칸 수·칸 크기는 Dungeon.jsx가 넘긴다. */
 .corridor {
   position: relative;
   display: grid;
-  margin-bottom: 16px;
 }
 
 /* 복도와 이펙트 canvas를 겹치는 틀. canvas가 이 틀의 왼쪽 위(= 복도의 왼쪽 위)에 붙는다. isolation은
    아래 z-index들을 이 틀 안에 가둔다 — 없으면 복도의 숫자가 페이지 전체와 겨루게 된다. 틀 안의 순서는
    칸(없음) < 몸(없음, 칸보다 뒤에 나온다) < 몬스터 막대(1) < 대상 막대(2) < 내 막대(3) < 이펙트(4)다.
 
-   가로로만 자른다(overflow-x: clip). 밖으로 밀린 격자는 감추되, 맨 윗줄 위로 쌓인 막대는 보여야 한다. */
+   가로로만 자른다(overflow-x: clip). 밖으로 밀린 격자는 감추되, 맨 윗줄 위로 나간 머리와 막대는 보여야 한다. */
 .corridor-frame {
-  position: relative;
+  position: absolute;
+  left: 0;
+  right: 0;
   isolation: isolate;
   overflow-x: clip;
 }
@@ -548,7 +682,7 @@ button.plot:enabled:hover {
   --detail: none;
   --detail-x: 0px;
   background-image: var(--rift), var(--detail), url(/art/sprites/Soil.png);
-  /* 장식 그림은 세로를 칸에 맞추면 가로(176px 그림)도 같은 3배가 된다. */
+  /* 장식 그림은 세로를 칸에 맞추면 가로(176px 그림)도 같은 배율이 된다. */
   background-size: auto, auto 100%, 100% 100%;
   background-position: 0 0, var(--detail-x) 0, 0 0;
   image-rendering: pixelated;
@@ -563,27 +697,29 @@ button.plot:enabled:hover {
   position: relative;
 }
 
-/* 몬스터·플레이어 칸 위쪽의 작은 체력 막대. 팩 그림(18×4)을 정확히 2배(36×8)로 그린다 — 칸(48px)이
-   그림의 3배 기준이라 3배(54px)는 칸보다 넓고, 정수배가 아니면 픽셀이 뭉개진다. 가로 가운데는
-   left 50%에서 막대 폭의 절반을 빼서 맞춘다(transform을 쓰면 소수 픽셀에 걸릴 수 있다). 바탕은 빈
-   막대 그림이고, 그 위에 .mini-hp-fill이 찬 만큼만 겹친다. 내 막대는 누를 일이 없어 마우스
-   입력을 통과시키고, 몬스터 막대는 .monster-bar가 다시 받는다. */
+/* 몬스터·플레이어 칸 위쪽의 작은 체력 막대. 팩 그림(18×4)을 몸보다 한 배 작게 그린다 — 같은 배율이면 막대(18)가
+   칸(16)보다 넓다. 그래도 정수배라 픽셀이 고르다. 가로 가운데는 left 50%에서 막대 폭의 절반을 빼서 맞춘다
+   (transform은 useMotions가 쓴다). 바탕은 빈 막대 그림이고, 그 위에 .mini-hp-fill이 찬 만큼만 겹친다. 내 막대는
+   누를 일이 없어 마우스 입력을 통과시키고, 몬스터 막대는 .monster-bar가 다시 받는다. */
 .mini-hp {
+  --bar-scale: calc(var(--scale) - 1);
+  --bar-width: calc(18px * var(--bar-scale));
+  --bar-height: calc(4px * var(--bar-scale));
   position: absolute;
   top: 2px;
-  left: calc(50% - 18px);
-  width: 36px;
-  height: 8px;
-  background: url(/art/LifeBarMiniUnder.png) 0 0 / 36px 8px no-repeat;
+  left: calc(50% - var(--bar-width) / 2);
+  width: var(--bar-width);
+  height: var(--bar-height);
+  background: url(/art/LifeBarMiniUnder.png) 0 0 / var(--bar-width) var(--bar-height) no-repeat;
   image-rendering: pixelated;
   pointer-events: none;
 }
 
-/* 찬 부분. 폭(%)은 Dungeon.jsx가 체력 비율로 넘긴다. 그림 크기는 36×8로 고정하고 왼쪽에 붙여서,
-   폭이 줄면 그림이 눌리는 대신 오른쪽이 잘려 나간다. */
+/* 찬 부분. 폭(%)은 MonsterStack이 체력 비율로 넘긴다. 그림 크기는 고정하고 왼쪽에 붙여서, 폭이 줄면 그림이
+   눌리는 대신 오른쪽이 잘려 나간다. */
 .mini-hp-fill {
   height: 100%;
-  background: url(/art/LifeBarMiniProgress.png) 0 0 / 36px 8px no-repeat;
+  background: url(/art/LifeBarMiniProgress.png) 0 0 / var(--bar-width) var(--bar-height) no-repeat;
   image-rendering: pixelated;
 }
 
@@ -596,8 +732,8 @@ button.plot:enabled:hover {
 /* 아래 칸에 몬스터가 여럿이면 막대가 이 칸까지 올라온다. 내 체력은 가려지면 안 되므로 그 위에 그린다. */
 .mini-hp-player {
   z-index: 3;
-  /* 주인공은 다리만큼 키가 커서 머리가 칸 위로 12px(sprites.js의 HERO_RISE) 나간다. 막대도 그만큼 올린다. */
-  top: -10px;
+  /* 주인공은 다리만큼 키가 커서 머리가 칸 위로 아트 픽셀 4개(sprites.js의 HERO_RISE) 나간다. 막대도 그만큼 올린다. */
+  top: calc(2px - 4px * var(--scale));
 }
 
 /* 몬스터 막대. 위로 쌓이면 윗칸과 겹치는데, 칸은 뒤에 나온 것이 위에 그려지므로 z-index가 없으면 같은
@@ -646,25 +782,13 @@ button.plot:enabled:hover {
   pointer-events: auto;
 }
 
-/* 여럿이 겹치면 몸 하나의 폭(48px)이 서로를 덮는다. 폭을 몸 사이 간격만큼으로 좁혀서 보이는 몸의 가운데를
+/* 여럿이 겹치면 몸 하나의 폭이 서로를 덮는다. 폭을 몸 사이 간격만큼으로 좁혀서 보이는 몸의 가운데를
    누르면 그 몬스터가 골라지게 한다. */
 .monster-body-crowded {
-  width: 12px;
+  width: calc(4px * var(--scale));
 }
 
-/* 복도 맨 윗줄에 쌓인 막대는 위의 글자 줄까지 올라온다. 체력 숫자와 Try again 버튼이 막대에 가리지 않게
-   그 위에 둔다. 헤더는 누를 것이 없으므로 클릭을 통과시켜서 겹친 막대도 고를 수 있다. */
-.dungeon-header,
-.defeat {
-  position: relative;
-  z-index: 1;
-}
-
-.dungeon-header {
-  pointer-events: none;
-}
-
-/* 복도 밖. 칸은 자리를 차지한 채 안 보이게만 한다 — 지워버리면 뒤의 칸들이
+/* 복도 밖. 칸은 자리를 차지한 채 안 보이게만 해서 뒤의 숲이 비친다 — 지워버리면 뒤의 칸들이
    당겨져서 플레이어가 가운데에서 밀려난다. */
 .tile-void {
   background-image: none;
@@ -719,15 +843,16 @@ button.plot:enabled:hover {
   outline-offset: -7px;
 }
 
-/* 자동공격 대상. 칸 테두리 바깥에 굵은 선을 두른다. */
+/* 자동공격 대상. 쌓인 막대의 대상 표시(.monster-bar-target)와 같은 파랑이다. 붉은색은 밭흙과 붉은 막대에 묻힌다.
+   안쪽에 두르는 것은 바깥이면 뒤에 그려지는 오른쪽·아래 칸이 덮기 때문이다. */
 .tile-target {
-  outline: 3px solid #B4402F;
-  outline-offset: 2px;
+  outline: 2px solid #2F8CFF;
+  outline-offset: -2px;
 }
 
-/* 위의 균열+스윙 규칙(-7px)이 클래스 두 개라 더 세서, 그대로면 대상 테두리도 안쪽으로 들어가 몸에 가린다. */
+/* 위의 균열+스윙 규칙(-7px)이 클래스 두 개라 더 세서, 그대로면 대상 테두리가 더 안쪽으로 들어가 몸에 가린다. */
 .tile-rift.tile-target {
-  outline-offset: 2px;
+  outline-offset: -2px;
 }
 
 /* 출혈 중인 몬스터. outline은 대상·Brutal Swing·Whirling Slash 표시가 이미 쓰고 있고 한 칸에
@@ -738,7 +863,7 @@ button.plot:enabled:hover {
   position: relative;
 }
 
-/* 대상 테두리의 붉은색(#B4402F)과 같으면 테두리에 묻혀서, 더 선명한 핏빛을 쓴다. */
+/* 밭흙의 붉은 기운에 묻히지 않게 선명한 핏빛을 쓴다. */
 .tile-bleed::after {
   content: '';
   position: absolute;
@@ -750,94 +875,100 @@ button.plot:enabled:hover {
   background: #E0162B;
 }
 
-.tile-icon {
-  width: 70%;
-  height: 70%;
-}
-
 /* 분노 다섯 칸. 자원을 칸으로 세기로 한 결정이 화면에도 그대로 드러난다. */
 .rage-bar {
   display: flex;
-  gap: 3px;
-  max-width: 320px;
-  margin-bottom: 12px;
+  gap: 2px;
 }
 
 .rage-cell {
   flex: 1;
-  height: 18px;
-  border: 1px solid var(--accent-border);
-  border-radius: 3px;
+  height: 12px;
+  border: 1px solid #000;
+  background: #1b1c20;
 }
 
 /* 찬 분노 칸. 스펙: 분노는 붉은 바다. */
 .rage-cell-full {
-  background: #B4402F;
-  border-color: #B4402F;
+  background: linear-gradient(#f06a3c, #b5351a);
 }
 
-/* 쿨기(5·6번)의 효과가 켜진 칸. 다른 칸의 연보라와 겹치지 않는 금색으로 테두리와 바깥 빛을 둘러서,
-   스킬창을 훑기만 해도 "지금 켜져 있다"가 보이게 한다. box-shadow라 칸 크기가 변하지 않아 줄이 밀리지
-   않는다. */
-.skill-key-active {
-  border-color: #F2B705;
-  box-shadow: 0 0 0 2px #F2B705, 0 0 10px 2px rgba(242, 183, 5, 0.6);
-}
-
-/* 스킬이 놓인 칸과, GCD가 도는 동안 어두워진 칸. */
-.skill-key-bound {
-  border-color: var(--accent-border);
-  background: var(--accent-bg);
-}
-
-.skill-key-gcd {
-  opacity: 0.4;
-}
-
-.skill-key {
-  width: 44px;
-  height: 44px;
+.skill-row {
   display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--border);
-  border-radius: 6px;
-  font-family: var(--mono);
-  /* 구석의 키 번호(.skill-key-number)가 이 칸을 기준으로 자리를 잡는다. */
-  position: relative;
+  gap: 3px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
-/* 스킬 아이콘. 팩 그림이 24×24라 칸(44px, 안쪽 42px)에 들어가는 정수배는 1배뿐이다 — 2배(48px)는 칸보다
-   크다. pixelated는 1배에서는 차이가 없지만, 레티나에서 브라우저가 화소를 늘릴 때 흐리게 메우지 않게 둔다. */
+/* 스킬 칸. 아이콘(24×24)을 정확히 2배로 그려 칸을 꽉 채운다. 테두리를 outline으로 두르는 것은 border면 그만큼
+   아이콘이 잘리기 때문이다. */
+.skill-key {
+  position: relative;
+  width: 48px;
+  height: 48px;
+  background: #26201c;
+  outline: 1px solid #000;
+}
+
+/* 쿨기 둘은 조금 떼어 놓는다. 9px이면 줄의 폭이 짝수(312px)라 가운데에 놓아도 반 픽셀에 걸리지 않는다. */
+.skill-key:nth-child(5) {
+  margin-left: 9px;
+}
+
+/* 쿨기(5·6번)의 효과가 켜진 칸. 금색 테두리와 바깥 빛을 둘러서, 스킬창을 훑기만 해도 "지금 켜져 있다"가
+   보이게 한다. 주인공을 두르는 빛과 같은 금색이다. */
+.skill-key-active {
+  outline-color: #ffd24a;
+  box-shadow: 0 0 0 2px #ffd24a, 0 0 10px 3px rgba(255, 200, 60, 0.75);
+}
+
 .skill-icon {
-  width: 24px;
-  height: 24px;
+  display: block;
+  width: 48px;
+  height: 48px;
   image-rendering: pixelated;
 }
 
-/* 칸 번호 = 누를 키. 가운데는 아이콘 자리라 오른쪽 위 구석에 작게 둔다(WoW 액션바의 단축키 자리). */
+.skill-icon-dim {
+  opacity: 0.45;
+}
+
+/* 쿨이 도는 부채꼴. 12시에서 시계 방향으로 --swept만큼 걷힌다. */
+.skill-key-sweep {
+  position: absolute;
+  inset: 0;
+  background: conic-gradient(transparent 0 var(--swept), rgba(0, 0, 0, 0.72) 0);
+}
+
+/* 칸 번호 = 누를 키. 오른쪽 위 구석에 작게 둔다(WoW 액션바의 단축키 자리). */
 .skill-key-number {
   position: absolute;
-  top: 2px;
-  right: 4px;
-  font-size: 10px;
+  top: 1px;
+  right: 3px;
   line-height: 1;
 }
 
-/* 쿨기 칸 가운데의 남은 초. 아이콘 위에 겹치므로 글자에 검은 외곽선(그림자 네 방향)을 둘러서 어떤 색
-   아이콘 위에서도 읽히게 한다. 칸을 눌러도 아무 일이 없지만, 칸에 마우스를 올리면 이름(title)이 떠야
-   하므로 입력은 칸으로 통과시킨다. */
+/* 쿨기 칸 가운데의 남은 초. */
 .skill-key-timer {
   position: absolute;
   inset: 0;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 16px;
+  display: grid;
+  place-items: center;
+  font-size: 24px;
   font-weight: 700;
-  color: #FFFFFF;
-  text-shadow: 1px 1px 0 #000, -1px -1px 0 #000, 1px -1px 0 #000, -1px 1px 0 #000;
-  pointer-events: none;
+  line-height: 1;
+}
+
+.gcd-bar {
+  height: 3px;
+  margin-top: 2px;
+  background: #000;
+}
+
+.gcd-bar > div {
+  height: 100%;
+  background: #fff;
 }
 
 .stack-icon {
