@@ -35,8 +35,8 @@ The dungeon screen runs combat in the browser. Arrow keys or WASD move one
 tile at a time, monster packs aggro and chase, both sides auto-attack, and
 four skills share a global cooldown: two build Rage, two spend it, and one of
 the spenders leaves a bleed. Two more are cooldowns off the global cooldown:
-one raises all damage, the other marks a patch of ground where enemies take more. Entering opens a run on the server, and the
-header counts down the time limit and the kills. Killing the last monster
+one raises all damage, the other marks a patch of ground where enemies take more. Entering opens a run on the server, and a
+panel counts down the time limit and the kills. Killing the last monster
 reports the clear, and the server pays gold and Seed Crests that the smithy
 can spend. The first full 22-monster run played by hand cleared in 2:57,
 inside the 5-minute limit.
@@ -117,6 +117,8 @@ PostgreSQL          15 tables
 - `client/src/combat/rules.js` — combat as a reducer with no randomness and no
   clock of its own. `Dungeon.jsx` dispatches a tick ten times a second, plus
   the key presses.
+- `client/src/scale.js` — picks the largest whole multiple of the pixel art
+  that fits the window.
 
 The server is TypeScript under `strict`. `tsconfig.json` type-checks
 everything, tests included, without emitting; `tsconfig.build.json` extends it,
@@ -236,7 +238,7 @@ The repo has no hooks and no custom commands.
 
 ## 🎨 Credits
 
-The dungeon's hero, monsters and floor, the village on the main screen and its
+The dungeon's hero, monsters, floor and forest, the village on the main screen and its
 wooden frames, the skill icons and the HP bars come from
 [Ninja Adventure](https://pixel-boy.itch.io/ninja-adventure-asset-pack) by
 **Pixel-boy** and **AAA**, released under
@@ -245,7 +247,7 @@ the hero's hand is not in the pack: it was drawn with Claude Code, using the
 colors of the pack's sickle icon. The hero's legs were
 drawn the same way, in the colors of the hero's own sprite.
 
-The font on the main screen is [Galmuri11](https://github.com/quiple/galmuri)
+The font is [Galmuri11](https://github.com/quiple/galmuri)
 by **Lee Minseo**, under the
 [SIL Open Font License 1.1](client/public/fonts/LICENSE.txt).
 

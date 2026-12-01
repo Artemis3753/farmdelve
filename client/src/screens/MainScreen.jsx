@@ -1,15 +1,28 @@
 import { useEffect, useRef, useState } from 'react'
 import Leaderboard from '../components/Leaderboard.jsx'
 import { KEY_DIRECTIONS } from '../moveKeys.js'
-import { doorAt, nearMonument, spotOutside, stepInVillage, DOORS, MONUMENT } from '../village.js'
+import { FRAME_SIZE, HERO_RISE } from '../sprites.js'
+import { useScale } from '../useScale.js'
+import {
+  doorAt,
+  nearMonument,
+  spotOutside,
+  stepInVillage,
+  DOORS,
+  MONUMENT,
+  VILLAGE_HEIGHT,
+  VILLAGE_WIDTH,
+} from '../village.js'
+import './home.css'
 
-// 메인 화면. 손그림의 18×10 격자(칸 48px)를 걸어 다니고, 문 칸에 서면 그 건물로 들어간다. 마을 그림
+// 메인 화면. 손그림의 18×10 격자를 걸어 다니고, 문 칸에 서면 그 건물로 들어간다. 마을 그림
 // (art/Village.png)은 배경 한 장이고 어디가 벽인지는 village.js의 표가 정한다.
 //
 // 마우스로 들어가는 길은 없다(J 결정 2026-11-30). 여기 보이는 밭은 들어가는 문이지 작업대가 아니다 —
 // 심고 거두는 일은 온실 안에서 한다(백로그 2026-08-26).
 
-const TILE = 48
+// 배율을 정할 때 쓰는 마을 그림의 원래 크기(아트 px).
+const VILLAGE_ART = { width: VILLAGE_WIDTH * FRAME_SIZE, height: VILLAGE_HEIGHT * FRAME_SIZE }
 
 // 한 칸을 걷는 시간. 던전(0.4초)보다 빠르다 — 마을에는 피할 것이 없어서 느리면 기다리는 시간이 될 뿐이다.
 const STEP_MS = 180
@@ -131,17 +144,32 @@ function MainScreen({ enterError, lastDoor, onEnter }) {
     }
   }, [])
 
+  // 화면 배치(px). 창이 ×3 마을보다 작으면 마을 크기를 지키고 스크롤한다.
+  const { scale, width, height } = useScale(VILLAGE_ART)
+  const tile = FRAME_SIZE * scale
+  const stageWidth = Math.max(width, VILLAGE_ART.width * scale)
+  const stageHeight = Math.max(height, VILLAGE_ART.height * scale)
+  // 내림은 픽셀 그림이 반 픽셀에 걸리지 않게 하려는 것이다.
+  const villageLeft = Math.floor((stageWidth - VILLAGE_ART.width * scale) / 2)
+  const villageTop = Math.floor((stageHeight - VILLAGE_ART.height * scale) / 2)
+
   const canOpenBoard = nearMonument(player.x, player.y) && !boardOpen
 
   return (
     <div className="screen main-screen">
-      {/* 좁은 창에서는 이 상자 안에서 마을만 가로로 스크롤한다. 픽셀 그림을 정수배가 아닌 크기로
-          줄이면 뭉개지기 때문이다. */}
-      <div className="main-scroll">
-        {/* 마을 그림 안에 두면 바로 아래의 기념비 이름표처럼 읽혀서 밖으로 뺐다. */}
+      {/* 마을 둘레는 숲이다. 숲 한 칸(나무 한 그루)이 마을의 변에 맞게 배경의 시작점을 마을에 둔다. */}
+      <div
+        className="main-stage"
+        style={{
+          '--scale': scale,
+          width: stageWidth,
+          height: stageHeight,
+          backgroundPosition: `${villageLeft}px ${villageTop}px`,
+        }}
+      >
         <h1 className="panel main-title">FarmDelve</h1>
 
-        <div className="main-grid">
+        <div className="main-grid" style={{ left: villageLeft, top: villageTop }}>
           {/* 던전 입장이 실패했을 때만 보인다. 문구는 App이 만들어 넘긴다. */}
           {enterError && <p className="panel main-error">{enterError}</p>}
 
@@ -149,19 +177,19 @@ function MainScreen({ enterError, lastDoor, onEnter }) {
             <span
               key={door.id}
               className="panel door-label"
-              style={{ left: (door.x + 0.5) * TILE, top: (door.y + 1) * TILE + 2 }}
+              style={{ left: (door.x + 0.5) * tile, top: (door.y + 1) * tile + 2 }}
             >
               {door.label}
             </span>
           ))}
 
-          {/* 캐릭터. 칸은 48×48이고 그림은 48×60이라 발을 칸 바닥에 맞추고 머리가 위로 나간다. */}
+          {/* 캐릭터. 그림이 칸보다 커서 발을 칸 바닥에 맞추고 머리가 위로 나간다. */}
           <div
             className={`avatar${walking ? ' avatar-walking' : ''}`}
             data-facing={player.facing}
             style={{
-              left: player.x * TILE,
-              top: player.y * TILE - 12,
+              left: player.x * tile,
+              top: player.y * tile - HERO_RISE * scale,
               transitionDuration: `${GLIDE_MS}ms`,
               // 네 프레임이 두 걸음에 한 바퀴 돈다.
               animationDuration: `${STEP_MS * 2}ms`,
@@ -171,7 +199,7 @@ function MainScreen({ enterError, lastDoor, onEnter }) {
           {/* 문과 달리 이름표가 위에 있다. 기념비는 아래 칸에 서서 읽으므로 아래에 두면 몸이 가린다. */}
           <span
             className="panel monument-label"
-            style={{ left: (MONUMENT.x + MONUMENT.width / 2) * TILE, top: MONUMENT.y * TILE + 6 }}
+            style={{ left: (MONUMENT.x + MONUMENT.width / 2) * tile, top: MONUMENT.y * tile + 2 * scale }}
           >
             {canOpenBoard && <kbd className="main-key">E</kbd>}
             Leaderboard

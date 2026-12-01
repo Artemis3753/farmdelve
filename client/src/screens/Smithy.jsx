@@ -1,11 +1,11 @@
 import { useState } from 'react'
 import Icon from '../components/Icon.jsx'
+import './buildings.css'
 
 const SLOTS = ['weapon', 'head', 'chest', 'legs', 'feet']
 
-// 대장간. 손그림에서는 위쪽에 "지금 → 강화 후"를 나란히 놓고, 아래쪽 다섯 칸에서
-// 강화할 장비를 고르는 구조였다. 오늘은 아래 다섯 칸과 강화 실행까지 만들고,
-// before/after 미리보기 자리는 비워둔다.
+// 대장간. 왼쪽 다섯 칸에서 강화할 장비를 고르고, 오른쪽에 "지금 → 강화 후" 단계와 비용이 나온다. 강화 후의
+// 공격력은 규칙이 정해지지 않아 그리지 않는다.
 //
 // 데이터는 받아서 쓰기만 한다. 서버에 다녀오는 일은 여기서 하지만, 그 결과로
 // 바뀐 player를 어떻게 보관할지는 App이 정한다 — onPlayerChange로 올려보낸다.
@@ -81,89 +81,106 @@ function Smithy({ templates, player, onPlayerChange, onLeave }) {
   }
 
   return (
-    <div className="screen">
-      <div className="screen-header">
+    <div className="building building-smithy">
+      <div className="building-header">
         <h1>Smithy</h1>
         {/* 강화에 골드 비용을 붙이기로 이미 정해 뒀다(백로그 2026-09-03). 그때
             이 자리가 "얼마 남았나"를 보는 곳이 된다. */}
-        <span className="screen-gold">🪙 {player.gold}</span>
-        <button type="button" onClick={onLeave}>Leave</button>
+        <span className="wood building-gold">🪙 {player.gold}</span>
+        <button type="button" className="wood-button" onClick={onLeave}>Leave</button>
       </div>
 
-      <section>
-        <div className="placeholder">
-          Before / after preview goes here — the stat gain is computed on the
-          client, while the roll and the write stay on the server.
-        </div>
-      </section>
+      <div className="building-body">
+        <section className="wood">
+          {/* 장착한 다섯 칸. 누르면 오른쪽의 강화 대상이 바뀐다. */}
+          <ul className="building-list smithy-list">
+            {SLOTS.map((slot) => {
+              const id = player.equipped[slot]
+              const g = player.gear.find((x) => x.gearInstanceId === id)
+              const t = g && templates.gear.find((x) => x.gearTemplateId === g.gearTemplateId)
 
-      <section>
-        <h2>
-          {gearTemplate
-            ? `${gearTemplate.name}${gear.upgradeLevel > 0 ? ` +${gear.upgradeLevel}` : ''}`
-            : 'Nothing equipped in this slot'}
-        </h2>
+              return (
+                <li key={slot}>
+                  <button
+                    type="button"
+                    className={`cell cell-row${slot === selectedSlot ? ' cell-on' : ''}`}
+                    onClick={() => setSelectedSlot(slot)}
+                  >
+                    <Icon of={slot} className={`gear-icon size-56${g ? '' : ' dim'}`} />
+                    <span>{t ? `${t.name}${g.upgradeLevel > 0 ? ` +${g.upgradeLevel}` : ''}` : '—'}</span>
+                  </button>
+                </li>
+              )
+            })}
+          </ul>
+        </section>
 
-        {gearTemplate && (
-          <p>Attack power {gearTemplate.baseAttackPower}</p>
-        )}
+        <section className="wood smithy-main">
+          {gear && (
+            <div className="smithy-row">
+              <div className="smithy-stack">
+                <div className="cell"><Icon of={selectedSlot} className="gear-icon size-100" /></div>
+                <span>+{gear.upgradeLevel}</span>
+              </div>
+              {/* 최대 단계면 다음 단계가 없으므로 지금 것만 남는다. */}
+              {cost && (
+                <>
+                  <span className="smithy-arrow">&gt;</span>
+                  <div className="smithy-stack">
+                    <div className="cell cell-on"><Icon of={selectedSlot} className="gear-icon size-100" /></div>
+                    <span>+{nextLevel}</span>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
 
-        {gear && cost && (
-          <>
-            <p>Attempt +{nextLevel} · {cost.successRate}% success</p>
-            <ul>
-              {needed.map((m) => {
-                const stack = stackOf(m.id)
-                const held = heldOf(m.id)
-                return (
-                  <li key={m.id}>
-                    <Icon of={stack.name} className="stack-icon" />
-                    {stack.name} — {m.need} needed / {held} held
-                    {held < m.need && ' (short)'}
-                  </li>
-                )
-              })}
-            </ul>
-          </>
-        )}
+          <div className="smithy-stack">
+            <span>{gearTemplate ? gearTemplate.name : 'Empty'}</span>
+            {gearTemplate && (
+              <span className="building-sub">Attack power {gearTemplate.baseAttackPower}</span>
+            )}
+          </div>
 
-        {gear && !cost && <p>Already at the maximum upgrade level.</p>}
+          {gear && cost && (
+            <>
+              <div className="smithy-row">
+                {needed.map((m) => {
+                  const stack = stackOf(m.id)
+                  const held = heldOf(m.id)
+                  return (
+                    <div key={m.id} className="smithy-cost">
+                      <div className="cell"><Icon of={stack.name} className="size-46" /></div>
+                      <div>
+                        <div>{stack.name}</div>
+                        {/* 필요 / 보유. 모자라면 붉다. */}
+                        <div className={held < m.need ? 'building-short' : 'building-sub'}>{m.need} / {held}</div>
+                      </div>
+                    </div>
+                  )
+                })}
+              </div>
+              <div className="smithy-chance">
+                <div style={{ width: `${cost.successRate}%` }} />
+                <span>{cost.successRate}%</span>
+              </div>
+            </>
+          )}
 
-        <button
-          type="button"
-          onClick={handleUpgrade}
-          disabled={busy || short || !cost || !gear}
-        >
-          Upgrade
-        </button>
+          {gear && !cost && <span>Max</span>}
 
-        {message && <p>{message}</p>}
-      </section>
+          {message && <span>{message}</span>}
 
-      <section>
-        <h2>Equipped</h2>
-        {/* 손그림 아래쪽의 다섯 칸. 누르면 위쪽 강화 대상이 바뀐다. */}
-        <ul className="slot-row">
-          {SLOTS.map((slot) => {
-            const id = player.equipped[slot]
-            const g = player.gear.find((x) => x.gearInstanceId === id)
-            const t = g && templates.gear.find((x) => x.gearTemplateId === g.gearTemplateId)
-
-            return (
-              <li key={slot}>
-                <button
-                  type="button"
-                  className={`slot${g ? '' : ' slot-empty'}`}
-                  onClick={() => setSelectedSlot(slot)}
-                >
-                  <span className="slot-name">{slot}</span>
-                  {t ? `${t.name}${g.upgradeLevel > 0 ? ` +${g.upgradeLevel}` : ''}` : '—'}
-                </button>
-              </li>
-            )
-          })}
-        </ul>
-      </section>
+          <button
+            type="button"
+            className="wood-button smithy-upgrade"
+            onClick={handleUpgrade}
+            disabled={busy || short || !cost || !gear}
+          >
+            Upgrade
+          </button>
+        </section>
+      </div>
     </div>
   )
 }

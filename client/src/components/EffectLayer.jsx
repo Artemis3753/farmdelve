@@ -11,6 +11,10 @@
 import { useEffect, useRef } from 'react'
 import { inSwingArea, CORRIDOR_HEIGHT, CORRIDOR_LENGTH } from '../combat/rules.js'
 import { cameraLeft, slideAt } from '../motion.js'
+import { FRAME_SIZE } from '../sprites.js'
+
+// 숫자 글꼴. HUD와 같은 픽셀 글꼴이다.
+const NUMBER_FONT = "'Galmuri11', monospace"
 
 // 이펙트 길이(밀리초). 틱이 0.1초라, 0.6초짜리 숫자는 6틱 동안 떠 있다 — 연타 중에도 숫자가 읽힐 만큼
 // 남고, 다음 숫자들이 쌓여 칸을 덮기 전에 사라지는 길이다.
@@ -19,8 +23,13 @@ const BURST_MS = 400
 const NUMBER_MS = 600
 const PLAYER_DEATH_MS = 600
 
-// 숫자 격자의 줄 간격(px). 16px 글자의 숫자 높이보다 조금 크다.
-const NUMBER_ROW = 15
+// 글꼴의 픽셀 격자(px). 이 배수에서만 픽셀이 또렷하다.
+const FONT_GRID = 12
+
+// 숫자 크기(px). steps는 격자의 몇 배인지를 배율 4에서 센 값이다. 지도가 커지면 같이 커지되 격자는 지킨다.
+function numberSize(steps, scale) {
+  return Math.max(1, Math.round((steps * scale) / 4)) * FONT_GRID
+}
 
 // 색. 대상 테두리의 붉은색(#B4402F)·출혈 점(#E0162B)은 game.css와 같은 값을 쓴다 — 같은 뜻에 같은 색.
 // canvas는 CSS 변수를 직접 못 읽어서 여기 숫자로 적는다.
@@ -47,19 +56,19 @@ function effectsFor(event, start, positionOf, player) {
     const offset = (event.seq % 3) - 1
     if (event.target === 'player') {
       return [
-        { kind: 'number', ...pos, start, duration: NUMBER_MS, offset, text: String(event.amount), color: PLAYER_HIT_TEXT, size: 16 },
+        { kind: 'number', ...pos, start, duration: NUMBER_MS, offset, text: String(event.amount), color: PLAYER_HIT_TEXT, steps: 2 },
       ]
     }
     if (event.ability === 'bleed') {
-      return [{ kind: 'number', ...pos, start, duration: NUMBER_MS, offset, text: String(event.amount), color: BLEED_TEXT, size: 13 }]
+      return [{ kind: 'number', ...pos, start, duration: NUMBER_MS, offset, text: String(event.amount), color: BLEED_TEXT, steps: 1 }]
     }
     return [
-      { kind: 'number', ...pos, start, duration: NUMBER_MS, offset, text: String(event.amount), color: HIT_TEXT, size: 16 },
+      { kind: 'number', ...pos, start, duration: NUMBER_MS, offset, text: String(event.amount), color: HIT_TEXT, steps: 2 },
     ]
   }
 
   if (event.type === 'heal') {
-    return [{ kind: 'number', ...positionOf('player'), start, duration: NUMBER_MS, offset: 0, text: `+${event.amount}`, color: HEAL_TEXT, size: 16 }]
+    return [{ kind: 'number', ...positionOf('player'), start, duration: NUMBER_MS, offset: 0, text: `+${event.amount}`, color: HEAL_TEXT, steps: 2 }]
   }
 
   if (event.type === 'death') {
@@ -92,7 +101,7 @@ function effectsFor(event, start, positionOf, player) {
 }
 
 // 같은 순간에 한 칸에서 뜨는 숫자가 여럿이면 한 줄에 세 개씩 격자로 벌린다. 몬스터가 겹칠 수 있게 된 뒤로
-// 범위기 한 번에 숫자 여덟 개가 한 칸에 뜨는데, 일련번호로 비키는 것(±12px)은 두 자리 숫자의 폭(약 20px)보다
+// 범위기 한 번에 숫자 여덟 개가 한 칸에 뜨는데, 일련번호로 비키는 것(글자 크기의 절반)은 두 자리 숫자의 폭(약 20px)보다
 // 좁아서 하나도 읽히지 않았다(2026-11-30 화면 확인). 몸의 자리를 따라가지 않는 것도 같은 이유다 — 몸
 // 간격은 5~10px이다. 숫자가 하나뿐인 칸은 건드리지 않는다.
 function spreadNumbers(effects) {
@@ -107,15 +116,15 @@ function spreadNumbers(effects) {
     if (numbers.length === 1) continue
     const columns = Math.min(numbers.length, 3)
     numbers.forEach((e, i) => {
-      // offset 1이 칸의 1/4(12px)이라 1.8이면 약 22px — 두 자리 숫자가 서로 닿지 않는 간격이다.
-      e.offset = ((i % 3) - (columns - 1) / 2) * 1.8
+      // offset 1이 글자 크기의 절반이라 4면 글자 크기의 2배 — 세 자리 숫자가 서로 닿지 않는 간격이다.
+      e.offset = ((i % 3) - (columns - 1) / 2) * 4
       e.row = Math.floor(i / 3)
     })
   }
   return effects
 }
 
-function EffectLayer({ events, player, motionsRef, columns, tile }) {
+function EffectLayer({ events, player, motionsRef, width, heroLeft, tile }) {
   const canvasRef = useRef(null)
   // 지금 도는 이펙트 목록. 그리기는 React 렌더가 아니라 requestAnimationFrame이 하므로, 바뀌어도
   // 화면을 다시 렌더할 필요가 없는 ref에 둔다.
@@ -125,7 +134,6 @@ function EffectLayer({ events, player, motionsRef, columns, tile }) {
   // "Try again"은 DungeonRun을 새로 만들어서 이 ref도 같이 -1로 돌아가고, 번호도 0부터 다시 센다.
   const lastSeqRef = useRef(-1)
 
-  const width = columns * tile
   const height = CORRIDOR_HEIGHT * tile
 
   // 새 사건 → 새 이펙트. ref를 고치는 일이라 렌더 중이 아니라 effect에서 한다(렌더는 몇 번이고 다시
@@ -161,19 +169,17 @@ function EffectLayer({ events, player, motionsRef, columns, tile }) {
     canvas.width = Math.round(width * dpr)
     canvas.height = Math.round(height * dpr)
 
-    // 숫자 글꼴은 페이지의 --mono를 그대로 읽는다. 글꼴 목록을 여기 다시 적으면 index.css와 두 곳이
-    // 되기 때문이다. canvas는 CSS 변수를 이해하지 못해서 값을 꺼내 문자열로 넘긴다.
-    const mono = getComputedStyle(canvas).getPropertyValue('--mono').trim() || 'monospace'
+    const scale = tile / FRAME_SIZE
 
     let frameId
     function draw(now) {
       // canvas 크기를 바꾸면 변환과 설정이 초기화되므로, 매 프레임 처음에 다시 건다.
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-      // 나중에 16px 픽셀 아트를 3배로 그릴 때 뭉개지지 않게 한다. 지금 그리는 사각형·글자에는 영향이 없다.
+      // 나중에 픽셀 아트를 배율만큼 키워 그릴 때 뭉개지지 않게 한다. 지금 그리는 사각형·글자에는 영향이 없다.
       ctx.imageSmoothingEnabled = false
       ctx.clearRect(0, 0, width, height)
 
-      const camera = cameraLeft(motionsRef.current, (columns - 1) / 2, tile, now, dpr)
+      const camera = cameraLeft(motionsRef.current, heroLeft, now, dpr)
       effectsRef.current = effectsRef.current.filter((e) => now - e.start < e.duration)
 
       for (const e of effectsRef.current) {
@@ -189,18 +195,19 @@ function EffectLayer({ events, player, motionsRef, columns, tile }) {
           // 칸 크기에서 1.6배까지 커지며 옅어지는 사각 테두리.
           const size = tile * (1 + 0.6 * t)
           ctx.strokeStyle = `rgba(${BURST_COLOR}, ${1 - t})`
-          ctx.lineWidth = 3
+          ctx.lineWidth = scale
           ctx.strokeRect(left + (tile - size) / 2, top + (tile - size) / 2, size, size)
         } else if (e.kind === 'number') {
-          ctx.font = `700 ${e.size}px ${mono}`
+          const size = numberSize(e.steps, scale)
+          ctx.font = `700 ${size}px ${NUMBER_FONT}`
           ctx.textAlign = 'center'
           ctx.textBaseline = 'middle'
           ctx.lineJoin = 'round'
-          ctx.lineWidth = 3
+          ctx.lineWidth = 4
           ctx.globalAlpha = 1 - t * t
-          const cx = left + tile / 2 + e.offset * tile * 0.25
+          const cx = left + tile / 2 + e.offset * size * 0.5
           // 칸 가운데에서 시작해 한 칸의 0.6만큼 떠오른다.
-          const cy = top + tile / 2 - tile * 0.6 * t - (e.row ?? 0) * NUMBER_ROW
+          const cy = top + tile / 2 - tile * 0.6 * t - (e.row ?? 0) * size
           // 어두운 테두리를 먼저 그린다. 밝은 칸·어두운 칸·흰 번쩍임 어디 위에서도 숫자가 읽히게 하려는 것이다.
           ctx.strokeStyle = 'rgba(0, 0, 0, 0.85)'
           ctx.strokeText(e.text, cx, cy)
@@ -219,7 +226,7 @@ function EffectLayer({ events, player, motionsRef, columns, tile }) {
     // 화면을 떠나면 루프를 끈다. 안 끄면 사라진 canvas에 계속 그리고, StrictMode의 "등록 → 정리 →
     // 다시 등록"에서 루프가 두 개가 된다.
     return () => cancelAnimationFrame(frameId)
-  }, [width, height, columns, tile, motionsRef])
+  }, [width, height, heroLeft, tile, motionsRef])
 
   return (
     <canvas

@@ -1,14 +1,13 @@
 import { useState } from 'react'
 import Icon from '../components/Icon.jsx'
+import './buildings.css'
 
 const SLOTS = ['head', 'chest', 'legs', 'feet', 'weapon']
 
 // 은신처. 손그림에서는 창고·인벤토리·장비창을 한 화면에 합쳐뒀다 —
 // 좌우에 장비 슬롯과 스탯, 가운데 캐릭터, 아래에 가방.
 //
-// 장착은 우클릭이다. 백로그는 끌어다 놓기로 정해뒀지만 2026-08-31에 뒤집었다.
-// 그 규칙의 근거는 "두 화면에서 상호작용을 하나로 통일"이었는데, 우클릭도 그
-// 성질을 그대로 만족하면서 구현이 훨씬 가볍다.
+// 장착은 왼쪽 클릭이다(J 결정 2026-12-01). 우클릭은 화면에 설명 문장이 있어야 알 수 있었다.
 function Shelter({ templates, player, onPlayerChange, onLeave }) {
   const [message, setMessage] = useState(null)
 
@@ -59,82 +58,80 @@ function Shelter({ templates, player, onPlayerChange, onLeave }) {
   }
 
   return (
-    <div className="screen">
-      <div className="screen-header">
+    <div className="building building-shelter">
+      <div className="building-header">
         <h1>Shelter</h1>
         {/* 아래 Materials가 스택을 보여주지만 골드는 스택이 아니다. 같은 화면에
             있어도 다른 자리에 두는 이유가 그것이다. */}
-        <span className="screen-gold">🪙 {player.gold}</span>
-        <button type="button" onClick={onLeave}>Leave</button>
+        <span className="wood building-gold">🪙 {player.gold}</span>
+        <button type="button" className="wood-button" onClick={onLeave}>Leave</button>
       </div>
 
-      <section>
-        <h2>Equipment</h2>
-        <ul className="slot-row">
+      <div className="building-body">
+        <section className="wood shelter-gear">
           {SLOTS.map((slot) => {
             const gear = player.gear.find(
               (g) => g.gearInstanceId === player.equipped[slot],
             )
 
             return (
-              <li key={slot} className={`slot${gear ? '' : ' slot-empty'}`}>
-                <span className="slot-name">{slot}</span>
-                {gear ? label(gear) : '—'}
-              </li>
+              // 칸의 자리는 이름으로 정한다(buildings.css의 grid-template-areas).
+              <div key={slot} className={`shelter-slot shelter-slot-${slot}`} style={{ gridArea: slot }}>
+                <div className="cell">
+                  <Icon of={slot} className={`gear-icon size-46${gear ? '' : ' dim'}`} />
+                </div>
+                <span className="shelter-name">{gear ? label(gear) : '—'}</span>
+              </div>
             )
           })}
-        </ul>
-      </section>
+          <div className="shelter-hero" />
+        </section>
 
-      <section>
-        <h2>Bag</h2>
-        <p className="hint">Right-click a piece to equip it.</p>
+        <div className="building-column">
+          <section className="wood">
+            <h2>Bag</h2>
+            {/* 10×3 = 30칸. 앞쪽부터 가방 속 장비로 채우고 나머지는 빈 칸이다.
+                재료는 여기 안 들어간다 — 아래 목록으로 따로 센다. */}
+            <div className="bag">
+              {Array.from({ length: 30 }, (_, i) => {
+                const gear = bagGear[i]
 
-        {/* 10×3 = 30칸. 앞쪽부터 가방 속 장비로 채우고 나머지는 빈 칸이다.
-            재료는 여기 안 들어간다 — 아래 목록으로 따로 센다. */}
-        <div className="bag">
-          {Array.from({ length: 30 }, (_, i) => {
-            const gear = bagGear[i]
+                if (!gear) return <div key={i} className="cell" />
 
-            if (!gear) return <div key={i} className="bag-cell" />
+                return (
+                  <button
+                    key={i}
+                    type="button"
+                    className="cell"
+                    onClick={() => handleEquip(gear.gearInstanceId)}
+                    title={label(gear)}
+                  >
+                    <Icon of={templateOf(gear).slot} className="gear-icon size-46" />
+                  </button>
+                )
+              })}
+            </div>
+            {message && <p>{message}</p>}
+          </section>
 
-            return (
-              <button
-                key={i}
-                type="button"
-                className="bag-cell bag-item"
-                // 브라우저 기본 우클릭 메뉴를 막지 않으면 그것이 대신 뜬다.
-                onContextMenu={(e) => {
-                  e.preventDefault()
-                  handleEquip(gear.gearInstanceId)
-                }}
-                title={label(gear)}
-              >
-                <Icon of={templateOf(gear).slot} className="bag-icon" />
-              </button>
-            )
-          })}
+          <section className="wood">
+            <h2>Materials</h2>
+            <ul className="shelter-materials">
+              {templates.stacks.map((s) => {
+                const held = player.stacks.find(
+                  (x) => x.stackTemplateId === s.stackTemplateId,
+                )
+                return (
+                  <li key={s.stackTemplateId} className="cell" title={s.name}>
+                    <Icon of={s.name} className={`size-38${held ? '' : ' dim'}`} />
+                    <span className="cell-count">{held?.amount ?? 0}</span>
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
         </div>
-
-        {message && <p>{message}</p>}
-      </section>
-
-      <section>
-        <h2>Materials</h2>
-        <ul>
-          {templates.stacks.map((s) => {
-            const held = player.stacks.find(
-              (x) => x.stackTemplateId === s.stackTemplateId,
-            )
-            return (
-              <li key={s.stackTemplateId}>
-                <Icon of={s.name} className="stack-icon" />
-                {s.name} — {held?.amount ?? 0}
-              </li>
-            )
-          })}
-        </ul>
-      </section>
+      </div>
     </div>
   )
 }

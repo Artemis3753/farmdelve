@@ -1,0 +1,67 @@
+/* 홈 화면. game.css의 48px 고정 크기를 배율(--scale)로 덮어쓴다. */
+
+/* 창 전체를 덮는다(#root의 1126px 폭을 벗어난다). 창이 ×3 마을보다 작으면 이 안에서 스크롤한다. */
+.main-screen {
+  position: fixed;
+  inset: 0;
+  min-height: 0;
+  padding: 0;
+  overflow: auto;
+  background: #0c0d10;
+  box-shadow: none;
+  clip-path: none;
+}
+
+.main-stage {
+  position: relative;
+  overflow: clip;
+  background: url(/art/sprites/Forest.png) 0 0 / calc(32px * var(--scale));
+  image-rendering: pixelated;
+}
+
+.main-grid {
+  position: absolute;
+  width: calc(288px * var(--scale));
+  height: calc(160px * var(--scale));
+  background-size: 100% 100%;
+}
+
+.main-screen .main-title {
+  position: absolute;
+  z-index: 2;
+  left: 20px;
+  top: 16px;
+  margin: 0;
+  padding: 2px 8px;
+  font: 700 36px/34px 'Galmuri11', monospace;
+}
+
+.main-error {
+  font-size: 24px;
+}
+
+.door-label,
+.monument-label {
+  padding: 0 4px;
+  font-size: 24px;
+  line-height: 22px;
+}
+
+.avatar {
+  width: calc(16px * var(--scale));
+  height: calc(20px * var(--scale));
+  background-size: calc(64px * var(--scale)) calc(80px * var(--scale));
+}
+
+.avatar[data-facing='up'] { background-position-x: calc(-16px * var(--scale)); }
+.avatar[data-facing='left'] { background-position-x: calc(-32px * var(--scale)); }
+.avatar[data-facing='right'] { background-position-x: calc(-48px * var(--scale)); }
+
+/* game.css의 avatar-walk는 48px 기준이라 이름을 갈아끼운다. */
+.avatar-walking {
+  animation-name: avatar-walk-scaled;
+}
+
+@keyframes avatar-walk-scaled {
+  to { background-position-y: calc(-80px * var(--scale)); }
+}

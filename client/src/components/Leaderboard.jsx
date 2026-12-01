@@ -27,7 +27,7 @@ const NICKNAME_ERRORS = {
   profane_nickname: 'Name not allowed',
 }
 
-function Leaderboard({ nickname, onNicknameSaved }) {
+function Leaderboard({ title, nickname, onNicknameSaved }) {
   // 응답 그대로({ top, you }). null이면 아직 응답 전이다.
   const [board, setBoard] = useState(null)
   const [loadError, setLoadError] = useState(null)
@@ -69,7 +69,8 @@ function Leaderboard({ nickname, onNicknameSaved }) {
 
   return (
     <section className="leaderboard">
-      <h2>Leaderboard</h2>
+      {/* 홈에서는 기념비 이름표가 제목이라 넘기지 않는다. */}
+      {title && <h2>{title}</h2>}
 
       {loadError && <p className="hint">{loadError}</p>}
       {board && board.top.length === 0 && <p className="hint">No clears yet</p>}

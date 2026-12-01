@@ -70,7 +70,7 @@ const ARMOR_K = 1000;
 const RAGE_MAX = 50;
 
 // 전체 쿨다운(GCD) 1초 고정(백로그 Tier-1 numbers). 자동공격과 소모품은 GCD를 쓰지 않는다.
-const GCD_TICKS = TICKS_PER_SECOND;
+export const GCD_TICKS = TICKS_PER_SECOND;
 
 // GCD가 끝나기 이 틱 수 안에 누른 스킬 키는 기억해 두었다가 끝나는 틱에 쓴다(2026-11-17).
 // WoW의 스펠 큐 창(0~400ms, 커뮤니티 자료)과 같은 발상이다. 틱이 0.1초이고 브라우저 타이머도

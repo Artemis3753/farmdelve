@@ -3,7 +3,7 @@
 import { describe, expect, test } from 'vitest'
 import { cameraLeft, followAll, retarget, slideAt, snap, SLIDE_MS } from './motion.js'
 
-const STEP = 50
+const STEP = 48
 const player = { x: 4, y: 4 }
 const rat = (id, x, y) => ({ id, x, y })
 const start = (monsters = []) => followAll(new Map(), player, monsters, STEP, 0)
@@ -42,16 +42,16 @@ describe('retarget', () => {
 describe('followAll', () => {
   test('a body seen for the first time is already in place', () => {
     const motions = start([rat(0, 10, 4)])
-    expect(slideAt(motions.get(0).tile, 0)).toEqual({ x: 500, y: 200 })
-    expect(slideAt(motions.get('player').tile, 0)).toEqual({ x: 200, y: 200 })
+    expect(slideAt(motions.get(0).tile, 0)).toEqual({ x: 480, y: 192 })
+    expect(slideAt(motions.get('player').tile, 0)).toEqual({ x: 192, y: 192 })
     expect(motions.get(0).movedAt).toBe(-Infinity)
   })
 
   test('a step slides over SLIDE_MS', () => {
     const motions = followAll(start(), { x: 5, y: 4 }, [], STEP, 1000)
-    expect(slideAt(motions.get('player').tile, 1000).x).toBe(200)
-    expect(slideAt(motions.get('player').tile, 1000 + SLIDE_MS / 2).x).toBe(225)
-    expect(slideAt(motions.get('player').tile, 1000 + SLIDE_MS).x).toBe(250)
+    expect(slideAt(motions.get('player').tile, 1000).x).toBe(192)
+    expect(slideAt(motions.get('player').tile, 1000 + SLIDE_MS / 2).x).toBe(216)
+    expect(slideAt(motions.get('player').tile, 1000 + SLIDE_MS).x).toBe(240)
     expect(motions.get('player').movedAt).toBe(1000)
   })
 
@@ -59,13 +59,13 @@ describe('followAll', () => {
   test('ticks without a step do not restart the slide', () => {
     let motions = followAll(start(), { x: 5, y: 4 }, [], STEP, 1000)
     motions = followAll(motions, { x: 5, y: 4 }, [], STEP, 1100)
-    expect(slideAt(motions.get('player').tile, 1000 + SLIDE_MS).x).toBe(250)
+    expect(slideAt(motions.get('player').tile, 1000 + SLIDE_MS).x).toBe(240)
     expect(motions.get('player').movedAt).toBe(1000)
   })
 
   test('a monster that left the state keeps its last place', () => {
     const motions = followAll(start([rat(0, 10, 4)]), player, [], STEP, 1000)
-    expect(slideAt(motions.get(0).tile, 1000)).toEqual({ x: 500, y: 200 })
+    expect(slideAt(motions.get(0).tile, 1000)).toEqual({ x: 480, y: 192 })
   })
 
   test('two monsters on one tile stand apart, and a late one slides aside', () => {
@@ -83,11 +83,11 @@ describe('followAll', () => {
 })
 
 describe('cameraLeft', () => {
-  test('the hero is in the middle, also between tiles', () => {
+  test('the hero stays at the same place on screen, also between tiles', () => {
     const motions = followAll(start(), { x: 5, y: 4 }, [], STEP, 1000)
     for (const now of [1000, 1111, 1300, 2000]) {
       const hero = snap(slideAt(motions.get('player').tile, now).x, 2)
-      expect(hero - cameraLeft(motions, 8, STEP, now, 2)).toBe(8 * STEP)
+      expect(hero - cameraLeft(motions, 391, now, 2)).toBe(391)
     }
   })
 })

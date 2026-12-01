@@ -4,7 +4,7 @@
 // canvas도 React도 모르는 순수 함수다. 매 프레임 쓰는 곳은 SpriteLayer·EffectLayer·useMotions다.
 
 import { MOVE_TICKS, TICKS_PER_SECOND } from './combat/rules.js'
-import { bodyOffset } from './sprites.js'
+import { bodyOffset, FRAME_SIZE } from './sprites.js'
 
 // 한 칸을 미끄러지는 시간. 걸음 간격(0.4초)보다 조금 길다 — 똑같으면 틱이 몇 밀리초 늦을 때마다 다 와서
 // 잠깐 멈췄다 가고, 계속 걷는 동안 그게 떨림으로 보인다. 다음 걸음은 지금 그려진 자리에서 이어진다.
@@ -13,8 +13,8 @@ export const SLIDE_MS = (MOVE_TICKS / TICKS_PER_SECOND) * 1000 + 30
 // 겹친 몸이 옆으로 비켜 서는 시간. 걸음이 아니라서 빨리 끝낸다.
 const OFFSET_MS = 150
 
-// 주인공과 같은 칸에 선 몬스터를 내리는 길이(px). 그대로 겹치면 몬스터가 주인공 얼굴을 덮는다.
-const SHARED_DROP = 15
+// 주인공과 같은 칸에 선 몬스터를 내리는 길이(아트 픽셀). 그대로 겹치면 몬스터가 주인공 얼굴을 덮는다.
+const SHARED_DROP = 5
 
 // 움직임 하나: from에서 to까지 start부터 duration 동안. 가만히 있는 것은 from과 to가 같은 움직임이다.
 function still(point) {
@@ -54,13 +54,18 @@ function follow(motion, body, offset, step, now) {
 
 // 모든 몸의 움직임을 새 상태에 맞춘 표('player' 또는 몬스터 id → motion). 죽어서 사라진 몬스터의 줄도
 // 남긴다 — 터짐과 마지막 피해 숫자를 그릴 자리가 필요하다. 많아야 22줄이라 쌓여도 문제없다.
+// step은 칸 한 변(화면 px)이다.
 export function followAll(motions, player, monsters, step, now) {
+  const scale = step / FRAME_SIZE
   const next = new Map(motions)
   next.set('player', follow(motions.get('player'), player, { x: 0, y: 0 }, step, now))
   for (const m of monsters) {
     const mates = monsters.filter((other) => other.x === m.x && other.y === m.y)
     const withPlayer = m.x === player.x && m.y === player.y
-    const offset = { x: bodyOffset(mates.indexOf(m), mates.length), y: withPlayer ? SHARED_DROP : 0 }
+    const offset = {
+      x: bodyOffset(mates.indexOf(m), mates.length, scale),
+      y: withPlayer ? SHARED_DROP * scale : 0,
+    }
     next.set(m.id, follow(motions.get(m.id), m, offset, step, now))
   }
   return next
@@ -74,8 +79,8 @@ export function snap(value, dpr) {
   return Math.round(value * dpr) / dpr
 }
 
-// 화면 왼쪽 끝이 복도의 몇 px인가. 주인공의 그려진 자리를 따라가므로 주인공은 늘 가운데다. halfView는
-// 주인공 왼쪽에 보이는 칸 수다.
-export function cameraLeft(motions, halfView, step, now, dpr) {
-  return snap(slideAt(motions.get('player').tile, now).x, dpr) - halfView * step
+// 화면 왼쪽 끝이 복도의 몇 px인가. 주인공의 그려진 자리를 따라가므로 주인공은 늘 화면의 같은 곳에 있다.
+// heroLeft는 화면에서 주인공 칸의 왼쪽 끝(px)이다. 칸 수가 아니라 px인 것은 창 폭이 칸의 배수가 아니라서다.
+export function cameraLeft(motions, heroLeft, now, dpr) {
+  return snap(slideAt(motions.get('player').tile, now).x, dpr) - heroLeft
 }

@@ -71,13 +71,13 @@ describe('walkSource', () => {
 
 describe('lungeOffset', () => {
   test('moves toward the direction and comes back', () => {
-    expect(lungeOffset('left', 90)).toEqual({ dx: -12, dy: 0 })
-    expect(lungeOffset('down', 90)).toEqual({ dx: 0, dy: 12 })
-    expect(lungeOffset('left', 180)).toEqual({ dx: 0, dy: 0 })
+    expect(lungeOffset('left', 90, 3)).toEqual({ dx: -12, dy: 0 })
+    expect(lungeOffset('down', 90, 3)).toEqual({ dx: 0, dy: 12 })
+    expect(lungeOffset('left', 180, 3)).toEqual({ dx: 0, dy: 0 })
   })
 
   test('a monster that never attacked does not move', () => {
-    expect(lungeOffset('right', Infinity)).toEqual({ dx: 0, dy: 0 })
+    expect(lungeOffset('right', Infinity, 3)).toEqual({ dx: 0, dy: 0 })
   })
 })
 
@@ -88,17 +88,17 @@ test('the spin visits all four directions', () => {
 
 describe('bodyOffset', () => {
   test('one body stands in the middle', () => {
-    expect(bodyOffset(0, 1)).toBe(0)
+    expect(bodyOffset(0, 1, 3)).toBe(0)
   })
 
   test('two bodies stand evenly on both sides', () => {
-    expect(bodyOffset(0, 2)).toBe(-bodyOffset(1, 2))
-    expect(bodyOffset(1, 2)).toBeGreaterThan(0)
+    expect(bodyOffset(0, 2, 3)).toBe(-bodyOffset(1, 2, 3))
+    expect(bodyOffset(1, 2, 3)).toBeGreaterThan(0)
   })
 
   test('a crowd stays within the spread', () => {
     for (const count of [3, 7, 22]) {
-      expect(bodyOffset(count - 1, count) - bodyOffset(0, count)).toBeLessThanOrEqual(30)
+      expect(bodyOffset(count - 1, count, 3) - bodyOffset(0, count, 3)).toBeLessThanOrEqual(30)
     }
   })
 })

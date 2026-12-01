@@ -27,6 +27,11 @@ const ATTACK_MS = 220
 // 맞았을 때 하얗게 번쩍이는 시간.
 const FLASH_MS = 120
 
+// 버프(Market Price Rage)가 켜진 동안 주인공을 두르는 테두리. 스킬 칸의 테두리(.skill-key-active)와 같은 금색이다.
+const GLOW_COLOR = '#FFD24A'
+// 테두리가 한 번 반짝이는 데 걸리는 시간.
+const GLOW_MS = 900
+
 // 공격 자세를 취하는 스킬. 쿨기 둘은 휘두르는 동작이 아니라서 뺀다. Whirling Slash는 도는 그림이 따로 있다.
 const SWING_SKILLS = ['furiousThrust', 'brutalSwing', 'overheadSlam']
 
@@ -45,19 +50,19 @@ const SHEET_NAMES = [
   ...Object.values(MONSTER_SHEETS),
 ]
 
-// 파일 이름 → { image, white }. 모듈에 한 번만 두어서 Try again으로 화면이 새로 만들어져도 다시 받지 않는다.
+// 파일 이름 → { image, white, gold }. 모듈에 한 번만 두어서 Try again으로 화면이 새로 만들어져도 다시 받지 않는다.
 const sheets = new Map()
 
-// 시트를 같은 모양의 흰색으로 칠한 사본. source-in은 "이미 그려진 픽셀 자리에만" 칠하므로 투명한 곳은
-// 그대로 남는다. 번쩍일 때마다 만들지 않고 받을 때 한 번 만든다.
-function whiten(image) {
+// 시트를 같은 모양의 한 가지 색으로 칠한 사본(번쩍임의 흰색, 버프의 금색). source-in은 "이미 그려진 픽셀
+// 자리에만" 칠하므로 투명한 곳은 그대로 남는다. 그릴 때마다 만들지 않고 받을 때 한 번 만든다.
+function tint(image, color) {
   const canvas = document.createElement('canvas')
   canvas.width = image.width
   canvas.height = image.height
   const ctx = canvas.getContext('2d')
   ctx.drawImage(image, 0, 0)
   ctx.globalCompositeOperation = 'source-in'
-  ctx.fillStyle = '#FFFFFF'
+  ctx.fillStyle = color
   ctx.fillRect(0, 0, canvas.width, canvas.height)
   return canvas
 }
@@ -65,19 +70,20 @@ function whiten(image) {
 function loadSheets() {
   if (sheets.size > 0) return
   for (const name of SHEET_NAMES) {
-    const sheet = { image: null, white: null }
+    const sheet = { image: null, white: null, gold: null }
     sheets.set(name, sheet)
     const image = new Image()
     // 다 받은 뒤에만 채운다. 그 전에는 그리는 쪽이 건너뛴다 — 받는 동안에도 클릭과 체력 막대는 DOM이라 움직인다.
     image.onload = () => {
       sheet.image = image
-      sheet.white = whiten(image)
+      sheet.white = tint(image, '#FFFFFF')
+      sheet.gold = tint(image, GLOW_COLOR)
     }
     image.src = `/art/sprites/${name}.png`
   }
 }
 
-function SpriteLayer({ player, monsters, events, channel, defeated, nameOf, motionsRef, columns, tile }) {
+function SpriteLayer({ player, monsters, events, channel, glowing, defeated, nameOf, motionsRef, width, heroLeft, tile }) {
   const canvasRef = useRef(null)
 
   // 그리기 루프가 읽을 최신 장면. 루프는 한 번 만든 함수가 계속 도는 것이라 props를 직접 보면 처음 값에 머문다.
@@ -93,9 +99,10 @@ function SpriteLayer({ player, monsters, events, channel, defeated, nameOf, moti
   // 지난 렌더의 몬스터 자리. 방금 죽은 몬스터는 새 상태에 없어서, 어느 쪽을 때렸는지 여기서 찾는다.
   const positionsRef = useRef(new Map())
 
-  const width = columns * tile
   // 맨 윗줄에 서면 주인공의 머리가 격자 밖으로 나가므로, canvas를 그만큼 위로 늘린다. height는 격자의 높이다.
   const height = CORRIDOR_HEIGHT * tile
+  const scale = tile / FRAME_SIZE
+  const rise = HERO_RISE * scale
 
   // 격자와 같은 프레임에 바뀌어야 해서 useLayoutEffect다(useMotions와 같은 이유).
   useLayoutEffect(() => {
@@ -125,7 +132,7 @@ function SpriteLayer({ player, monsters, events, channel, defeated, nameOf, moti
     }
 
     positionsRef.current = positions
-    sceneRef.current = { player, monsters, channel, defeated, nameOf }
+    sceneRef.current = { player, monsters, channel, glowing, defeated, nameOf }
   })
 
   useEffect(() => {
@@ -136,16 +143,28 @@ function SpriteLayer({ player, monsters, events, channel, defeated, nameOf, moti
     // 레티나 대응은 EffectLayer와 같다. 속 크기를 배율만큼 키우고 그릴 때는 CSS 픽셀 단위로 그린다.
     const dpr = window.devicePixelRatio || 1
     canvas.width = Math.round(width * dpr)
-    canvas.height = Math.round((height + HERO_RISE) * dpr)
-
-    const scale = tile / FRAME_SIZE
+    canvas.height = Math.round((height + rise) * dpr)
 
     // 시트에서 한 프레임을 오려 (left, top)에 그린다. 번쩍이는 중이면 흰 사본을 쓴다.
-    function drawFrame(name, { sx, sy }, left, top, flashing, frameHeight = FRAME_SIZE) {
+    function drawFrame(name, { sx, sy }, left, top, flashing, frameHeight = FRAME_SIZE, variant = 'image') {
       const sheet = sheets.get(name)
       if (!sheet.image) return
-      const source = flashing ? sheet.white : sheet.image
+      const source = flashing ? sheet.white : sheet[variant]
       ctx.drawImage(source, sx, sy, FRAME_SIZE, frameHeight, left, top, tile, frameHeight * scale)
+    }
+
+    // 다리가 있는 주인공 한 장. 버프 중이면 금색 사본을 네 방향으로 한 픽셀씩 밀어 먼저 그려서 테두리를 만든다.
+    // 몸 둘레에 빛을 깔면 주인공이 묻혀 안 보여서(J, 2026-12-01) 테두리만 반짝인다.
+    function drawHeroFrame(name, source, left, top, flashing, glow, now) {
+      if (glow) {
+        // 0.25까지만 흐려져서 반짝이는 동안에도 버프가 켜져 있다는 것은 늘 보인다.
+        ctx.globalAlpha = 0.625 + 0.375 * Math.sin((now / GLOW_MS) * 2 * Math.PI)
+        for (const [dx, dy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) {
+          drawFrame(name, source, left + dx * scale, top + dy * scale, false, HERO_FRAME_HEIGHT, 'gold')
+        }
+        ctx.globalAlpha = 1
+      }
+      drawFrame(name, source, left, top, flashing, HERO_FRAME_HEIGHT)
     }
 
     function drawSickle(direction, left, top) {
@@ -176,26 +195,28 @@ function SpriteLayer({ player, monsters, events, channel, defeated, nameOf, moti
         return
       }
       // 발이 칸 바닥에 닿게 머리만큼 올린다.
-      const headTop = top - HERO_RISE
+      const headTop = top - rise
       if (attacking) {
         const direction = scene.channel ? spinDirection(now) : swingRef.current.direction
         // 낫을 먼저 그려야 손이 자루 끝을 덮어서 쥔 것처럼 보인다.
         drawSickle(direction, left, headTop)
-        drawFrame('Villager3AttackLegs', attackSource(direction), left, headTop, flashing, HERO_FRAME_HEIGHT)
+        drawHeroFrame('Villager3AttackLegs', attackSource(direction), left, headTop, flashing, scene.glowing, now)
         return
       }
       const { movedAt } = motionsRef.current.get('player')
-      drawFrame(
+      drawHeroFrame(
         'Villager3WalkLegs',
         walkSource(scene.player.facing, now, movedAt, HERO_FRAME_HEIGHT),
-        left, headTop, flashing, HERO_FRAME_HEIGHT,
+        left, headTop, flashing, scene.glowing, now,
       )
     }
 
     function drawMonster(monster, scene, now, left, top) {
       const direction = monsterFacing(monster, scene.player)
       const { movedAt } = motionsRef.current.get(monster.id)
-      const { dx, dy } = lungeOffset(direction, now - (lungesRef.current.get(monster.id) ?? -Infinity))
+      const { dx, dy } = lungeOffset(
+        direction, now - (lungesRef.current.get(monster.id) ?? -Infinity), scale,
+      )
       const flashing = now - (flashesRef.current.get(monster.id) ?? -Infinity) < FLASH_MS
       drawFrame(
         MONSTER_SHEETS[scene.nameOf(monster)],
@@ -208,13 +229,13 @@ function SpriteLayer({ player, monsters, events, channel, defeated, nameOf, moti
     function draw(now) {
       frameId = requestAnimationFrame(draw)
       // 원점을 격자의 왼쪽 위로 옮겨서, 아래 계산은 늘린 만큼을 몰라도 된다.
-      ctx.setTransform(dpr, 0, 0, dpr, 0, HERO_RISE * dpr)
+      ctx.setTransform(dpr, 0, 0, dpr, 0, rise * dpr)
       ctx.imageSmoothingEnabled = false
-      ctx.clearRect(0, -HERO_RISE, width, height + HERO_RISE)
+      ctx.clearRect(0, -rise, width, height + rise)
 
       const scene = sceneRef.current
       const motions = motionsRef.current
-      const camera = cameraLeft(motions, (columns - 1) / 2, tile, now, dpr)
+      const camera = cameraLeft(motions, heroLeft, now, dpr)
       // 칸의 그려진 자리. 격자·막대와 같은 식(몸의 자리와 카메라를 각각 반올림한 차)이라 어긋나지 않는다.
       const tileAt = (id) => {
         const { x, y } = slideAt(motions.get(id).tile, now)
@@ -255,13 +276,13 @@ function SpriteLayer({ player, monsters, events, channel, defeated, nameOf, moti
     }
     frameId = requestAnimationFrame(draw)
     return () => cancelAnimationFrame(frameId)
-  }, [width, height, columns, tile, motionsRef])
+  }, [width, height, scale, rise, heroLeft, tile, motionsRef])
 
   return (
     <canvas
       ref={canvasRef}
       className="sprite-layer"
-      style={{ top: `${-HERO_RISE}px`, width: `${width}px`, height: `${height + HERO_RISE}px` }}
+      style={{ top: `${-rise}px`, width: `${width}px`, height: `${height + rise}px` }}
     />
   )
 }
