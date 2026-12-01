@@ -8,6 +8,7 @@
 
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { CORRIDOR_HEIGHT } from '../combat/rules.js'
+import { darknessAt } from '../light.js'
 import { cameraLeft, slideAt, snap } from '../motion.js'
 import {
   attackSource,
@@ -32,6 +33,24 @@ const GLOW_COLOR = '#FFD24A'
 // 테두리가 한 번 반짝이는 데 걸리는 시간.
 const GLOW_MS = 900
 
+// 어둠 속 몬스터의 발밑에 고이는 빛. 안쪽부터 [반지름 비율, 불투명도]이고, 몸보다 넓어야 옆으로 비친다(아트 px).
+const POOL_COLOR = '134, 184, 232'
+const POOL_RINGS = [[1, 0.1], [0.78, 0.2], [0.5, 0.3]]
+const POOL_RADIUS_X = 15
+const POOL_RADIUS_Y = 8
+// 발밑의 가운데. 프레임 왼쪽 위에서 잰다.
+const POOL_CENTER_X = 8
+const POOL_CENTER_Y = 13
+
+// 웅덩이와 눈빛이 켜지기 시작하는 어둠과 다 켜지는 어둠. 한 번에 켜면 걸을 때 깜빡여서 사이를 이어 준다.
+const GLOW_FROM = 0.15
+const GLOW_FULL = 0.4
+
+// 어둠이 짙을수록 세진다. 등불 안의 몬스터는 스스로 빛나지 않는다.
+function glowStrength(dark) {
+  return Math.max(0, Math.min(1, (dark - GLOW_FROM) / (GLOW_FULL - GLOW_FROM)))
+}
+
 // 공격 자세를 취하는 스킬. 쿨기 둘은 휘두르는 동작이 아니라서 뺀다. Whirling Slash는 도는 그림이 따로 있다.
 const SWING_SKILLS = ['furiousThrust', 'brutalSwing', 'overheadSlam']
 
@@ -45,9 +64,16 @@ const SICKLE_POSES = {
   right: { x: 15, y: 11, turns: 1, mirror: true },
 }
 
+// 몬스터 시트 이름 → 눈 시트 이름.
+function eyesOf(name) {
+  return `${name}Eyes`
+}
+
 const SHEET_NAMES = [
   'Villager3WalkLegs', 'Villager3AttackLegs', 'Villager3Dead', 'SickleInHand',
   ...Object.values(MONSTER_SHEETS),
+  // 눈만 그린 시트. 몸과 프레임 배열이 같다.
+  ...Object.values(MONSTER_SHEETS).map(eyesOf),
 ]
 
 // 파일 이름 → { image, white, gold }. 모듈에 한 번만 두어서 Try again으로 화면이 새로 만들어져도 다시 받지 않는다.
@@ -81,6 +107,31 @@ function loadSheets() {
     }
     image.src = `/art/sprites/${name}.png`
   }
+}
+
+// 웅덩이 한 장. 매 프레임 몬스터마다 다시 칠하지 않으려고 한 번 그려 둔다. 픽셀 하나가 아트 픽셀 하나다.
+let pool = null
+
+function poolImage() {
+  if (pool) return pool
+  pool = document.createElement('canvas')
+  pool.width = POOL_RADIUS_X * 2
+  pool.height = POOL_RADIUS_Y * 2
+  const ctx = pool.getContext('2d')
+  for (let y = 0; y < pool.height; y++) {
+    for (let x = 0; x < pool.width; x++) {
+      const distance = Math.hypot(
+        (x + 0.5 - POOL_RADIUS_X) / POOL_RADIUS_X,
+        (y + 0.5 - POOL_RADIUS_Y) / POOL_RADIUS_Y,
+      )
+      // 안쪽 고리일수록 뒤에 있으므로 마지막으로 맞는 것이 그 자리의 불투명도다.
+      const ring = POOL_RINGS.findLast(([ratio]) => distance < ratio)
+      if (!ring) continue
+      ctx.fillStyle = `rgba(${POOL_COLOR}, ${ring[1]})`
+      ctx.fillRect(x, y, 1, 1)
+    }
+  }
+  return pool
 }
 
 function SpriteLayer({ player, monsters, events, channel, glowing, defeated, nameOf, motionsRef, width, heroLeft, tile }) {
@@ -195,6 +246,18 @@ function SpriteLayer({ player, monsters, events, channel, glowing, defeated, nam
       }
     }
 
+    // 어둠 속 몬스터의 발밑을 비춘다.
+    function drawPool(left, top, glow) {
+      if (glow === 0) return
+      ctx.globalAlpha = glow
+      ctx.drawImage(
+        poolImage(),
+        left + (POOL_CENTER_X - POOL_RADIUS_X) * scale, top + (POOL_CENTER_Y - POOL_RADIUS_Y) * scale,
+        POOL_RADIUS_X * 2 * scale, POOL_RADIUS_Y * 2 * scale,
+      )
+      ctx.globalAlpha = 1
+    }
+
     function drawHero(scene, attacking, now, left, top) {
       const flashing = now - (flashesRef.current.get('player') ?? -Infinity) < FLASH_MS
       // 쓰러진 그림은 앞으로 엎어져 다리가 몸 뒤에 가린 모양이라 다리 없이 칸에 꼭 맞는다.
@@ -219,18 +282,22 @@ function SpriteLayer({ player, monsters, events, channel, glowing, defeated, nam
       )
     }
 
-    function drawMonster(monster, scene, now, left, top) {
+    function drawMonster(monster, scene, now, left, top, glow) {
       const direction = monsterFacing(monster, scene.player)
       const { movedAt } = motionsRef.current.get(monster.id)
       const { dx, dy } = lungeOffset(
         direction, now - (lungesRef.current.get(monster.id) ?? -Infinity), scale,
       )
       const flashing = now - (flashesRef.current.get(monster.id) ?? -Infinity) < FLASH_MS
-      drawFrame(
-        MONSTER_SHEETS[scene.nameOf(monster)],
-        walkSource(direction, now, movedAt),
-        left + dx, top + dy, flashing,
-      )
+      const name = MONSTER_SHEETS[scene.nameOf(monster)]
+      const source = walkSource(direction, now, movedAt)
+      drawFrame(name, source, left + dx, top + dy, flashing)
+      // 하얗게 번쩍이는 동안은 눈도 흰 몸에 묻히는 것이 맞다.
+      if (glow > 0 && !flashing) {
+        ctx.globalAlpha = glow
+        drawFrame(eyesOf(name), source, left + dx, top + dy, false)
+        ctx.globalAlpha = 1
+      }
     }
 
     let frameId
@@ -258,28 +325,36 @@ function SpriteLayer({ player, monsters, events, channel, glowing, defeated, nam
       const hero = tileAt('player')
       const heroDepth = attacking ? CORRIDOR_HEIGHT : hero.top / tile + 0.25
 
-      // 그림자는 바닥에 지는 것이라 어느 몸보다도 먼저 그린다.
+      // 화면 밖의 몬스터까지 매 프레임 그릴 필요는 없다.
+      const placed = []
+      for (const monster of scene.monsters) {
+        const { left, top } = tileAt(monster.id)
+        if (left < -tile || left > width) continue
+        // 같은 칸에 겹친 몸이 비켜 선 만큼. 표가 MonsterStack의 클릭 영역과 같은 bodyOffset으로 정한다.
+        const offset = slideAt(motions.get(monster.id).offset, now)
+        const bodyLeft = left + Math.round(offset.x)
+        const bodyTop = top + Math.round(offset.y)
+        const glow = glowStrength(darknessAt((bodyLeft - hero.left) / scale, (bodyTop - hero.top) / scale))
+        placed.push({ monster, bodyLeft, bodyTop, depth: (top + offset.y) / tile, glow })
+      }
+
+      // 바닥에 놓이는 것은 어느 몸보다도 먼저 그린다. 웅덩이를 다 그린 뒤에 그림자를 그려야, 옆 몬스터의 빛이
+      // 그림자를 지우지 않는다.
+      for (const { bodyLeft, bodyTop, glow } of placed) drawPool(bodyLeft, bodyTop, glow)
       drawShadow(hero.left, hero.top)
+      for (const { bodyLeft, bodyTop } of placed) drawShadow(bodyLeft, bodyTop)
 
       const bodies = [{
         depth: heroDepth,
         paint: () => drawHero(scene, attacking, now, hero.left, hero.top),
       }]
-      for (const monster of scene.monsters) {
-        const { left, top } = tileAt(monster.id)
-        // 화면 밖의 몬스터까지 매 프레임 그릴 필요는 없다.
-        if (left < -tile || left > width) continue
-        // 같은 칸에 겹친 몸이 비켜 선 만큼. 표가 MonsterStack의 클릭 영역과 같은 bodyOffset으로 정한다.
-        const offset = slideAt(motions.get(monster.id).offset, now)
-        drawShadow(left + Math.round(offset.x), top + Math.round(offset.y))
+      for (const { monster, bodyLeft, bodyTop, depth, glow } of placed) {
         const withHero = monster.x === scene.player.x && monster.y === scene.player.y
         bodies.push({
           // 주인공과 같은 칸이면 내려 선 만큼(offset.y) 앞이 된다. 휘두르는 주인공은 맨 앞이라, 그동안 몬스터가
           // 뒤로 깜빡 숨지 않게 같이 올린다.
-          depth: attacking && withHero ? heroDepth + 0.25 : (top + offset.y) / tile,
-          paint: () => drawMonster(
-            monster, scene, now, left + Math.round(offset.x), top + Math.round(offset.y),
-          ),
+          depth: attacking && withHero ? heroDepth + 0.25 : depth,
+          paint: () => drawMonster(monster, scene, now, bodyLeft, bodyTop, glow),
         })
       }
       // sort는 값이 같은 것의 순서를 바꾸지 않아서, 같은 줄의 몬스터는 id 순서 그대로 그려진다.
