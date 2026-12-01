@@ -1,0 +1,157 @@
+// 사건 하나를 "어느 이펙트를, 어디에, 어느 쪽으로" 그릴지로 바꾸는 계산. canvas도 React도 모르는 순수
+// 함수라 node에서 바로 시험할 수 있다. 실제로 그리는 것은 components/EffectLayer.jsx이고, 그림의 원본은
+// src/pixelfx(복사해 온 것)다.
+//
+// 좌표는 아트 픽셀이다(칸 하나가 16). 배율은 그리는 쪽이 곱한다.
+
+import { FRAME_SIZE } from './sprites.js'
+
+// 이펙트 모양을 줄이는 비율. 원본은 키 38픽셀인 캐릭터에 맞춰져 있어서 그대로 두면 주인공과 옆 칸까지 덮는다.
+// 픽셀 하나의 크기는 그대로다 — 크기가 다른 픽셀이 한 화면에 섞이지 않는다.
+export const EFFECT_SCALE = 0.6
+
+// 채널 피해보다 고리를 먼저 돌리는 틱. 고리는 0.17초 만에 닫히므로, 2틱 먼저 돌면 닫힐 때 피해가 들어간다.
+const SPIN_LEAD_TICKS = 2
+
+// Brutal Swing의 불꽃을 늦추는 시간(초). 호가 지나간 뒤에 튀게 한다.
+const SWING_SPARK_DELAY = 0.07
+
+// 출혈은 끝나지 않는 이펙트라 이만큼 흐른 뒤 멈춘다(초). 피해는 2초마다 오므로 다음 것과 겹치지 않는다.
+const BLEED_SECONDS = 0.6
+
+// 범위기의 반지름(아트 픽셀). 주인공 칸 한가운데에서 3칸 폭의 끝(24)을 살짝 넘는다.
+const AREA_RADIUS = 25
+
+// 원본 이펙트 안에서 무기를 쥔 손의 높이, 고리의 높이.
+const THRUST_HAND = 20
+const SPIN_HEIGHT = 14
+// 원본 찌르기가 손에서 앞으로 띄우는 거리(reach에 더해진다).
+const THRUST_START = 9
+
+// 맞은 자리에서 원본의 바닥까지의 높이. 아래로 튀는 불꽃은 바닥이 가까우면 튕겨 올라와서 더 멀리 둔다.
+const HIT_HEIGHT = 10
+const SLAM_HEIGHT = 14
+const FAR_FLOOR = 26
+
+const STEEL = ['#26304a', '#4a5f86', '#8aa6c8', '#c9dcec', '#eef6ff', '#ffffff']
+const RAGE = ['#3a0a14', '#7a1420', '#c9281f', '#ff7a2a', '#ffd27a', '#ffffff']
+const WHEAT = ['#4a2c12', '#8a5a1c', '#d09a3e', '#f0cf6a', '#fff0b4', '#ffffff']
+
+const HALF = FRAME_SIZE / 2
+
+const FACINGS = {
+  up: { dx: 0, dy: -1 },
+  down: { dx: 0, dy: 1 },
+  left: { dx: -1, dy: 0 },
+  right: { dx: 1, dy: 0 },
+}
+
+// 칸의 왼쪽 위 → 한가운데.
+function center({ x, y }) {
+  return { x: x + HALF, y: y + HALF }
+}
+
+// 때린 쪽에서 맞은 쪽으로의 벡터. 같은 자리면 향할 곳이 없어서 주인공이 바라보는 쪽으로 친다.
+function blowBetween(from, to, facing) {
+  const dx = to.x - from.x
+  const dy = to.y - from.y
+  return dx === 0 && dy === 0 ? FACINGS[facing] : { dx, dy }
+}
+
+// 원본은 전부 오른쪽을 향한다. 왼쪽은 돌리지 않고 뒤집는다 — 반 바퀴 돌리면 위아래까지 뒤집힌다. 뒤집은 뒤
+// 남는 기울기가 angle이다.
+function turn({ dx, dy }) {
+  const flip = dx < 0
+  return { flip, angle: flip ? Math.atan2(-dy, -dx) : Math.atan2(dy, dx) }
+}
+
+// 원본의 (0, -height)가 point에 오도록 이펙트를 놓을 자리. 돌려도 그 점이 point에 남는다.
+function anchor(point, height, angle = 0) {
+  return {
+    x: point.x - height * Math.sin(angle) * EFFECT_SCALE,
+    y: point.y + height * Math.cos(angle) * EFFECT_SCALE,
+  }
+}
+
+// body가 null이면 x, y는 복도의 자리이고, 아니면 그 몸의 왼쪽 위에서 잰 값이라 몸을 따라다닌다.
+function spec(effect, { x, y }, options = {}, { body = null, delay = 0, stopAfter = null } = {}) {
+  return { effect, x, y, body, delay, stopAfter, options }
+}
+
+// 맞은 자리에서 때린 방향으로 튀는 것(불꽃, 내려치기). 통째로 돌리면 바닥까지 돌아가서 튀는 방향(aim)만 준다.
+function burst(effect, at, blow, baseHeight, options, timing) {
+  const height = blow.dy > Math.abs(blow.dx) ? FAR_FLOOR : baseHeight
+  const aim = Math.atan2(blow.dy, Math.abs(blow.dx))
+  return spec(effect, anchor(center(at), height), { height, aim, flip: blow.dx < 0, ...options }, timing)
+}
+
+function effectFor(event, player, positionOf) {
+  if (event.type === 'cast' && event.ability === 'brutalSwing') {
+    return spec('swing', { x: HALF, y: HALF }, {
+      ...turn(FACINGS[player.facing]), radius: AREA_RADIUS / EFFECT_SCALE, palette: STEEL,
+    }, { body: 'player' })
+  }
+
+  if (event.type === 'death' && event.target !== 'player') {
+    const at = positionOf(event.target)
+    return at && spec('poof', { x: at.x + HALF, y: at.y + FRAME_SIZE - 1 })
+  }
+
+  if (event.type !== 'damage') return undefined
+  const at = positionOf(event.target)
+  if (!at) return undefined
+
+  if (event.ability === 'bleed') {
+    return spec('bleed', { x: HALF, y: FRAME_SIZE - 1 }, {}, { body: event.target, stopAfter: BLEED_SECONDS })
+  }
+
+  const from = positionOf(event.source) ?? at
+  const blow = blowBetween(from, at, player.facing)
+
+  if (event.ability === 'furiousThrust') {
+    const turned = turn(blow)
+    // 끝의 별이 대상 한가운데를 조금 지나게 한다.
+    const reach = (Math.hypot(blow.dx, blow.dy) + 3) / EFFECT_SCALE - THRUST_START
+    return spec('thrust', anchor(center(from), THRUST_HAND, turned.angle), {
+      ...turned, reach: Math.max(0, reach), palette: STEEL,
+    })
+  }
+  if (event.ability === 'overheadSlam') return burst('slam', at, blow, SLAM_HEIGHT, { palette: RAGE })
+
+  const delay = event.ability === 'brutalSwing' ? SWING_SPARK_DELAY : 0
+  return burst('hit', at, blow, HIT_HEIGHT, { seed: event.seq }, { delay })
+}
+
+// 사건 목록 → 그릴 이펙트 목록. positionOf(id)는 그려진 몸의 왼쪽 위(아트 픽셀)이고, 모르는 몸이면 undefined다.
+//
+// 같은 칸의 같은 이펙트는 하나만 남긴다. 몬스터가 겹칠 수 있어서, 범위기 한 번에 같은 자리의 불꽃 여덟이
+// 하얀 덩어리가 된다. 출혈은 몬스터마다 따로 걸리므로 몸으로 센다.
+export function effectsFor(events, player, positionOf) {
+  const seen = new Set()
+  const specs = []
+  for (const event of events) {
+    const made = effectFor(event, player, positionOf)
+    if (!made) continue
+    // 자리가 소수(미끄러지는 중)일 수 있어서 가까운 칸으로 묶는다.
+    const tile = positionOf(made.body ?? event.target)
+    const key = [made.effect, Math.round(tile.x / FRAME_SIZE), Math.round(tile.y / FRAME_SIZE), made.effect === 'bleed' ? made.body : ''].join()
+    if (seen.has(key)) continue
+    seen.add(key)
+    specs.push(made)
+  }
+  return specs
+}
+
+// Whirling Slash가 이번에 돌릴 고리의 번호(그 피해 틱). 아직이면 null이다. 사건이 아니라 상태를 보는 이유: 아무도
+// 안 맞은 틱은 사건이 남지 않아서, 사건만 보면 헛친 회전이 화면에 안 나온다.
+export function spinCue(channel, tick) {
+  if (!channel || tick < channel.nextTickTick - SPIN_LEAD_TICKS) return null
+  return channel.nextTickTick
+}
+
+// 주인공을 따라다니며 3×3칸을 도는 고리.
+export function spinEffect() {
+  return spec('spin', anchor({ x: HALF, y: HALF }, SPIN_HEIGHT), {
+    radius: AREA_RADIUS / EFFECT_SCALE, palette: WHEAT,
+  }, { body: 'player' })
+}

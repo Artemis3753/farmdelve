@@ -712,7 +712,7 @@ covered by tests H1–H15 and was checked by hand in the browser. The monster st
   is gone before the remembered skill or the auto-attack picks a target.
 - **Screen:** a bleeding monster tile has a small red dot in its top right corner (`tile-bleed`). It
   shows on and off only, not the time left, and it can be seen together with the target outline.
-  Skill effects will be drawn later with pixelfx.
+  A bleed tick also draws drops of blood since 2026-12-01 (*Skill effects* below).
 - **Still open:** the tier-2 talent that spreads the bleed to a second target per tick, and whether
   such a spread landing on a bleeding monster follows the pandemic rule (the question under
   Non-blocking). The 50 and the 2-second tick are untested balance guesses.
@@ -1201,6 +1201,31 @@ by the same `bodyOffset` that places the drawing.
   - ~~Outside the corridor stays empty.~~ It shows the forest since 2026-12-01.
 - **The tile flash on a hit moved to the body.** A white silhouette (120 ms)
   replaces it, for the hero too. Bleed ticks still do not flash.
+
+### Skill effects (2026-12-01)
+
+- **pixelfx's own effects at 60% of their shape, with pixels the size of a monster's**
+  (`skillEffects.js`, `EFFECT_SCALE`). They are drawn for a character 38 pixels tall, so at full
+  size the slam's ring was about five tiles wide. Rejected after mockups: full size; effects
+  rewritten for this grid from pixelfx's parts (simpler drawing, seven effects to maintain); and
+  effects at half the monsters' pixel size (chosen first, then dropped by the author).
+- **The hero keeps a monster's scale.** Drawing the hero at 1.5 times was tried to match bigger
+  effects and undone the same day: played, it was too big (the author). It also hid monsters on the tile
+  above.
+- **Copied into the repository, not installed** (`client/src/pixelfx`, MIT, with its license and
+  notices). Only the files used, at commit 5294518; changed lines are marked `FarmDelve`. Rejected:
+  a git dependency (CI and Docker builds would need another repository) and baked sprite sheets
+  (eight directions to bake again after every change). It is excluded from lint.
+- **Two effects were redrawn to match the rules.** The sword slash is a half circle centered on the
+  hero's tile (Brutal Swing's 2×3) and the spin's ring stands up to cover 3×3; in pixelfx both are
+  seen from the side.
+- **What draws what:** Furious Thrust and Overhead Slam when they deal damage, Brutal Swing when
+  cast (so a miss shows), a spark for auto-attacks, area hits and the player being hit, blood for a bleed
+  tick, a puff for a death. Monsters hit on one tile in the same update share one spark.
+- **Whirling Slash's ring reads the channel, not an event**, because a tick that hits nobody leaves
+  no event. It starts 2 ticks early so it closes as the damage lands.
+- Brutal Swing's purple tiles and the square burst at a death are gone. The dashed area, the damage
+  numbers and the red flash of a defeat stay.
 
 ### Screen scale (2026-12-01)
 
@@ -1860,7 +1885,7 @@ nine more tiers would mostly be numbers. Everything cut is listed in §4.
         this said three until 2026-11-30; the dungeon has four kinds
   - [ ] A pixel UI kit and font across every screen
   - [ ] Icons, generated to match the pack
-  - [ ] Four skill effects and the hit, from pixelfx
+  - [x] Four skill effects and the hit, from pixelfx
   - [ ] Sound effects from the same pack, matched to combat events
   - [ ] Pack credits and an AI disclosure in the README
 - [ ] **Playtested** — the public URL played by three to five people

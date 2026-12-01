@@ -531,6 +531,8 @@ function DungeonRun({ templates, run, nickname, onLeave, onRetry, onPlayerChange
           <EffectLayer
             events={state.events}
             player={state.player}
+            channel={state.channel}
+            tick={state.tick}
             motionsRef={motionsRef}
             width={stageWidth}
             heroLeft={heroLeft}
