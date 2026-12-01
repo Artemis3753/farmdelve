@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { playMusic, playSound } from './audio.js'
 import './game.css'
 import MainScreen from './screens/MainScreen.jsx'
 import Smithy from './screens/Smithy.jsx'
@@ -83,6 +84,12 @@ function App() {
       .catch((err) => setError(err.message))
   }, [])
 
+  // 화면마다 음악이 다르다. 음악은 "지금 이 화면이기 때문에" 나는 것이라 문을 여는 자리마다 적지 않고 여기서
+  // 한 번만 맞춘다. 던전 안에서 런이 끝나고 다시 시작하는 것은 화면이 그대로라 던전이 맞춘다(Dungeon.jsx).
+  useEffect(() => {
+    playMusic(screen)
+  }, [screen])
+
   if (error) return <div className="screen"><p>Could not load: {error}</p></div>
   if (!templates || !player) return <div className="screen"><p>Loading...</p></div>
 
@@ -110,6 +117,7 @@ function App() {
       const data = await res.json()
 
       if (!res.ok) {
+        playSound('reject')
         setEnterError(`Rejected: ${data.reason}`)
         setScreen('main')
         return false
@@ -119,6 +127,7 @@ function App() {
       setScreen('dungeon')
       return true
     } catch (err) {
+      playSound('reject')
       setEnterError(`Request failed: ${err.message}`)
       setScreen('main')
       return false
@@ -183,10 +192,16 @@ function App() {
     <MainScreen
       enterError={enterError}
       lastDoor={lastDoor}
-      onEnter={(id) => {
+      onEnter={async (id) => {
         setLastDoor(id)
-        if (id === 'dungeon') return handleEnterDungeon()
+        // 문 소리는 여기서 낸다. handleEnterDungeon은 Try again도 쓰는데, 그때는 문을 밟지 않았다.
+        if (id === 'dungeon') {
+          const entered = await handleEnterDungeon()
+          if (entered) playSound('door')
+          return entered
+        }
         setEnterError(null)
+        playSound('door')
         setScreen(id)
         return true
       }}

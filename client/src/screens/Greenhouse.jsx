@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react'
+import { playSound } from '../audio.js'
 import Icon from '../components/Icon.jsx'
 import './buildings.css'
 import { mergeStack } from '../stacks.js'
@@ -111,6 +112,7 @@ function Greenhouse({ templates, player, onPlayerChange, onLeave }) {
       // 409나 404는 fetch 입장에서 실패가 아니다. 응답이 정상적으로 도착했으므로
       // catch로 가지 않는다 — 상태 코드는 res.ok로 직접 봐야 한다.
       if (!res.ok) {
+        playSound('reject')
         setMessage({ text: `Rejected: ${data.reason}` })
         return
       }
@@ -130,7 +132,9 @@ function Greenhouse({ templates, player, onPlayerChange, onLeave }) {
         ),
         stacks: mergeStack(prev.stacks, data.seedStack),
       }))
+      playSound('plant')
     } catch (err) {
+      playSound('reject')
       setMessage({ text: `Request failed: ${err.message}` })
     }
   }
@@ -152,6 +156,7 @@ function Greenhouse({ templates, player, onPlayerChange, onLeave }) {
       // 안 자란 칸을 눌렀을 때 여기로 온다 — not_ready. 화면에서 안 막기로 했으니
       // 서버의 거절 경로가 실제로 도는 것을 눈으로 보게 된다.
       if (!res.ok) {
+        playSound('reject')
         setMessage({ text: `Rejected: ${data.reason}` })
         return
       }
@@ -210,7 +215,11 @@ function Greenhouse({ templates, player, onPlayerChange, onLeave }) {
       // 같은 이유다 — 지금 화면에 있는 숫자가 아니라 React가 들고 있는 최신 값에
       // 더해야 연달아 눌렀을 때 세다 만 숫자가 나오지 않는다.
       setHarvestCount((n) => n + 1)
+
+      // 잭팟이면 수확음 대신 잭팟음만 낸다. 둘 다 내면 짧은 두 소리가 겹쳐 뭉갠다.
+      playSound(data.gained.seeds >= 3 ? 'jackpot' : 'harvest')
     } catch (err) {
+      playSound('reject')
       setMessage({ text: `Request failed: ${err.message}` })
     }
   }

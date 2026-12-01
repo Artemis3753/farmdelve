@@ -9,6 +9,7 @@
 // 알아도 무엇에 얼마나 맞았는지는 모르기 때문이다.
 
 import { useEffect, useRef } from 'react'
+import { playSound } from '../audio.js'
 import { CORRIDOR_HEIGHT } from '../combat/rules.js'
 import { cameraLeft, slideAt } from '../motion.js'
 import { clearFrame, composite, createFrame, createFx } from '../pixelfx/core/index.js'
@@ -19,6 +20,7 @@ import * as swordSlash from '../pixelfx/fx/melee/sword-slash.js'
 import * as thrust from '../pixelfx/fx/melee/thrust.js'
 import * as poof from '../pixelfx/fx/spawn/poof.js'
 import * as bleeding from '../pixelfx/fx/status/bleeding.js'
+import { soundsFor } from '../sounds.js'
 import { effectsFor, spinCue, spinEffect, EFFECT_SCALE } from '../skillEffects.js'
 import { FRAME_SIZE } from '../sprites.js'
 
@@ -173,6 +175,10 @@ function EffectLayer({ events, player, channel, tick, motionsRef, width, heroLef
 
     effectsRef.current.push(...spreadNumbers(fresh.flatMap((event) => numbersFor(event, now, positionOf))))
 
+    // 소리도 여기서 낸다. 같은 사건을 두 번 세지 않는 장부(lastSeqRef)와 고리의 번호(lastSpinRef)가 여기 있어서,
+    // 다른 곳에서 내면 같은 장부를 하나 더 들어야 한다.
+    for (const name of soundsFor(fresh)) playSound(name)
+
     const artPositionOf = (id) => {
       const pos = positionOf(id)
       return pos && { x: pos.x * FRAME_SIZE, y: pos.y * FRAME_SIZE }
@@ -182,6 +188,7 @@ function EffectLayer({ events, player, channel, tick, motionsRef, width, heroLef
     if (cue !== null && cue !== lastSpinRef.current) {
       lastSpinRef.current = cue
       specs.push(spinEffect())
+      playSound('spin')
     }
     for (const spec of specs) {
       const options = { x: spec.x, y: spec.y, scale: EFFECT_SCALE, actor: BLEED_BODY, ...spec.options }

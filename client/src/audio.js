@@ -1,0 +1,158 @@
+// 스피커. 소리 파일을 받아 두고 이름으로 재생하고, 음소거를 기억한다. 어느 사건에 어느 소리인지는 sounds.js가
+// 정한다.
+//
+// 효과음과 음악은 다른 방식으로 튼다. 효과음은 Web Audio로 미리 풀어 메모리에 둔다 — 누른 순간 나야 하고 여러
+// 개가 겹친다. 음악은 <audio>로 흘려 받는다 — 풀어 두면 한 곡이 약 18MB(52초 × 44100 × 2채널 × 4바이트)다.
+
+// 이름 → 파일(public/sound, 팩의 원래 이름).
+const SOUND_FILES = {
+  auto: 'Impact2',
+  thrust: 'Slash',
+  swing: 'Whoosh2',
+  slam: 'Impact',
+  spin: 'Whoosh2',
+  heal: 'Heal',
+  rage: 'Fx',
+  till: 'Explosion2',
+  hurt: 'Voice10',
+  die: 'Hit3',
+  lose: 'GameOver3',
+  win: 'LevelUp1',
+  plant: 'Grass',
+  harvest: 'Coin2',
+  jackpot: 'Success1',
+  upOk: 'Success1',
+  upFail: 'Cancel2',
+  equip: 'Accept5',
+  door: 'Menu12',
+  reject: 'Menu11',
+}
+
+// 화면 이름(App의 screen) → 음악(public/music).
+//
+// 음량이 곡마다 다른 이유: 원본의 크기가 -16~-23 LUFS로 제각각이라 같은 값이면 쉼터만 작게 들린다. Village에
+// 나머지를 맞췄다. 최대 음량도 효과음보다 9dB쯤 커서 효과음(SOUND_VOLUME)보다 낮게 튼다. 던전만 맞춘 값보다 약 3dB 낮다 —
+// 타격음이 묻히면 안 된다.
+//
+// restart: 다시 틀 때 처음부터. 던전은 새 판이 새 시작으로 들려야 한다(J 결정, 2026-12-01).
+const MUSIC = {
+  main: { file: 'Village', volume: 0.2 },
+  greenhouse: { file: 'GoodTime', volume: 0.3 },
+  smithy: { file: 'Road', volume: 0.17 },
+  shelter: { file: 'Dream', volume: 0.39 },
+  dungeon: { file: 'Fight', volume: 0.19, restart: true },
+}
+
+const SOUND_VOLUME = 0.6
+
+const MUTED_KEY = 'muted'
+
+let muted = readMuted()
+let context = null
+let output = null
+// 파일 이름 → 풀어 둔 소리.
+const buffers = new Map()
+// 파일 이름 → <audio>. 한 번 만든 것을 다시 써서, 돌아오면 멈춘 곳부터 이어진다.
+const tracks = new Map()
+let currentTrack = null
+
+// 브라우저가 쿠키·저장소를 막아 두면 localStorage를 읽는 것만으로 오류가 난다. 소리 설정 때문에 게임이 안 뜨면
+// 안 되므로 삼킨다.
+function readMuted() {
+  try {
+    return localStorage.getItem(MUTED_KEY) === '1'
+  } catch {
+    return false
+  }
+}
+
+async function loadSound(file) {
+  try {
+    const res = await fetch(`/sound/${file}.mp3`)
+    if (!res.ok) throw new Error(String(res.status))
+    buffers.set(file, await context.decodeAudioData(await res.arrayBuffer()))
+  } catch (err) {
+    // 소리 하나가 없어도 게임은 돌아야 한다. playSound가 없는 소리를 건너뛴다.
+    console.warn(`audio: could not load ${file} (${err.message})`)
+  }
+}
+
+// 음악을 지금 상태(음소거, 보이는 탭인가)에 맞춘다. 첫 입력 전이면 브라우저가 play()를 거절하고, 첫 입력 때
+// unlock이 다시 부른다.
+function syncMusic() {
+  if (!currentTrack) return
+  if (muted || document.hidden) currentTrack.pause()
+  else currentTrack.play().catch(() => {})
+}
+
+// 브라우저는 사용자가 누르기 전에는 소리를 막는다(autoplay policy). 그래서 첫 입력에서 만들고 받는다 — 첫 화면이
+// 뜨는 동안에는 소리를 하나도 받지 않는다는 뜻이기도 하다. 그 뒤에도 브라우저가 다시 멈출 수 있어서(전화, 절전)
+// 리스너를 떼지 않는다.
+function unlock() {
+  if (!context) {
+    context = new AudioContext()
+    output = context.createGain()
+    output.gain.value = SOUND_VOLUME
+    output.connect(context.destination)
+    for (const file of new Set(Object.values(SOUND_FILES))) loadSound(file)
+  }
+  if (context.state !== 'running') context.resume().catch(() => {})
+  if (currentTrack?.paused) syncMusic()
+}
+
+// 앱이 뜰 때 한 번 부른다(main.jsx).
+export function startAudio() {
+  window.addEventListener('pointerdown', unlock)
+  window.addEventListener('keydown', unlock)
+  // 다른 탭을 보는 동안 음악만 계속 들리지 않게 한다.
+  document.addEventListener('visibilitychange', syncMusic)
+}
+
+// 아직 막혀 있거나 안 받아진 소리는 버린다. 쌓아 두면 풀리는 순간 한꺼번에 터진다.
+export function playSound(name) {
+  const buffer = buffers.get(SOUND_FILES[name])
+  if (muted || !buffer || context.state !== 'running') return
+  const source = context.createBufferSource()
+  source.buffer = buffer
+  source.connect(output)
+  source.start()
+}
+
+// 없는 이름(null)을 주면 음악을 멈춘다.
+export function playMusic(screen) {
+  const music = MUSIC[screen]
+  let next = null
+  if (music) {
+    next = tracks.get(music.file)
+    if (!next) {
+      next = new Audio()
+      // 음소거나 첫 입력 전에는 받지 않는다. play()가 불릴 때 받기 시작한다.
+      next.preload = 'none'
+      next.src = `/music/${music.file}.mp3`
+      next.loop = true
+      next.volume = music.volume
+      tracks.set(music.file, next)
+    }
+  }
+  if (next === currentTrack) return
+  if (music?.restart) next.currentTime = 0
+  currentTrack?.pause()
+  currentTrack = next
+  syncMusic()
+}
+
+export function isMuted() {
+  return muted
+}
+
+export function setMuted(value) {
+  muted = value
+  // 이미 나고 있는 긴 소리(패배음 1.5초)도 바로 끊는다.
+  if (output) output.gain.value = muted ? 0 : SOUND_VOLUME
+  syncMusic()
+  try {
+    localStorage.setItem(MUTED_KEY, muted ? '1' : '0')
+  } catch {
+    // 저장이 막혀 있으면 이번 방문에만 적용된다.
+  }
+}

@@ -1,0 +1,68 @@
+// 사건을 소리 이름으로 바꾸는 계산의 테스트(S1~S13). 실제 재생(audio.js)은 여기서 보지 않는다.
+
+import { describe, expect, test } from 'vitest'
+import { soundsFor } from './sounds.js'
+
+const damage = (over) => ({ type: 'damage', source: 'player', target: 1, ability: 'autoAttack', amount: 10, ...over })
+const cast = (ability) => ({ type: 'cast', source: 'player', ability })
+const hurt = (source) => damage({ source, target: 'player' })
+const death = (target) => ({ type: 'death', target })
+
+describe('soundsFor', () => {
+  test('S1: an auto attack plays the hit', () => {
+    expect(soundsFor([damage()])).toEqual(['auto'])
+  })
+
+  // 실제 사건 순서대로 cast와 damage를 같이 넣는다. cast에서도 소리를 내면 한 번 눌러 두 번 난다.
+  test('S2: single-target skills play their own sound once', () => {
+    expect(soundsFor([cast('furiousThrust'), damage({ ability: 'furiousThrust' })])).toEqual(['thrust'])
+    expect(soundsFor([cast('overheadSlam'), damage({ ability: 'overheadSlam' })])).toEqual(['slam'])
+  })
+
+  test('S3: a swing that hits nobody still sounds', () => {
+    expect(soundsFor([cast('brutalSwing')])).toEqual(['swing'])
+  })
+
+  test('S4: a swing that hits five plays one swing and one hit', () => {
+    const hits = [1, 2, 3, 4, 5].map((target) => damage({ target, ability: 'brutalSwing' }))
+    expect(soundsFor([cast('brutalSwing'), ...hits])).toEqual(['swing', 'auto'])
+  })
+
+  test('S5: whirling slash damage is silent, since the spin has its own sound', () => {
+    expect(soundsFor([cast('whirlingSlash'), damage({ ability: 'whirlingSlash' })])).toEqual([])
+  })
+
+  test('S6: the whirling slash heal sounds', () => {
+    const heal = { type: 'heal', source: 'player', target: 'player', ability: 'whirlingSlash', amount: 20 }
+    expect(soundsFor([heal])).toEqual(['heal'])
+  })
+
+  test('S7: both cooldowns sound', () => {
+    expect(soundsFor([cast('marketPriceRage')])).toEqual(['rage'])
+    expect(soundsFor([cast('tilling')])).toEqual(['till'])
+  })
+
+  test('S8: bleed damage is silent', () => {
+    expect(soundsFor([damage({ ability: 'bleed' })])).toEqual([])
+  })
+
+  test('S9: three monsters hitting the player on one tick sound once', () => {
+    expect(soundsFor([hurt(1), hurt(2), hurt(3)])).toEqual(['hurt'])
+  })
+
+  test('S10: a killing blow plays the hit and the death', () => {
+    expect(soundsFor([damage(), death(1)])).toEqual(['auto', 'die'])
+  })
+
+  test('S11: a bleed kill plays only the death', () => {
+    expect(soundsFor([damage({ ability: 'bleed' }), death(1)])).toEqual(['die'])
+  })
+
+  test('S12: the player dying plays the hurt and the loss', () => {
+    expect(soundsFor([hurt(1), death('player')])).toEqual(['hurt', 'lose'])
+  })
+
+  test('S13: no events, no sounds', () => {
+    expect(soundsFor([])).toEqual([])
+  })
+})

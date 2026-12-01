@@ -1027,3 +1027,32 @@ button.plot:enabled:hover {
   gap: 8px;
   margin-top: 10px;
 }
+
+/* 음소거. 화면이 바뀌어도 같은 자리라 화면들(position: fixed, z-index 0) 위에 따로 둔다. */
+.mute-button {
+  position: fixed;
+  left: 16px;
+  bottom: 14px;
+  z-index: 10;
+  padding: 5px;
+  border: 1px solid #000;
+  background: #1b1c20;
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
+  color: #fff;
+  line-height: 0;
+  cursor: pointer;
+}
+
+.mute-button:hover {
+  background: #2c2e35;
+}
+
+.mute-button svg {
+  width: 24px;
+  height: 24px;
+  fill: currentColor;
+}
+
+.mute-button[aria-pressed='false'] svg {
+  opacity: 0.55;
+}

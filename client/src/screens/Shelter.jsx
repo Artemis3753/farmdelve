@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { playSound } from '../audio.js'
 import Icon from '../components/Icon.jsx'
 import './buildings.css'
 
@@ -37,6 +38,7 @@ function Shelter({ templates, player, onPlayerChange, onLeave }) {
       const data = await res.json()
 
       if (!res.ok) {
+        playSound('reject')
         setMessage(`Rejected: ${data.reason}`)
         return
       }
@@ -52,7 +54,9 @@ function Shelter({ templates, player, onPlayerChange, onLeave }) {
         ...prev,
         equipped: { ...prev.equipped, [data.slot]: data.gearInstanceId },
       }))
+      playSound('equip')
     } catch (err) {
+      playSound('reject')
       setMessage(`Request failed: ${err.message}`)
     }
   }
