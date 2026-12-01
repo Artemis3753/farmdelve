@@ -248,7 +248,8 @@ the sound effects and the music come from
 the hero's hand is not in the pack: it was drawn with Claude Code, using the
 colors of the pack's sickle icon. The hero's legs were
 drawn the same way, in the colors of the hero's own sprite, and so were the straw
-hat, the dungeon's barn and the monsters' glowing eyes. The village on the main
+hat, the scarf, the resting poses of the hero and the monsters, the dungeon's barn
+and the monsters' glowing eyes. The village on the main
 screen, the room with the tier doors, the fence, the smithy and its item icons were drawn with Claude Code too. The monsters are brighter than in the pack.
 
 The skill effects are [pixelfx](https://github.com/patch-gg/pixelfx) by **Patch**

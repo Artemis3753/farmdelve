@@ -1308,6 +1308,25 @@ Chosen by the author from two mockups (a counter facing the hearth; the other wa
   2560×1300. Not checked: other browsers, a Retina display, and a real server. In a window taller than about
   1060 px at ×3, flat color shows above and below the room.
 
+### Standing still (2026-12-02)
+
+A body that was not walking was one frozen frame.
+
+- **Each kind of monster moves its own way** (the author's pick over one shared motion): the rat twitches
+  twice, the larva and the slug swell, the bamboo sways. The hero breathes once every 1.2 s.
+- **The resting poses are extra rows on the walking sheets** (row 4; the bamboo also has row 5), so a body
+  still reads one file. The rows and their beats are `IDLE_STEPS` in `sprites.js`.
+- **The beat comes from the clock, shifted by monster id.** A pack that moved in step read as one lump. No
+  timer or state per body.
+- **A lunging monster does not mix in the resting pose**, so a hit looks the same every time.
+- **The hero wears a blue scarf**, the author's color, inside the 16-pixel frame. A longer one would have
+  needed a wider frame and new offsets. From the front its 2-pixel tail reads more like a knot.
+- The village and the tier-door room repeat the hero's beat in CSS, because the hero there is a DOM element.
+  The two must be changed together. The Shelter's hero stands still.
+- Headless Chrome on an M1 (dev server, throwaway database): 60 fps waiting and in a fight with rats, no
+  errors from the page. The other three monsters were checked in a preview page and by unit tests only. Not
+  checked: other browsers.
+
 ### Starting a run (2026-12-01)
 
 Stepping on the dungeon's door used to open the run at once, so the clock was already running on arrival.

@@ -1,8 +1,12 @@
 // 스프라이트 계산의 테스트. 구현을 먼저 쓰고 나중에 붙였다(TDD 아님) — 대신 구현을 일부러 망가뜨려
-// 각 테스트가 실패하는지 확인했다.
+// 각 테스트가 실패하는지 확인했다. idleRow와 restRow의 테스트는 구현보다 먼저 썼다.
 
+import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
-import { bodyOffset, directionToward, lungeOffset, monsterFacing, spinDirection, walkSource } from './sprites.js'
+import {
+  bodyOffset, directionToward, idleRow, lungeOffset, monsterFacing, spinDirection, walkSource,
+  HERO_FRAME_HEIGHT, IDLE_STEPS, MONSTER_SHEETS,
+} from './sprites.js'
 
 describe('directionToward', () => {
   const from = { x: 5, y: 5 }
@@ -66,6 +70,72 @@ describe('walkSource', () => {
   // 한 걸음은 0.4초다. 틱이 늦게 와도 다음 걸음까지 멈춘 그림이 끼지 않아야 한다.
   test('still walking just after a full step', () => {
     expect(walkSource('down', 5100 + 450, 5100).sy).not.toBe(0)
+  })
+
+  test('standing still shows the rest row it is given', () => {
+    expect(walkSource('left', 5000, -Infinity, 16, 4)).toEqual({ sx: 2 * 16, sy: 4 * 16 })
+    expect(walkSource('left', 5000, -Infinity, 20, 4).sy).toBe(4 * 20)
+  })
+
+  test('walking ignores the rest row', () => {
+    for (const now of [5000, 5100, 5200, 5300]) {
+      expect(walkSource('down', now, 4999, 16, 4)).toEqual(walkSource('down', now, 4999))
+    }
+  })
+})
+
+describe('idleRow', () => {
+  const HERO = 'Villager3WalkLegs'
+
+  test('starts on the first row of the beat', () => {
+    for (const name of Object.keys(IDLE_STEPS)) {
+      expect(idleRow(name, 0, 0)).toBe(IDLE_STEPS[name][0][0])
+    }
+  })
+
+  test('changes row exactly when the first beat is over', () => {
+    expect(idleRow(HERO, 599, 0)).toBe(0)
+    expect(idleRow(HERO, 600, 0)).toBe(4)
+  })
+
+  test('one breath later it is where it started', () => {
+    for (const now of [0, 300, 599, 600, 1199]) {
+      expect(idleRow(HERO, now + 1200, 0)).toBe(idleRow(HERO, now, 0))
+    }
+    expect(idleRow(HERO, 1199, 0)).toBe(4)
+    expect(idleRow(HERO, 1200, 0)).toBe(0)
+  })
+
+  test('the bamboo leans one way, straightens, then leans the other', () => {
+    const rows = []
+    const whole = IDLE_STEPS.Bamboo.reduce((sum, [, ms]) => sum + ms, 0)
+    for (let now = 0; now < whole; now += 10) {
+      const row = idleRow('Bamboo', now, 0)
+      if (rows.at(-1) !== row) rows.push(row)
+    }
+    expect(rows).toEqual([0, 4, 0, 5])
+  })
+
+  test('the offset moves one body along the beat without touching another', () => {
+    expect(idleRow(HERO, 100, 0)).toBe(0)
+    expect(idleRow(HERO, 100, 500)).toBe(4)
+    expect(idleRow(HERO, 100, 500)).toBe(idleRow(HERO, 600, 0))
+  })
+
+  // 박자표와 그림이 따로 바뀌면 없는 줄을 오려서 몸이 사라진다. PNG의 세로 크기는 20번째 바이트부터 4바이트다.
+  test('every beat stays inside the sheet, and the eyes match the body', () => {
+    const rowsIn = (name, frameHeight) => {
+      const file = new URL(`../public/art/sprites/${name}.png`, import.meta.url)
+      return readFileSync(file).readUInt32BE(20) / frameHeight
+    }
+    const lastRow = (name) => Math.max(...IDLE_STEPS[name].map(([row]) => row))
+
+    expect(Object.keys(IDLE_STEPS).sort()).toEqual([HERO, ...Object.values(MONSTER_SHEETS)].sort())
+    expect(rowsIn(HERO, HERO_FRAME_HEIGHT)).toBe(lastRow(HERO) + 1)
+    for (const name of Object.values(MONSTER_SHEETS)) {
+      expect(rowsIn(name, 16)).toBe(lastRow(name) + 1)
+      expect(rowsIn(`${name}Eyes`, 16)).toBe(lastRow(name) + 1)
+    }
   })
 })
 
