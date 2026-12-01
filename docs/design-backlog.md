@@ -1070,7 +1070,7 @@ The pipeline:
   matching pack sounds to combat events, and the author replaces the ones
   that sound wrong.
 - **Cut:** background music, and building art on the farm and smithy
-  screens. (Amended 2026-11-30: the main screen does get buildings. They come
+  screens. (Music was brought back on 2026-12-01, see *Sound* below. Amended 2026-11-30: the main screen does get buildings. They come
   from the pack's tiles, baked into one 288×160 background drawn at ×3. The Shelter sits further
   right than the hand drawing, because its roof reaches the row above it.)
 - **Font: Galmuri11, not the pack's (2026-11-30).** The pack font draws a
@@ -1226,6 +1226,40 @@ by the same `bodyOffset` that places the drawing.
   no event. It starts 2 ticks early so it closes as the damage lands.
 - Brutal Swing's purple tiles and the square burst at a death are gone. The dashed area, the damage
   numbers and the red flash of a defeat stay.
+
+### Sound (2026-12-01)
+
+- **Every sound is from the pack and was picked by ear by the author**, from candidates
+  shortlisted by length, loudness and brightness. The names are in `audio.js`.
+- **Two files: `sounds.js` turns events into sound names, `audio.js` plays them.** The first is
+  a pure function, like `skillEffects.js`. Combat sounds start in `EffectLayer.jsx`, which already
+  tracks which events were drawn. Other screens have no event list, so they call `playSound`
+  where the server's answer arrives. The clear is a state, not an event, so the dungeon screen
+  plays it.
+- **One sound of a kind per update.** Five copies of one waveform at the same moment add no
+  information, only volume. Brutal Swing plays its swing once and one hit, however many it hits.
+- **Silent on purpose:** bleed ticks (every monster, every two seconds) and Whirling Slash's
+  damage. The spin has its own sound, on the same cue as its ring, so a tick that hits nobody
+  still sounds.
+- **Effects are decoded up front with Web Audio; music streams through `<audio>`.** Effects must
+  start at once and overlap. A decoded 52-second track would take about 18 MB of memory.
+- **Nothing is fetched before the first input.** Browsers block sound until then anyway
+  (autoplay policy). A sound that is blocked or not loaded yet is dropped, not queued: a queue
+  would burst out all at once.
+- **Music (the 2026-11-22 cut, reversed by the author):** one track each for the main screen,
+  the Greenhouse, the Smithy, the Shelter and the dungeon. A track resumes where it
+  stopped, and pauses while the tab is hidden. The originals range from -16 to -23 LUFS, so each has its own
+  volume, matched to the main screen's.
+- **The dungeon track follows the run, not only the screen.** It stops when the run ends, so the
+  clear or defeat jingle plays alone, and a new run starts it from the beginning. It plays about
+  3 dB below the matched level, so that hits stay audible. `App` picks music by screen; a run ends and restarts
+  without leaving the screen, so `Dungeon.jsx` also calls `playMusic`.
+- **One mute button, bottom left on every screen, kept in localStorage.** The 2026-08-26 cut of
+  sound options assumed there was no sound. A volume slider stays out: it needs a settings
+  screen.
+- **MP3 from the pack's WAV and OGG**: effects mono at 96 kbps, music at 128 kbps. In Chrome the
+  decoded length and start matched the originals for the effect and the track compared; Safari
+  and Firefox have not been checked.
 
 ### Screen scale (2026-12-01)
 
@@ -1798,7 +1832,7 @@ Table list is settled — see `data-model.md`. What is left:
   weapon or a talent.
 - **Storing combat logs server-side** alongside dungeon records — would
   create real backend work, but expands scope.
-- **Sound and brightness options** (2026-08-26). The ESC menu exists for key
+- **Sound and brightness options** (2026-08-26; a mute button was added on 2026-12-01). The ESC menu exists for key
   rebinding, which the game genuinely needs with fourteen bindings. Volume
   and brightness were cut the moment it became clear there is no sound
   system to configure and nothing brightness would act on.
@@ -1886,7 +1920,7 @@ nine more tiers would mostly be numbers. Everything cut is listed in §4.
   - [ ] A pixel UI kit and font across every screen
   - [ ] Icons, generated to match the pack
   - [x] Four skill effects and the hit, from pixelfx
-  - [ ] Sound effects from the same pack, matched to combat events
+  - [x] Sound effects from the same pack, matched to combat events
   - [ ] Pack credits and an AI disclosure in the README
 - [ ] **Playtested** — the public URL played by three to five people
       (friends, family), and what they reported written down along with

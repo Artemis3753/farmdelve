@@ -5,6 +5,7 @@
 // 모른다 — 그래서 "복도의 어느 구간을 보여줄까"(카메라)는 이쪽 일이다.
 
 import { useEffect, useReducer, useRef, useState } from 'react'
+import { playMusic, playSound } from '../audio.js'
 import Icon from '../components/Icon.jsx'
 import EffectLayer from '../components/EffectLayer.jsx'
 import Leaderboard from '../components/Leaderboard.jsx'
@@ -277,6 +278,18 @@ function DungeonRun({ templates, run, nickname, onLeave, onRetry, onPlayerChange
 
   // 몇 번째 저장 시도인가. Retry가 올리면 아래 effect가 다시 돌아 같은 요청을 한 번 더 보낸다.
   const [saveAttempt, setSaveAttempt] = useState(1)
+
+  // 런이 끝나면 음악을 멈춰 승리·패배 소리만 들리게 한다(J 결정, 2026-12-01). Try again은 이 컴포넌트를 새로
+  // 만들므로(아래 key) 이 effect가 다시 돌아 음악이 처음부터 나온다.
+  useEffect(() => {
+    playMusic(state.cleared || state.defeated ? null : 'dungeon')
+  }, [state.cleared, state.defeated])
+
+  // 클리어는 사건 목록에 없는 상태라 soundsFor가 모른다. 아래 저장 effect와 나눈 이유: 저장은 Retry로 다시
+  // 돌지만 이 소리는 한 번만 나야 한다.
+  useEffect(() => {
+    if (state.cleared) playSound('win')
+  }, [state.cleared])
 
   // 마지막 몬스터가 죽으면(state.cleared) 서버에 클리어를 알리고 보상을 받는다.
   //

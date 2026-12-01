@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { playSound } from '../audio.js'
 import Icon from '../components/Icon.jsx'
 import './buildings.css'
 
@@ -49,6 +50,7 @@ function Smithy({ templates, player, onPlayerChange, onLeave }) {
       // 409나 404는 fetch 입장에서 실패가 아니다. 응답이 정상적으로 도착했으므로
       // catch로 가지 않는다 — 상태 코드는 res.ok로 직접 봐야 한다.
       if (!res.ok) {
+        playSound('reject')
         setMessage(`Rejected: ${data.reason}`)
         return
       }
@@ -70,10 +72,12 @@ function Smithy({ templates, player, onPlayerChange, onLeave }) {
         }),
       }))
 
+      playSound(data.upgraded ? 'upOk' : 'upFail')
       setMessage(
         data.upgraded ? 'Upgrade succeeded' : 'Upgrade failed — materials were spent',
       )
     } catch (err) {
+      playSound('reject')
       setMessage(`Request failed: ${err.message}`)
     } finally {
       setBusy(false)

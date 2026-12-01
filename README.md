@@ -219,7 +219,7 @@ function, `create_player()`, that the seed uses for its development player.
 The finish line is fixed in the Definition of Done at the end of
 [`docs/design-backlog.md`](docs/design-backlog.md). What is left on it:
 
-- 🎨 Sprites for the hero and monsters, and a few sound effects
+- 🎨 A pixel UI kit across every screen, and icons that match the pack
 - 🧪 A playtest of the public URL
 
 Deliberately not planned: dungeon tiers 2–10, the talent tree, the boss, and
@@ -239,7 +239,7 @@ The repo has no hooks and no custom commands.
 ## 🎨 Credits
 
 The dungeon's hero, monsters, floor and forest, the village on the main screen and its
-wooden frames, the skill icons and the HP bars come from
+wooden frames, the skill icons, the HP bars, the sound effects and the music come from
 [Ninja Adventure](https://pixel-boy.itch.io/ninja-adventure-asset-pack) by
 **Pixel-boy** and **AAA**, released under
 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The sickle in
