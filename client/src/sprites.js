@@ -32,7 +32,7 @@ const SPIN_STEP_MS = 80
 const SPIN_ORDER = ['down', 'left', 'up', 'right']
 
 // 몬스터가 때릴 때 튀어 나가는 길이(밀리초)와 거리(아트 픽셀). 팩의 몬스터에는 공격 그림이 없어서 움직임으로 대신한다.
-const LUNGE_MS = 180
+export const LUNGE_MS = 180
 const LUNGE_DISTANCE = 4
 
 // 몸 사이의 간격과, 맨 왼쪽 몸과 맨 오른쪽 몸의 최대 거리(아트 픽셀). 많이 겹치면 간격을 좁혀서 이 안에 다
@@ -47,6 +47,19 @@ export const MONSTER_SHEETS = {
   'Blight Slug': 'Slime4',
   Seedspitter: 'Bamboo',
 }
+
+// 시트 이름 → 서 있을 때의 박자 [줄, 밀리초]. 0~3번 줄은 걷기이고 쉬는 자세는 4번 줄부터다. 무리가 같이 서 있어도
+// 종류가 구별되도록 몬스터마다 다르게 움직인다 — 쥐는 두 번 킁킁대고, 대나무는 좌우로 흔들린다.
+export const IDLE_STEPS = {
+  Villager3WalkLegs: [[0, 600], [4, 600]],
+  Mouse: [[0, 700], [4, 110], [0, 110], [4, 110], [0, 170]],
+  Larva: [[0, 800], [4, 800]],
+  Slime4: [[0, 450], [4, 450]],
+  Bamboo: [[0, 400], [4, 500], [0, 400], [5, 500]],
+}
+
+// 몬스터 id 하나마다 박자를 미는 길이(밀리초). 모두 한꺼번에 움직이면 무리가 한 덩어리로 보인다.
+export const IDLE_STAGGER_MS = 370
 
 // from에서 to를 볼 때의 방향. 칸 차이가 큰 축으로, 같으면 가로다. 규칙서의 추격(chaseStep)이 같은 축으로
 // 걸어서, 쫓아오는 몬스터는 걷는 쪽을 본다. 같은 칸이면 볼 쪽이 없어서 null이다.
@@ -66,11 +79,23 @@ export function monsterFacing(monster, player) {
 }
 
 // 시트에서 오려 낼 왼쪽 위 좌표. frameHeight는 시트 한 칸의 높이다(다리가 있는 주인공만 다르다). movedAt은 마지막으로 칸을 옮긴 시각이고 옮긴 적이 없으면 -Infinity다.
+// restRow는 서 있을 때 보일 줄이다(idleRow).
 // 프레임을 movedAt이 아니라 시계(now)로 고르는 이유: 걸음마다 0번 프레임으로 돌아가면 계속 걸을 때 발이 튄다.
-export function walkSource(direction, now, movedAt, frameHeight = FRAME_SIZE) {
+export function walkSource(direction, now, movedAt, frameHeight = FRAME_SIZE, restRow = 0) {
   const walking = now - movedAt < WALK_MS
-  const frame = walking ? Math.floor(now / WALK_FRAME_MS) % WALK_FRAMES : 0
+  const frame = walking ? Math.floor(now / WALK_FRAME_MS) % WALK_FRAMES : restRow
   return { sx: DIRECTION_COLUMNS[direction] * FRAME_SIZE, sy: frame * frameHeight }
+}
+
+// 서 있는 몸이 지금 보일 줄. offset만큼 박자를 앞으로 밀어서, 같은 종류라도 저마다 다른 때에 움직인다.
+export function idleRow(name, now, offset) {
+  const steps = IDLE_STEPS[name]
+  const whole = steps.reduce((sum, [, ms]) => sum + ms, 0)
+  let left = (now + offset) % whole
+  for (const [row, ms] of steps) {
+    if (left < ms) return row
+    left -= ms
+  }
 }
 
 // 공격 시트는 방향마다 한 장뿐이라 행이 언제나 0이다.

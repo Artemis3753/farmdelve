@@ -13,6 +13,7 @@ import { cameraLeft, slideAt, snap } from '../motion.js'
 import {
   attackSource,
   directionToward,
+  idleRow,
   lungeOffset,
   monsterFacing,
   spinDirection,
@@ -20,6 +21,8 @@ import {
   FRAME_SIZE,
   HERO_FRAME_HEIGHT,
   HERO_RISE,
+  IDLE_STAGGER_MS,
+  LUNGE_MS,
   MONSTER_SHEETS,
 } from '../sprites.js'
 
@@ -277,7 +280,9 @@ function SpriteLayer({ player, monsters, events, channel, glowing, defeated, nam
       const { movedAt } = motionsRef.current.get('player')
       drawHeroFrame(
         'Villager3WalkLegs',
-        walkSource(scene.player.facing, now, movedAt, HERO_FRAME_HEIGHT),
+        walkSource(
+          scene.player.facing, now, movedAt, HERO_FRAME_HEIGHT, idleRow('Villager3WalkLegs', now, 0),
+        ),
         left, headTop, flashing, scene.glowing, now,
       )
     }
@@ -285,12 +290,13 @@ function SpriteLayer({ player, monsters, events, channel, glowing, defeated, nam
     function drawMonster(monster, scene, now, left, top, glow) {
       const direction = monsterFacing(monster, scene.player)
       const { movedAt } = motionsRef.current.get(monster.id)
-      const { dx, dy } = lungeOffset(
-        direction, now - (lungesRef.current.get(monster.id) ?? -Infinity), scale,
-      )
+      const lungedFor = now - (lungesRef.current.get(monster.id) ?? -Infinity)
+      const { dx, dy } = lungeOffset(direction, lungedFor, scale)
       const flashing = now - (flashesRef.current.get(monster.id) ?? -Infinity) < FLASH_MS
       const name = MONSTER_SHEETS[scene.nameOf(monster)]
-      const source = walkSource(direction, now, movedAt)
+      // 돌진하는 동안은 쉬는 자세를 섞지 않는다. 때리는 순간의 몸이 두 가지로 흔들려 보인다.
+      const restRow = lungedFor < LUNGE_MS ? 0 : idleRow(name, now, monster.id * IDLE_STAGGER_MS)
+      const source = walkSource(direction, now, movedAt, FRAME_SIZE, restRow)
       drawFrame(name, source, left + dx, top + dy, flashing)
       // 하얗게 번쩍이는 동안은 눈도 흰 몸에 묻히는 것이 맞다.
       if (glow > 0 && !flashing) {
