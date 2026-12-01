@@ -14,8 +14,8 @@ const DIRECTION_COLUMNS = { down: 0, up: 1, left: 2, right: 3 }
 
 const WALK_FRAMES = 4
 
-// 걷기 프레임 한 장이 머무는 시간. 네 장이 한 걸음(0.5초) 동안 한 바퀴 돈다.
-const WALK_FRAME_MS = 125
+// 걷기 프레임 한 장이 머무는 시간. 네 장이 한 걸음 동안 한 바퀴 돈다.
+const WALK_FRAME_MS = ((MOVE_TICKS / TICKS_PER_SECOND) * 1000) / WALK_FRAMES
 
 // 마지막으로 칸을 옮긴 뒤 이 시간 동안 걷는 것으로 친다. 한 걸음 간격보다 조금 길어야, 틱이 조금 늦게
 // 와도 계속 걷는 중에 한 프레임 멈췄다 가는 일이 없다.

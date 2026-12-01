@@ -49,17 +49,17 @@ describe('walkSource', () => {
 
   test('standing still stays on the first frame', () => {
     expect(walkSource('down', 5000, -Infinity).sy).toBe(0)
-    expect(walkSource('down', 5125, 4000).sy).toBe(0)
+    expect(walkSource('down', 5100, 4000).sy).toBe(0)
   })
 
   test('walking plays the four frames', () => {
-    const rows = [5000, 5125, 5250, 5375].map((now) => walkSource('down', now, 4999).sy / 16)
+    const rows = [5000, 5100, 5200, 5300].map((now) => walkSource('down', now, 4999).sy / 16)
     expect([...rows].sort()).toEqual([0, 1, 2, 3])
   })
 
-  // 한 걸음은 0.5초다. 틱이 늦게 와도 다음 걸음까지 멈춘 그림이 끼지 않아야 한다.
+  // 한 걸음은 0.4초다. 틱이 늦게 와도 다음 걸음까지 멈춘 그림이 끼지 않아야 한다.
   test('still walking just after a full step', () => {
-    expect(walkSource('down', 5125 + 550, 5125).sy).not.toBe(0)
+    expect(walkSource('down', 5100 + 450, 5100).sy).not.toBe(0)
   })
 })
 

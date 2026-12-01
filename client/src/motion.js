@@ -1,4 +1,4 @@
-// 칸에서 칸으로 미끄러지는 움직임의 계산. 규칙서는 0.5초에 한 칸씩 건너뛰고, 화면은 그 사이를 매 프레임
+// 칸에서 칸으로 미끄러지는 움직임의 계산. 규칙서는 0.4초에 한 칸씩 건너뛰고, 화면은 그 사이를 매 프레임
 // 나눠서 그린다(보간). 규칙은 그대로라 판정은 걸음을 시작한 순간 이미 새 칸에서 일어난다.
 //
 // canvas도 React도 모르는 순수 함수다. 매 프레임 쓰는 곳은 SpriteLayer·EffectLayer·useMotions다.
@@ -6,7 +6,7 @@
 import { MOVE_TICKS, TICKS_PER_SECOND } from './combat/rules.js'
 import { bodyOffset } from './sprites.js'
 
-// 한 칸을 미끄러지는 시간. 걸음 간격(0.5초)보다 조금 길다 — 똑같으면 틱이 몇 밀리초 늦을 때마다 다 와서
+// 한 칸을 미끄러지는 시간. 걸음 간격(0.4초)보다 조금 길다 — 똑같으면 틱이 몇 밀리초 늦을 때마다 다 와서
 // 잠깐 멈췄다 가고, 계속 걷는 동안 그게 떨림으로 보인다. 다음 걸음은 지금 그려진 자리에서 이어진다.
 export const SLIDE_MS = (MOVE_TICKS / TICKS_PER_SECOND) * 1000 + 30
 
