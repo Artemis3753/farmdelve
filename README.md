@@ -242,8 +242,8 @@ wooden frames, the skill icons and the HP bars come from
 **Pixel-boy** and **AAA**, released under
 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The sickle in
 the hero's hand is not in the pack: it was drawn with Claude Code, using the
-colors of the pack's sickle icon. The legs of the hero on the
-main screen were drawn the same way, in the colors of the hero's own sprite.
+colors of the pack's sickle icon. The hero's legs were
+drawn the same way, in the colors of the hero's own sprite.
 
 The font on the main screen is [Galmuri11](https://github.com/quiple/galmuri)
 by **Lee Minseo**, under the

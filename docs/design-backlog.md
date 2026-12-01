@@ -178,11 +178,26 @@ Last updated: 2026-11-26
   player, who stays centred — so seventeen tiles are on screen: eight
   ahead, eight behind, and the player's own. (Written as sixteen until
   2026-09-30; a centred player needs an odd width.)
-- **Movement speed is 2 tiles per second** — one step every 0.5 seconds
-  (*provisional*, 2026-09-30). The time budget allows 5 seconds of walking
-  per pack, and packs sit 10 tiles apart, so this is the slowest speed that
-  still covers the whole gap in 5 seconds. It also leaves a spin's 2-second
-  wind-up room for four steps, not one.
+- **Movement speed is 2.5 tiles per second** — one step every 0.4 seconds
+  (*provisional*, 2026-12-01). It was 2 (0.5 seconds) from 2026-09-30, the
+  slowest speed that covers the 10 tiles between packs in the 5 seconds of
+  walking the time budget allows; played, it felt slow. A spin's 2-second
+  wind-up now leaves room for five steps.
+  - **Monsters chase at the same speed, so they got faster too.** Speeding up
+    only the player was rejected: in a simulation one way of retreating (two
+    seconds away, a half-second turn to swing) took 30 damage per second instead of 41. WoW's default creature speed is 8 to
+    the player's 7 in emulator data, a value TrinityCore developers suspect
+    is a placeholder; Fellowship's tank guide retreats with a slow or a
+    movement ability. Neither was found giving the player the edge for free.
+  - **Faster only out of combat was not taken.** Chain pulling is almost all
+    combat: a bot pulling two packs at a time saved 2 seconds of walking.
+  - Clears from before the change cannot be compared with later ones. The same
+    bot cleared in 105.5 seconds instead of 114.6 one pack at a time, and 74.7
+    instead of 76.3 two at a time.
+- **Every held direction is remembered, newest last (2026-12-01).** The hero
+  walks the newest, and releasing it goes back to the one still held, as in the
+  village. Only one was remembered until then, so holding right and tapping up
+  stopped the hero.
 - **The screen's long side had to be the direction of travel.** A vertical
   corridor makes the short side the way forward: nine tiles of warning no
   matter how wide the corridor gets. Turning it sideways doubles that for
@@ -372,8 +387,8 @@ from community wikis and guides, not official documents.
   aggro pulls only some mob types together; Fellowship guides describe
   pulling a whole pack with area skills.
 - **Monsters chase at the player's speed and never give up.** One tile per
-  five ticks, every chasing monster on the same beat, and no leash. Equal
-  speed means monster movement adds no balance number, which is what the
+  four ticks (five until 2026-12-01), every chasing monster on the same beat,
+  and no leash. Equal speed means monster movement adds no balance number, which is what the
   volley rule was written to avoid. A leash that ever fires has to be
   measured from the spawn, and by rough count a two-pack pull needs about
   6–8 tiles of it and a three-pack pull about 15, so a short leash would turn
@@ -1110,7 +1125,7 @@ repository, not a price.
   used 48-pixel cells (16 × 3); the final cell size is set with the canvas
   work below.
 - **Files (2026-11-30, the author's choice):** `client/public/art/sprites/`,
-  only the sheets the dungeon uses, renamed (`Mouse.png`, `Villager3Walk.png`)
+  only the sheets the dungeon uses, renamed (`Mouse.png`, `Villager3Dead.png`)
   because the pack calls several of them `SpriteSheet.png`. `Idle.png` is left
   out: it is byte for byte the first row of the hero's `Walk.png`.
 
@@ -1142,11 +1157,17 @@ by the same `bodyOffset` that places the drawing.
   because the hero stays in the middle and the whole floor jumps 50 px a step.
 - **Movement slides between tiles** (the author's choice). The rules still
   move a whole tile at a time; `motion.js` interpolates between the drawn place
-  and the new tile over 0.53 s, a little longer than a step so a late tick does
+  and the new tile over 0.43 s, a little longer than a step so a late tick does
   not show as a pause. One table of motions drives the bodies, the camera, the
   HP bars, the click areas and the damage numbers.
   - **The cost:** the rules resolve on the new tile the moment a step starts,
-    so the drawing runs up to half a second behind what can be hit.
+    so the drawing runs up to 0.43 s behind what can be hit.
+  - **The hero has legs in the dungeon too (2026-12-01).** The pack's hero is a
+    16×16 bust; four rows were added under the walking frames (for the village)
+    and now under the four attack frames, so a frame is 16×20. The feet stand on
+    the tile's bottom edge and the head rises 12 px into the tile above, and the
+    HP bar moves up with it. The defeated frame keeps no legs: it lies face down
+    and they would be behind the body.
   - **Tiles are no longer colored for who stands on them** (the author's
     choice). The hero's purple tile and the monsters' red ones got to the next
     tile before the body did. The target outline and the skill areas stay.
@@ -1655,7 +1676,7 @@ Table list is settled — see `data-model.md`. What is left:
 - [ ] Accounts and login (see §4 — deferred)
 - [x] **Walking into buildings on the main screen** — added 2026-09-08,
       built 2026-11-30. Standing on a door tile enters, coming out stands one
-      tile below it, and a step takes 0.18 seconds (0.5 in the dungeon, where
+      tile below it, and a step takes 0.18 seconds (0.4 in the dungeon, where
       speed is a rule; 0.25 was tried first and felt slow). The rules are in `client/src/village.js`. The mouse and
       the Tab key no longer enter anything, so phones cannot play.
       The leaderboard moved off the screen's edge to a monument, opened with E
