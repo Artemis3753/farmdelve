@@ -1,5 +1,6 @@
 import { useState, useEffect } from 'react'
 import Icon from '../components/Icon.jsx'
+import './buildings.css'
 import { mergeStack } from '../stacks.js'
 
 // 온실. 심고 거두는 일이 전부 여기서 일어난다 — 메인 화면에 보이는 밭은
@@ -225,18 +226,17 @@ function Greenhouse({ templates, player, onPlayerChange, onLeave }) {
   const starCount = message?.seeds >= 4 ? 12 : message?.seeds === 3 ? 6 : 0
 
   return (
-    <div className="screen">
-      <div className="screen-header">
+    <div className="building building-greenhouse">
+      <div className="building-header">
         <h1>Greenhouse</h1>
         {/* 골드는 재료가 아니라 player의 컬럼 하나다. 그래서 가방에 섞지 않고
             화면마다 같은 자리에 따로 세운다 — 재화가 드나드는 화면 어디서든
             눈이 같은 곳을 보게 된다. */}
-        <span className="screen-gold">🪙 {player.gold}</span>
-        <button type="button" onClick={onLeave}>Leave</button>
+        <span className="wood building-gold">🪙 {player.gold}</span>
+        <button type="button" className="wood-button" onClick={onLeave}>Leave</button>
       </div>
 
-      <section>
-        <h2>Field</h2>
+      <div className="building-body">
         {/* 25칸은 서버가 항상 25행으로 보내준다. 빈 칸도 행으로 오기 때문에
             화면은 이 배열만 훑으면 격자가 다 채워진다. */}
         <div className="field">
@@ -290,79 +290,81 @@ function Greenhouse({ templates, player, onPlayerChange, onLeave }) {
             )
           })}
         </div>
-        {message && (
-          // 3개 이상이면 잭팟이다. 확률은 4%(3개) + 1%(4개) = 5%라 밭 한 바퀴에
-          // 평균 한 번쯤 나온다. 4개는 두 주사위가 다 터진 경우라 더 크게 알린다.
-          //
-          // key가 harvestCount라 거둘 때마다 새 요소가 되고, 그래서 잭팟이 연달아
-          // 나와도 매번 처음부터 터진다. 밭 25칸의 key={plot.plotNumber}와 정확히
-          // 반대 방향의 쓰임이다 — 거기서는 "같은 칸이니 재사용해"였고, 여기서는
-          // "다른 것이니 새로 만들어"다.
-          <p
-            key={harvestCount}
-            className={`hint${message.seeds >= 3 ? ' jackpot' : ''}${
-              message.seeds >= 4 ? ' jackpot-big' : ''
-            }`}
-          >
-            {/* 수확 성공에만 조각이 들어 있다. 거절과 요청 실패는 text 하나뿐이다.
-                {' '}가 붙은 자리는 JSX가 줄바꿈에 걸린 공백을 지우기 때문이다 —
-                눈에는 떨어져 보여도 그대로 두면 아이콘과 글자가 붙어서 나온다. */}
-            {message.crop ? (
-              <>
-                <Icon of={message.crop.name} className="stack-icon" />{' '}
-                {message.crop.name} ×{message.crop.amount}
-                {' · '}+{message.gold} gold{' · '}
-                <Icon of={message.seed.name} className="stack-icon" /> ×{message.seeds}
-              </>
-            ) : (
-              message.text
-            )}
-          </p>
-        )}
-      </section>
 
-      <section>
-        <h2>Seeds</h2>
-        <p className="hint">Pick a seed, then click an empty plot.</p>
-        <ul className="slot-row">
-          {templates.crops.map((crop) => {
-            const seed = stackOf(crop.seedStackTemplateId)
+        <div className="building-column">
+          <section className="wood">
+            <h2>Seeds</h2>
+            <ul className="building-list">
+              {templates.crops.map((crop) => {
+                const seed = stackOf(crop.seedStackTemplateId)
 
-            // 카드에 적는 이름은 씨앗이 아니라 작물이다. "Chili Pepper Seed"가
-            // 72px 칸에서 세 줄로 접히면서 그 카드만 숫자가 아래로 밀렸는데,
-            // 긴 이름의 절반인 "Seed"는 이미 세 곳이 말하고 있다 — 섹션 제목,
-            // 바로 위 힌트 문장, 그리고 봉지 모양 아이콘.
+                // 카드에 적는 이름은 씨앗이 아니라 작물이다. "Seed"는 섹션 제목과 봉지 모양 아이콘이 이미 말한다.
+                //
+                // 문자열에서 잘라내지 않는다. 그러면 이름에 "Seed"가 들어있다는
+                // 가정에 기대게 되고, 규칙이 바뀌는 날 조용히 깨진다. 아래 값은
+                // 밭 칸이 작물 이름을 꺼낼 때 쓰는 것과 같은 필드다.
+                const cropStack = stackOf(crop.cropStackTemplateId)
+
+                const held = heldOf(crop.seedStackTemplateId)
+                const selected = crop.cropTemplateId === selectedCropId
+
+                return (
+                  <li key={crop.cropTemplateId}>
+                    <button
+                      type="button"
+                      className={`cell cell-row${selected ? ' cell-on' : ''}`}
+                      // 0개인 씨앗은 고를 수 없다. 서버가 409로 막는 것과 같은 규칙을
+                      // 화면에서 한 번 더 세우는 것인데, 중복이 아니라 다른 일이다 —
+                      // 서버는 규칙을 지키고 이쪽은 헛걸음을 줄인다.
+                      disabled={held === 0}
+                      onClick={() => setSelectedCropId(crop.cropTemplateId)}
+                    >
+                      {/* 아이콘은 씨앗 쪽 그대로다. 봉지 배경이 "이건 심는 것"을
+                          말하는 자리라, 글자에서 뺀 정보를 여기가 대신 든다. */}
+                      <Icon of={seed.name} className="size-56" />
+                      <span>{cropStack.name}</span>
+                      <span>{held}</span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+
+          {/* 거둔 결과와 거절. 알릴 것이 없으면 판도 없다. */}
+          {message && (
+            // 3개 이상이면 잭팟이다. 확률은 4%(3개) + 1%(4개) = 5%라 밭 한 바퀴에
+            // 평균 한 번쯤 나온다. 4개는 두 주사위가 다 터진 경우라 더 크게 알린다.
             //
-            // 문자열에서 잘라내지 않는다. 그러면 이름에 "Seed"가 들어있다는
-            // 가정에 기대게 되고, 규칙이 바뀌는 날 조용히 깨진다. 아래 값은
-            // 밭 칸이 작물 이름을 꺼낼 때 쓰는 것과 같은 필드다.
-            const cropStack = stackOf(crop.cropStackTemplateId)
-
-            const held = heldOf(crop.seedStackTemplateId)
-            const selected = crop.cropTemplateId === selectedCropId
-
-            return (
-              <li key={crop.cropTemplateId}>
-                <button
-                  type="button"
-                  className={`slot seed-slot${selected ? ' seed-selected' : ''}`}
-                  // 0개인 씨앗은 고를 수 없다. 서버가 409로 막는 것과 같은 규칙을
-                  // 화면에서 한 번 더 세우는 것인데, 중복이 아니라 다른 일이다 —
-                  // 서버는 규칙을 지키고 이쪽은 헛걸음을 줄인다.
-                  disabled={held === 0}
-                  onClick={() => setSelectedCropId(crop.cropTemplateId)}
-                >
-                  {/* 아이콘은 씨앗 쪽 그대로다. 봉지 배경이 "이건 심는 것"을
-                      말하는 자리라, 글자에서 뺀 정보를 여기가 대신 든다. */}
-                  <Icon of={seed.name} className="zone-icon" />
-                  <span className="slot-name">{cropStack.name}</span>
-                  {held}
-                </button>
-              </li>
-            )
-          })}
-        </ul>
-      </section>
+            // key가 harvestCount라 거둘 때마다 새 요소가 되고, 그래서 잭팟이 연달아
+            // 나와도 매번 처음부터 터진다. 밭 25칸의 key={plot.plotNumber}와 정확히
+            // 반대 방향의 쓰임이다 — 거기서는 "같은 칸이니 재사용해"였고, 여기서는
+            // "다른 것이니 새로 만들어"다.
+            <section className="wood">
+              <p
+                key={harvestCount}
+                className={`harvest-line${message.seeds >= 3 ? ' jackpot' : ''}${
+                  message.seeds >= 4 ? ' jackpot-big' : ''
+                }`}
+              >
+                {/* 수확 성공에만 조각이 들어 있다. 거절과 요청 실패는 text 하나뿐이다.
+                    {' '}가 붙은 자리는 JSX가 줄바꿈에 걸린 공백을 지우기 때문이다 —
+                    눈에는 떨어져 보여도 그대로 두면 아이콘과 글자가 붙어서 나온다. */}
+                {message.crop ? (
+                  <>
+                    <Icon of={message.crop.name} className="stack-icon" />{' '}
+                    ×{message.crop.amount}
+                    {' '}🪙 +{message.gold}{' '}
+                    <Icon of={message.seed.name} className="stack-icon" /> ×{message.seeds}
+                  </>
+                ) : (
+                  message.text
+                )}
+              </p>
+            </section>
+          )}
+        </div>
+      </div>
     </div>
   )
 }
