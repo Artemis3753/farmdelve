@@ -6,6 +6,7 @@ import Smithy from './screens/Smithy.jsx'
 import Shelter from './screens/Shelter.jsx'
 import Greenhouse from './screens/Greenhouse.jsx'
 import Dungeon from './screens/Dungeon.jsx'
+import DungeonHall from './screens/DungeonHall.jsx'
 
 // 내 플레이어 상태를 받는다. 처음 온 방문자이거나 쿠키가 만료됐으면(서버가 30일
 // 안 온 게스트를 지운 경우) 서버가 401 guest_not_found로 답한다. 그때 게스트를 하나
@@ -53,18 +54,24 @@ function App() {
   // 지금 어느 화면인가. 라우터를 쓰지 않는 이유는 주소로 공유할 화면도 아니고
   // 브라우저 뒤로가기가 오히려 어색해서다 — 필요한 건 이름 하나뿐이다.
   //
-  // 'main'은 문 넷의 id('greenhouse' / 'dungeon' / 'smithy' / 'shelter')와
-  // 겹치지 않는 다섯 번째 이름이다. 앱을 열면 여기서 시작한다.
+  // 'main'은 문 넷의 id('greenhouse' / 'dungeon' / 'smithy' / 'shelter')와 겹치지 않는 이름이다. 앱을 열면
+  // 여기서 시작한다. 'hall'은 던전 문과 복도 사이의 단수 방이다.
   const [screen, setScreen] = useState('main')
 
   // 지금 도는 던전 런. enter 응답 그대로({ runId, tier, startTime, timeLimitSeconds })이고,
-  // 들어가기 전에는 null이다. 던전 문과 Try again 두 입구가 모두 여기를 새 런으로 갈아끼운다.
+  // 복도의 카운트다운이 끝나 서버가 런을 열어 줄 때까지 null이다.
   const [run, setRun] = useState(null)
 
-  // 마지막으로 들어간 문. 돌아왔을 때 그 문 앞에 세운다. 던전에서 Try again이 거절되어 돌아와도 던전 앞이다.
+  // 들어가기로 한 단수. 단수 방으로 물러났을 때 그 문 앞에 세우는 데도 쓴다. 홈에서 새로 들어오면 null이다.
+  const [tier, setTier] = useState(null)
+
+  // 이번 입장에서 몇 번째 도전인가. 0은 울타리 뒤에서 기다렸다 시작하고, 다시 하기는 바로 시작한다.
+  const [attempt, setAttempt] = useState(0)
+
+  // 마지막으로 들어간 문. 돌아왔을 때 그 문 앞에 세운다.
   const [lastDoor, setLastDoor] = useState(null)
 
-  // 던전 입장이 실패한 이유(서버의 reason이나 네트워크 에러). 메인 화면에 한 줄로 보여 준다.
+  // 런을 열지 못한 이유(서버의 reason이나 네트워크 에러). 단수 방에 한 줄로 보여 준다.
   const [enterError, setEnterError] = useState(null)
 
   // 개발 모드(vite)에서는 main.jsx의 StrictMode가 이 effect를 일부러 두 번 실행한다.
@@ -95,43 +102,45 @@ function App() {
 
   const goHome = () => setScreen('main')
 
-  // 던전 입장. 문 칸을 밟았을 때와 Try again을 눌렀을 때 둘 다 여기로 온다(2026-11-27).
+  // 서버에 새 런을 연다. 카운트다운이 끝났을 때와 다시 하기를 눌렀을 때 쓴다. 성공하면 enter 응답, 실패하면 null.
   //
-  // effect(화면이 뜨면 보내기)가 아니라 클릭에서 보내는 이유: 입장은 "눌렀기 때문에" 일어나는
-  // 일이다. effect에 두면 개발 모드의 StrictMode가 두 번 돌려서 런이 둘 생기고, 앞의 것은 다음
-  // 입장이 failed로 닫는다. 응답을 받은 뒤에 화면을 바꾸므로 서버의 start_time과 첫 틱도 거의
-  // 같은 순간이 된다.
-  //
-  // 실패하면 어느 입구에서 왔든 메인으로 돌아가 이유를 보여 준다. runId 없이 싸우면 클리어해도
-  // 서버에 알릴 수 없기 때문이다.
-  async function handleEnterDungeon() {
+  // 실패하면 어느 쪽이든 단수 방으로 돌아가 이유를 보여 준다. runId 없이 싸우면 클리어해도 서버에 알릴 수 없기
+  // 때문이다.
+  async function openRun() {
     setEnterError(null)
 
     try {
-      // 범위가 1단뿐이라 단수는 1로 고정이다(DoD 2026-11-22).
       const res = await fetch('/api/dungeon/enter', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ tier: 1 }),
+        body: JSON.stringify({ tier }),
       })
       const data = await res.json()
-
-      if (!res.ok) {
-        playSound('reject')
-        setEnterError(`Rejected: ${data.reason}`)
-        setScreen('main')
-        return false
-      }
-
-      setRun(data)
-      setScreen('dungeon')
-      return true
+      if (res.ok) return data
+      setEnterError(`Rejected: ${data.reason}`)
     } catch (err) {
-      playSound('reject')
       setEnterError(`Request failed: ${err.message}`)
-      setScreen('main')
-      return false
     }
+
+    playSound('reject')
+    setScreen('hall')
+    return null
+  }
+
+  // 카운트다운이 끝났다. 복도 화면은 그대로 두고 런만 끼운다(서 있던 자리가 지켜진다).
+  async function handleStartRun() {
+    const data = await openRun()
+    if (data) setRun(data)
+    return data !== null
+  }
+
+  // Try again과 Run again. run과 attempt는 반드시 한 번에 바꾼다 — 새 run이 깬 판의 화면에 먼저 끼워지면 그
+  // 화면이 "깬 판"이라 새 런의 클리어를 서버에 알려 버린다.
+  async function handleRetry() {
+    const data = await openRun()
+    if (!data) return
+    setRun(data)
+    setAttempt((n) => n + 1)
   }
 
   if (screen === 'smithy') {
@@ -169,41 +178,61 @@ function App() {
     )
   }
 
+  if (screen === 'hall') {
+    return (
+      <DungeonHall
+        templates={templates}
+        fromTier={tier}
+        error={enterError}
+        onStart={(chosen) => {
+          setEnterError(null)
+          setTier(chosen)
+          setRun(null)
+          setAttempt(0)
+          playSound('door')
+          setScreen('dungeon')
+        }}
+        onLeave={() => {
+          playSound('door')
+          goHome()
+        }}
+      />
+    )
+  }
+
   // 클리어 보상(골드·Seed Crest)이 플레이어 상태를 바꾸므로 던전도 onPlayerChange를 받는다.
   if (screen === 'dungeon') {
     return (
       <Dungeon
         templates={templates}
         run={run}
+        tier={templates.tiers.find((t) => t.tier === tier)}
+        attempt={attempt}
         nickname={player.nickname}
         onPlayerChange={setPlayer}
+        onStart={handleStartRun}
+        onBack={() => setScreen('hall')}
         onLeave={goHome}
-        onRetry={handleEnterDungeon}
+        onRetry={handleRetry}
       />
     )
   }
 
 
-  // MainScreen은 밟은 문의 id를 그대로 넘겨준다. 그 id가 곧 화면 이름이라 대부분은 바로
-  // setScreen으로 간다. 던전만 서버에 런을 먼저 열어야 해서 handleEnterDungeon을 거친다.
-  // 다른 문으로 들어가면 지난 입장 실패 문구는 지운다 — 돌아왔을 때 옛 실패가 남아 있지 않게.
-  // 들어갔는지를 돌려주는 것은, 거절되면 MainScreen이 주인공을 문에서 물러나게 해야 해서다.
+  // MainScreen은 밟은 문의 id를 그대로 넘겨준다. 그 id가 곧 화면 이름이고, 던전만 단수 방을 먼저 거친다.
   return (
     <MainScreen
-      enterError={enterError}
       lastDoor={lastDoor}
-      onEnter={async (id) => {
+      onEnter={(id) => {
         setLastDoor(id)
-        // 문 소리는 여기서 낸다. handleEnterDungeon은 Try again도 쓰는데, 그때는 문을 밟지 않았다.
-        if (id === 'dungeon') {
-          const entered = await handleEnterDungeon()
-          if (entered) playSound('door')
-          return entered
+        playSound('door')
+        if (id !== 'dungeon') {
+          setScreen(id)
+          return
         }
         setEnterError(null)
-        playSound('door')
-        setScreen(id)
-        return true
+        setTier(null)
+        setScreen('hall')
       }}
     />
   )

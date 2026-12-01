@@ -37,6 +37,8 @@ const SOUND_FILES = {
 // restart: 다시 틀 때 처음부터. 던전은 새 판이 새 시작으로 들려야 한다(J 결정, 2026-12-01).
 const MUSIC = {
   main: { file: 'Village', volume: 0.2 },
+  // 홈과 같은 곡이라 끊기지 않고 이어진다.
+  hall: { file: 'Village', volume: 0.2 },
   greenhouse: { file: 'GoodTime', volume: 0.3 },
   smithy: { file: 'Road', volume: 0.17 },
   shelter: { file: 'Dream', volume: 0.39 },

@@ -1,0 +1,80 @@
+import { describe, expect, it } from 'vitest'
+import {
+  isHallExit,
+  spotInFront,
+  stepInHall,
+  tierDoorAt,
+  HALL_HEIGHT,
+  HALL_START,
+  HALL_WIDTH,
+  OPEN_TIERS,
+  TIER_DOORS,
+} from './hall.js'
+
+// 시작 칸에서 걸어서 닿는 칸 전부. village.test.js와 같은 이유로 지도를 읽지 않고 stepInHall로 걷는다.
+function reachable(openTiers) {
+  const key = ({ x, y }) => `${x},${y}`
+  const seen = new Set([key(HALL_START)])
+  const queue = [HALL_START]
+  while (queue.length > 0) {
+    const here = queue.shift()
+    if (tierDoorAt(here.x, here.y) !== null || isHallExit(here.x, here.y)) continue
+    for (const direction of ['up', 'down', 'left', 'right']) {
+      const next = stepInHall(here, direction, openTiers)
+      if (seen.has(key(next))) continue
+      seen.add(key(next))
+      queue.push(next)
+    }
+  }
+  return seen
+}
+
+// 걸어서 들어갈 수 있는 문의 단수.
+function tiersReached(openTiers) {
+  const seen = reachable(openTiers)
+  return TIER_DOORS.filter((d) => seen.has(`${d.x},${d.y}`)).map((d) => d.tier)
+}
+
+describe('dungeon hall', () => {
+  it('DH1: the tier 1 door and the exit can be walked to from the start', () => {
+    const spots = [...reachable()].map((k) => k.split(',').map(Number))
+    expect(spots.some(([x, y]) => tierDoorAt(x, y) === 1)).toBe(true)
+    expect(spots.some(([x, y]) => isHallExit(x, y))).toBe(true)
+  })
+
+  it('DH2: tiers 2 to 10 cannot be stepped on, the body only turns', () => {
+    expect(OPEN_TIERS).toBe(1)
+    for (const { tier } of TIER_DOORS.slice(1)) {
+      const below = { ...spotInFront(tier), facing: 'left' }
+      expect(tierDoorAt(below.x, below.y)).toBeNull()
+      expect(stepInHall(below, 'up')).toEqual({ ...below, facing: 'up' })
+    }
+    // 문 사이의 벽도 같다.
+    for (let x = 0; x < HALL_WIDTH; x += 2) {
+      const below = { x, y: 1, facing: 'left' }
+      expect(stepInHall(below, 'up')).toEqual({ ...below, facing: 'up' })
+    }
+  })
+
+  it('DH3: tierDoorAt gives a tier on the ten door tiles and null everywhere else', () => {
+    const found = []
+    for (let y = 0; y < HALL_HEIGHT; y++) {
+      for (let x = 0; x < HALL_WIDTH; x++) {
+        const tier = tierDoorAt(x, y)
+        if (tier !== null) found.push(`${tier}@${x},${y}`)
+      }
+    }
+    expect(found).toEqual(TIER_DOORS.map((d) => `${d.tier}@${d.x},${d.y}`))
+  })
+
+  it('DH4: there are ten doors, tiers 1 to 10 once each', () => {
+    expect(TIER_DOORS.map((d) => d.tier)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10])
+    expect(TIER_DOORS.map((d) => d.x)).toEqual([1, 3, 5, 7, 9, 11, 13, 15, 17, 19])
+    expect(new Set(TIER_DOORS.map((d) => `${d.x},${d.y}`)).size).toBe(10)
+  })
+
+  it('DH5: opening three tiers lets the player into doors 1 to 3 and no further', () => {
+    expect(tiersReached(3)).toEqual([1, 2, 3])
+    expect(tiersReached(10)).toHaveLength(10)
+  })
+})

@@ -40,14 +40,8 @@
 }
 
 /* 제목 간판의 아랫변(격자 기준 11px) 아래에서 시작한다. */
-.main-error,
 .main-board {
   top: calc(13px * var(--scale));
-}
-
-.main-error {
-  z-index: 3;
-  font-size: 24px;
 }
 
 /* 그림에 박힌 건물 간판과 같은 나무색. 테두리는 그림의 픽셀 하나 굵기다. */
