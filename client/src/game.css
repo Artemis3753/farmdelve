@@ -467,6 +467,10 @@ button.plot:enabled:hover {
 .hud-bar-time { height: 14px; }
 .hud-bar-time .hud-bar-fill { background: linear-gradient(#5aa0c8, #35708f); }
 .hud-bar-kills .hud-bar-fill { background: linear-gradient(#d09a3e, #9a6a22); }
+/* 풀했지만 아직 안 잡은 몫. 색이 비슷해도 나뉘어 보이게 빗금을 넣는다. */
+.hud-bar-kills .hud-bar-extra {
+  background: repeating-linear-gradient(135deg, #f3dc98 0 4px, #dcbc6c 4px 8px);
+}
 .hud-bar-hp .hud-bar-fill { background: linear-gradient(#5fae4b, #3f7f31); }
 .hud-bar-enemy .hud-bar-fill { background: linear-gradient(#c9523f, #8f2f24); }
 
