@@ -55,6 +55,23 @@ function MonsterStack({ monsters, templateOf, targetId, withPlayer, scale, roomA
     onSelect(monster.id)
   }
 
+  // 보스는 세 칸짜리 클릭 영역 하나만 둔다. 체력은 화면 위의 큰 막대(Dungeon.jsx)가 보여 주고, 대상 표시도 칸마다가
+  // 아니라 몸 둘레에 한 번 두른다.
+  const boss = monsters.find((m) => m.reach)
+  if (boss) {
+    return (
+      <div className="monster-bodies">
+        <span
+          data-body={boss.id}
+          title={templateOf(boss).name}
+          className={boss.id === targetId ? 'monster-body monster-body-boss tile-target' : 'monster-body monster-body-boss'}
+          style={{ '--body-tiles': boss.reach * 2 + 1 }}
+          onClick={(event) => select(event, boss)}
+        />
+      </div>
+    )
+  }
+
   return (
     <>
       <div className="monster-bodies">

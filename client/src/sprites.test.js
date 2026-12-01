@@ -4,8 +4,8 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
 import {
-  bodyOffset, directionToward, idleRow, lungeOffset, monsterFacing, spinDirection, walkSource,
-  HERO_FRAME_HEIGHT, IDLE_STEPS, MONSTER_SHEETS,
+  bodyOffset, bossPose, bossSource, directionToward, idleRow, lungeOffset, monsterFacing, spinDirection, walkSource,
+  BOSS_FRAME_SIZE, BOSS_POSES, HERO_FRAME_HEIGHT, IDLE_STEPS, MONSTER_SHEETS,
 } from './sprites.js'
 
 describe('directionToward', () => {
@@ -169,6 +169,51 @@ describe('bodyOffset', () => {
   test('a crowd stays within the spread', () => {
     for (const count of [3, 7, 22]) {
       expect(bodyOffset(count - 1, count, 3) - bodyOffset(0, count, 3)).toBeLessThanOrEqual(30)
+    }
+  })
+})
+
+describe('bossPose', () => {
+  const still = { windup: false, slidTiles: 0, lunging: false }
+
+  test('a boss that does nothing idles', () => {
+    expect(bossPose(still)).toBe('idle')
+  })
+
+  test('one tile is a walk and more than that is the charge', () => {
+    expect(bossPose({ ...still, slidTiles: 1 })).toBe('walk')
+    expect(bossPose({ ...still, slidTiles: 8 })).toBe('charge')
+  })
+
+  // 벽에 막힌 돌진은 짧지만 두 칸이면 걸음이 아니다.
+  test('a charge cut short by the wall is still a charge', () => {
+    expect(bossPose({ ...still, slidTiles: 2 })).toBe('charge')
+  })
+
+  test('the attack shows over a walk but not over the charge', () => {
+    expect(bossPose({ ...still, slidTiles: 1, lunging: true })).toBe('attack')
+    expect(bossPose({ ...still, slidTiles: 8, lunging: true })).toBe('charge')
+  })
+
+  test('the windup shows over everything', () => {
+    expect(bossPose({ windup: true, slidTiles: 1, lunging: true })).toBe('windup')
+  })
+})
+
+describe('bossSource', () => {
+  test('each frame holds for its time and then the cycle starts over', () => {
+    const [, frames, ms] = BOSS_POSES.idle
+    expect(bossSource('idle', ms - 1)).toEqual({ name: 'GiantBambooIdle', sx: 0, sy: 0 })
+    expect(bossSource('idle', ms).sx).toBe(BOSS_FRAME_SIZE)
+    expect(bossSource('idle', ms * frames.length).sx).toBe(0)
+  })
+
+  test('every frame exists on its sheet', () => {
+    for (const [name, frames] of Object.values(BOSS_POSES)) {
+      const png = readFileSync(new URL(`../public/art/sprites/${name}.png`, import.meta.url))
+      // PNG의 폭과 높이는 머리 16바이트 뒤에 있다.
+      expect(png.readUInt32BE(16)).toBeGreaterThanOrEqual((Math.max(...frames) + 1) * BOSS_FRAME_SIZE)
+      expect(png.readUInt32BE(20)).toBe(BOSS_FRAME_SIZE)
     }
   })
 })

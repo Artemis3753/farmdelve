@@ -24,8 +24,10 @@ import {
   combatReducer,
   createInitialState,
   distanceBetween,
+  inChargeLane,
   inRift,
   inSwingArea,
+  CHARGE_WINDUP_TICKS,
   COOLDOWN_SKILLS,
   CORRIDOR_HEIGHT,
   CORRIDOR_LENGTH,
@@ -407,9 +409,11 @@ function DungeonRun({ templates, run, tier, waits, nickname, onStart, onBack, on
   // 전체 마릿수는 규칙서가 몬스터를 세운 재료(팩 구성)와 같은 곳에서 센다. 죽은 몬스터는 규칙서가
   // 배열에서 빼므로, 처치 수는 전체에서 남은 수를 뺀 것이다.
   const totalMonsters = templates.packs.reduce((sum, pack) => sum + pack.amount, 0)
-  const killed = totalMonsters - state.monsters.length
+  // 보스는 팩에 없어서(packNumber가 null) 이 숫자에 들지 않는다. 22마리를 다 잡으면 22/22다.
+  const packMonsters = state.monsters.filter((m) => m.packNumber !== null)
+  const killed = totalMonsters - packMonsters.length
   // 풀했지만 아직 안 잡은 수. 숫자는 처치와 합치고 막대에서만 색으로 나눈다(J 결정, 2026-12-01).
-  const pulled = state.monsters.filter((m) => m.aggro).length
+  const pulled = packMonsters.filter((m) => m.aggro).length
 
   // 클리어가 서버에 적혔는가. 순위표는 이게 참일 때만 그린다.
   const clearSaved = clearResult !== null || alreadySaved
@@ -434,6 +438,11 @@ function DungeonRun({ templates, run, tier, waits, nickname, onStart, onBack, on
   const templateOf = (monster) =>
     templates.monsters.find((t) => t.monsterTemplateId === monster.monsterTemplateId)
   const nameOf = (monster) => templateOf(monster).name
+
+  // 나와 있는 보스. 나오기 전이거나 죽었으면 undefined다.
+  const boss = state.monsters.find((m) => m.reach)
+  // 돌진 예고가 얼마나 찼는가(0~1). 진해질수록 곧 나간다.
+  const chargeRatio = boss?.charge ? 1 - (boss.charge.releaseTick - state.tick) / CHARGE_WINDUP_TICKS : 0
 
   // 선택된 대상. 죽었거나 고른 적이 없으면 undefined다. 체력 최대치는 상태에 없고 템플릿에 있다
   // (상태의 hp는 지금 남은 값이다).
@@ -487,14 +496,17 @@ function DungeonRun({ templates, run, tier, waits, nickname, onStart, onBack, on
       // 한 칸에 여러 마리가 겹칠 수 있어서(2026-11-30) 하나만 찾지 않고 모두 고른다.
       const monsters = state.monsters.filter((m) => m.x === x && m.y === y)
 
+      // 보스는 세 칸을 차지하므로 가운데가 아닌 칸을 눌러도 골라진다.
+      const onBoss = inside && boss !== undefined && distanceBetween({ x, y }, boss) <= 0
+
       const isPlayer = x === state.player.x && y === state.player.y
 
       let className = 'tile'
       // 칸 표시는 "이 칸에 그런 몬스터가 있다"는 뜻이다. 그중 누구인지는 MonsterStack이 막대마다 단다.
-      if (monsters.length > 0) className += ' tile-monster'
-      if (monsters.some((m) => m.id === state.targetId)) className += ' tile-target'
+      if (monsters.length > 0 || onBoss) className += ' tile-monster'
+      if (monsters.some((m) => !m.reach && m.id === state.targetId)) className += ' tile-target'
       // 출혈은 틱마다 조용히 체력을 깎아서, 표시가 없으면 어느 몬스터에 걸려 있는지 알 길이 없다.
-      if (monsters.some((m) => m.bleed !== null)) className += ' tile-bleed'
+      if (monsters.some((m) => !m.reach && m.bleed !== null)) className += ' tile-bleed'
       // Brutal Swing이 닿는 칸(내 줄 3칸과 앞 1줄 3칸)을 연하게 보여 준다. 바라보는 방향이 왜 중요한지 눈으로 보이게 하려는 것이다.
       if (inside && inSwingArea(state.player, x, y)) className += ' tile-swing'
       // Whirling Slash를 도는 동안은 틱이 닿는 사거리 1칸을 칠한다. 몸이 겹친 적도 맞으므로 내 칸을 포함한다.
@@ -505,7 +517,10 @@ function DungeonRun({ templates, run, tier, waits, nickname, onStart, onBack, on
       // 보여야 한다. 진짜 그림이 오기 전까지는 CSS 무늬로 대신한다. 어느 칸인지는 규칙서의 inRift가
       // 정한다 — 피해 계산과 같은 함수라 칠해진 칸과 실제로 세지는 칸이 어긋나지 않는다. 복도 밖은 균열이
       // 걸쳐도 칠하지 않는다(그 칸에는 아무것도 설 수 없다).
-      if (inside && inRift(state, x, y)) className += ' tile-rift'
+      if (inside && inRift(state, { x, y })) className += ' tile-rift'
+      // 보스의 돌진 예고. 균열처럼 규칙서의 함수로 칠해서 맞는 칸과 어긋나지 않는다.
+      const inLane = inside && boss !== undefined && inChargeLane(boss, x, y)
+      if (inLane) className += ' tile-charge'
       // 울타리 문은 그림 한 장을 줄마다 잘라 칸에 깐다. 그래야 걸을 때 격자와 함께 밀린다.
       const gate = inside && x === GATE_X && !state.gateOpen
       if (gate) className += ' tile-gate'
@@ -520,10 +535,10 @@ function DungeonRun({ templates, run, tier, waits, nickname, onStart, onBack, on
         <div
           key={`${col},${y}`}
           className={className}
-          style={gate ? { '--gate-row': y } : undefined}
+          style={gate || inLane ? { '--gate-row': y, '--charge': chargeRatio } : undefined}
           onClick={
-            monsters.length === 1
-              ? () => dispatch({ type: 'selectTarget', monsterId: monsters[0].id })
+            onBoss || monsters.length === 1
+              ? () => dispatch({ type: 'selectTarget', monsterId: onBoss ? boss.id : monsters[0].id })
               : undefined
           }
         >
@@ -602,6 +617,18 @@ function DungeonRun({ templates, run, tier, waits, nickname, onStart, onBack, on
             tile={tileSize}
           />
         </section>
+
+        {/* 보스 체력. 벽에 자리가 있으면 벽에, 없으면 지도 맨 위에 놓는다. */}
+        {boss && (
+          <section className="boss-bar" style={{ top: Math.max(8, mapTop - 40) }}>
+            <HudBar
+              className="hud-bar-enemy"
+              ratio={boss.hp / templateOf(boss).hp}
+              left={nameOf(boss)}
+              right={percent(boss.hp / templateOf(boss).hp)}
+            />
+          </section>
+        )}
 
         {/* 단수·남은 시간·처치 수(WoW의 WarpDeplete 자리). 클릭은 통과시킨다. */}
         <section className="run-panel" style={{ top: mapTop + 8 }}>

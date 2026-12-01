@@ -2442,3 +2442,229 @@ describe('combatReducer — the gate before a run starts (seam O)', () => {
     expect(state.playerHp).toBe(state.playerMaxHp)
   })
 })
+
+
+// 보스 Rootmaw. 마지막 몬스터가 죽은 자리에 서고, 보스를 죽여야 클리어다. 3×3칸이라 중심에서 2칸이 바로 옆이다.
+//
+// 방어력 250은 피해를 20% 줄인다. 등장하는 틱을 0으로 두고 센 시각이다: 첫 예고 60, 돌진 80, 다음 예고 160.
+const WITH_BOSS = [
+  ...MONSTERS,
+  { monsterTemplateId: 9, isBoss: true, hp: 2400, armor: 250, autoAttack: 20, autoAttackSeconds: 2 },
+]
+
+// 마지막 몬스터(쥐 한 마리)가 (x, y)에 서 있고, 플레이어가 바로 왼쪽 칸에서 한 방이면 죽이는 상태.
+function beforeLastKill(x, y, templates = WITH_BOSS) {
+  const base = createInitialState(templates, [{ packNumber: 1, monsterTemplateId: 1, amount: 1 }])
+  return {
+    ...base,
+    player: { x: x - 1, y, facing: 'right' },
+    targetId: 0,
+    nextPlayerAttackTick: 1000,
+    monsters: base.monsters.map((m) => ({ ...m, x, y, hp: 10, aggro: true, nextAttackTick: 1000 })),
+  }
+}
+
+const lastKill = (x, y) => castFurious(beforeLastKill(x, y))
+
+// 보스가 (x, y)에, 플레이어가 player에 선 상태. 평타는 양쪽 다 틱 1000으로 미뤄 두고 대상은 없다.
+function bossAt(x, y, player, overrides = {}) {
+  const spawned = lastKill(20, 4)
+  return {
+    ...spawned,
+    targetId: null,
+    rage: 0,
+    gcdReadyTick: 0,
+    player: { facing: 'right', ...player },
+    monsters: spawned.monsters.map((m) => ({ ...m, x, y, nextAttackTick: 1000, ...overrides })),
+  }
+}
+
+const movePlayerTo = (state, x, y) => ({ ...state, player: { ...state.player, x, y } })
+
+// 예고가 시작된 직후(틱 61)에 플레이어를 옮기고, 돌진이 나가는 틱 80까지 흘린 상태.
+function dodgedTo(x, y) {
+  const windingUp = runTicks(bossAt(20, 4, { x: 22, y: 4 }), 61)
+  return runTicks(movePlayerTo(windingUp, x, y), 19)
+}
+
+describe('combatReducer — the boss appears (seam P)', () => {
+  test('S1: the last kill puts the boss on that spot and does not clear the run', () => {
+    const state = lastKill(30, 4)
+    expect(state.monsters).toHaveLength(1)
+    expect(state.monsters[0]).toMatchObject({ monsterTemplateId: 9, x: 30, y: 4, hp: 2400, aggro: true })
+    expect(state.cleared).toBe(false)
+    // 22마리의 id와 겹치지 않고, 대상이 죽었으니 보스가 새 대상이다.
+    expect(state.monsters[0].id).toBe(1)
+    expect(state.targetId).toBe(1)
+  })
+
+  test('S2: a bleed that kills the last monster brings the boss too', () => {
+    const base = beforeLastKill(30, 4)
+    const bleeding = {
+      ...base,
+      monsters: base.monsters.map((m) => ({ ...m, bleed: { endTick: 60, nextTickTick: 1 } })),
+    }
+    const state = runTicks(bleeding, 1)
+    expect(state.monsters).toHaveLength(1)
+    expect(state.monsters[0]).toMatchObject({ monsterTemplateId: 9, x: 30, y: 4 })
+    expect(state.cleared).toBe(false)
+  })
+
+  test('S3: a kill against a wall pulls the boss inside the corridor', () => {
+    expect(lastKill(30, 0).monsters[0]).toMatchObject({ x: 30, y: 1 })
+    expect(lastKill(30, 8).monsters[0]).toMatchObject({ x: 30, y: 7 })
+    expect(lastKill(89, 8).monsters[0]).toMatchObject({ x: 88, y: 7 })
+  })
+
+  test('S4: killing the boss clears the run, and templates without a boss clear as before', () => {
+    const weak = bossAt(20, 4, { x: 22, y: 4 }, { hp: 10 })
+    const state = castFurious({ ...weak, targetId: weak.monsters[0].id })
+    expect(state.monsters).toHaveLength(0)
+    expect(state.cleared).toBe(true)
+
+    const bossless = castFurious(beforeLastKill(30, 4, MONSTERS))
+    expect(bossless.monsters).toHaveLength(0)
+    expect(bossless.cleared).toBe(true)
+  })
+
+  test('S5: the boss stays away while any other monster lives', () => {
+    const base = createInitialState(WITH_BOSS, [{ packNumber: 1, monsterTemplateId: 1, amount: 2 }])
+    const state = castFurious({
+      ...base,
+      player: { x: 9, y: 4, facing: 'right' },
+      targetId: 0,
+      monsters: base.monsters.map((m, i) => (i === 0 ? { ...m, hp: 10 } : m)),
+    })
+    expect(state.monsters.map((m) => m.monsterTemplateId)).toEqual([1])
+    expect(state.cleared).toBe(false)
+  })
+
+  test('S6: no resting from the tick it appears, and its first swing is two seconds later', () => {
+    const state = { ...lastKill(20, 4), playerHp: 500 }
+    expect(runTicks(state, 19).playerHp).toBe(500)
+    expect(runTicks(state, 20).playerHp).toBe(480)
+  })
+})
+
+describe('combatReducer — the boss is three tiles wide (seam P)', () => {
+  test('R1: two tiles from the centre is melee range, three is not, and it stops at two', () => {
+    const swinging = { nextAttackTick: 0 }
+    expect(runTicks(bossAt(20, 4, { x: 22, y: 4 }, swinging), 1).playerHp).toBe(1980)
+    expect(runTicks(bossAt(20, 4, { x: 23, y: 4 }, swinging), 1).playerHp).toBe(2000)
+
+    const hit = (player) => {
+      const state = bossAt(20, 4, player)
+      return castFurious({ ...state, targetId: state.monsters[0].id }).monsters[0].hp
+    }
+    expect(hit({ x: 22, y: 4 })).toBe(2336)
+    expect(hit({ x: 23, y: 4 })).toBe(2400)
+
+    expect(runTicks(bossAt(20, 4, { x: 24, y: 4 }), 40).monsters[0]).toMatchObject({ x: 22, y: 4 })
+  })
+
+  test('R2: area skills reach its edge tiles, once each', () => {
+    // 앞 한 줄(x 6)에 보스의 왼쪽 가장자리가 걸리면 맞고, 한 칸 더 멀면 안 맞는다.
+    const swing = (x) => castSwing(bossAt(x, 4, { x: 5, y: 4 }))
+    expect(swing(7).monsters[0].hp).toBe(2368)
+    expect(swing(7).rage).toBe(5)
+    expect(swing(8).monsters[0].hp).toBe(2400)
+
+    // 가장자리가 이미 범위 안이면 대상 쪽으로 돌지 않는다.
+    const facingUp = bossAt(7, 3, { x: 5, y: 4, facing: 'up' })
+    expect(castSwing({ ...facingUp, targetId: facingUp.monsters[0].id }).player.facing).toBe('up')
+
+    // 균열(x 4~6)에 가장자리만 걸쳐도 받는 피해가 10% 는다: 80 × 1.1 × 0.8 = 70.4.
+    const rift = useTilling(bossAt(7, 4, { x: 5, y: 4 }))
+    expect(castFurious({ ...rift, targetId: rift.monsters[0].id }).monsters[0].hp).toBe(2330)
+
+    // 회전베기 한 틱: 90 × 0.8 = 72.
+    const spin = castSpin({ ...bossAt(7, 4, { x: 5, y: 4 }), rage: 10 })
+    expect(runTicks(spin, 7).monsters[0].hp).toBe(2328)
+  })
+})
+
+describe('combatReducer — the charge (seam P)', () => {
+  test('C1: the first wind-up comes after six seconds, the next ten seconds later', () => {
+    const start = bossAt(20, 4, { x: 22, y: 4 })
+    expect(runTicks(start, 59).monsters[0].charge).toBe(null)
+    expect(runTicks(start, 60).monsters[0].charge).toEqual({ direction: 'right', releaseTick: 80 })
+    expect(runTicks(start, 80).monsters[0].charge).toBe(null)
+    expect(runTicks(start, 159).monsters[0].charge).toBe(null)
+    expect(runTicks(start, 160).monsters[0].charge).toMatchObject({ releaseTick: 180 })
+  })
+
+  test('C2: it neither walks nor swings while winding up', () => {
+    // 4틱에 한 칸이라 틱 60까지 열다섯 칸을 쫓아왔다.
+    const far = bossAt(20, 4, { x: 60, y: 4 })
+    expect(runTicks(far, 60).monsters[0].x).toBe(35)
+    expect(runTicks(far, 79).monsters[0].x).toBe(35)
+
+    const near = bossAt(20, 4, { x: 22, y: 4 }, { nextAttackTick: 61 })
+    expect(runTicks(near, 79).playerHp).toBe(2000)
+
+    // 평타 차례와 준비 시작이 같은 틱이면 준비가 먼저다.
+    const sameTick = bossAt(20, 4, { x: 22, y: 4 }, { nextAttackTick: 60 })
+    expect(runTicks(sameTick, 79).playerHp).toBe(2000)
+  })
+
+  test('C3: the direction is fixed when the wind-up starts, across or down', () => {
+    const across = runTicks(bossAt(20, 4, { x: 22, y: 4 }), 61)
+    expect(runTicks(movePlayerTo(across, 20, 0), 19).monsters[0]).toMatchObject({ x: 28, y: 4 })
+
+    const down = bossAt(20, 3, { x: 20, y: 5 })
+    expect(runTicks(down, 60).monsters[0].charge.direction).toBe('down')
+    expect(runTicks(down, 80).monsters[0]).toMatchObject({ x: 20, y: 7 })
+
+    const left = bossAt(20, 4, { x: 18, y: 4 })
+    expect(runTicks(left, 60).monsters[0].charge.direction).toBe('left')
+    const up = bossAt(20, 5, { x: 20, y: 3 })
+    expect(runTicks(up, 60).monsters[0].charge.direction).toBe('up')
+  })
+
+  test('C4: it hits for 300 once inside the lane and misses two tiles to the side', () => {
+    expect(dodgedTo(22, 4).playerHp).toBe(1700)
+    expect(runTicks(dodgedTo(22, 4), 10).playerHp).toBe(1700)
+    expect(dodgedTo(22, 5).playerHp).toBe(1700)
+    expect(dodgedTo(22, 6).playerHp).toBe(2000)
+    // 앞 가장자리(x 21)에서 여덟 칸이 끝이다.
+    expect(dodgedTo(29, 4).playerHp).toBe(1700)
+    expect(dodgedTo(30, 4).playerHp).toBe(2000)
+
+    // 맞아 죽으면 진다.
+    const windingUp = runTicks(bossAt(20, 4, { x: 22, y: 4 }), 61)
+    expect(runTicks({ ...windingUp, playerHp: 300 }, 19)).toMatchObject({ playerHp: 0, defeated: true })
+
+    // 내려선 자리가 평타 거리이고 평타 차례여도, 이미 죽은 플레이어를 또 때려 두 번 죽이지 않는다.
+    const overdue = runTicks(bossAt(20, 4, { x: 22, y: 4 }, { nextAttackTick: 61 }), 61)
+    const dead = runTicks({ ...movePlayerTo(overdue, 29, 4), playerHp: 300 }, 19)
+    expect(dead.events.filter((e) => e.type === 'death' && e.target === 'player')).toHaveLength(1)
+  })
+
+  test('C5: it ends eight tiles on, or at the end of the corridor', () => {
+    const chargedFrom = (x, playerX) => runTicks(bossAt(x, 4, { x: playerX, y: 4 }), 80).monsters[0].x
+    expect(chargedFrom(20, 22)).toBe(28)
+    expect(chargedFrom(84, 86)).toBe(88)
+    expect(chargedFrom(4, 2)).toBe(1)
+  })
+
+  test('C6: walking through it to its back is safe', () => {
+    expect(dodgedTo(19, 4).playerHp).toBe(2000)
+    expect(dodgedTo(20, 4).playerHp).toBe(1700)
+  })
+
+  test('C7: killing it during the wind-up stops the charge', () => {
+    const windingUp = runTicks(bossAt(20, 4, { x: 22, y: 4 }, { hp: 10 }), 61)
+    const killed = castFurious({ ...windingUp, targetId: windingUp.monsters[0].id })
+    const later = runTicks(killed, 30)
+    expect(later).toMatchObject({ cleared: true, playerHp: 2000 })
+  })
+
+  test('C8: a channel does not root the player, so the charge can be walked out of', () => {
+    const windingUp = { ...runTicks(bossAt(20, 4, { x: 22, y: 4 }), 61), rage: 50 }
+    const walking = combatReducer(castSpin(windingUp), { type: 'moveStart', direction: 'up' })
+    const released = runTicks(walking, 19)
+    expect(released.channel).not.toBe(null)
+    expect(released.monsters[0].x).toBe(28)
+    expect(released.playerHp).toBe(2000)
+  })
+})

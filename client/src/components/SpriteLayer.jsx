@@ -7,17 +7,24 @@
 // 온다. 상태는 "지금 모습"만 담아서 방금 때렸는지는 모르기 때문이다.
 
 import { useEffect, useLayoutEffect, useRef } from 'react'
-import { CORRIDOR_HEIGHT } from '../combat/rules.js'
+import { CORRIDOR_HEIGHT, distanceBetween } from '../combat/rules.js'
 import { darknessAt } from '../light.js'
-import { cameraLeft, slideAt, snap } from '../motion.js'
+import { cameraLeft, slideAt, snap, SLIDE_MS } from '../motion.js'
 import {
   attackSource,
+  bossPose,
+  bossSource,
   directionToward,
   idleRow,
   lungeOffset,
   monsterFacing,
   spinDirection,
   walkSource,
+  BOSS_FRAME_LEFT,
+  BOSS_FRAME_SIZE,
+  BOSS_FRAME_TOP,
+  BOSS_POSES,
+  BOSS_RISE,
   FRAME_SIZE,
   HERO_FRAME_HEIGHT,
   HERO_RISE,
@@ -77,6 +84,7 @@ const SHEET_NAMES = [
   ...Object.values(MONSTER_SHEETS),
   // 눈만 그린 시트. 몸과 프레임 배열이 같다.
   ...Object.values(MONSTER_SHEETS).map(eyesOf),
+  ...new Set(Object.values(BOSS_POSES).map(([name]) => name)),
 ]
 
 // 파일 이름 → { image, white, gold }. 모듈에 한 번만 두어서 Try again으로 화면이 새로 만들어져도 다시 받지 않는다.
@@ -153,10 +161,11 @@ function SpriteLayer({ player, monsters, events, channel, glowing, defeated, nam
   // 지난 렌더의 몬스터 자리. 방금 죽은 몬스터는 새 상태에 없어서, 어느 쪽을 때렸는지 여기서 찾는다.
   const positionsRef = useRef(new Map())
 
-  // 맨 윗줄에 서면 주인공의 머리가 격자 밖으로 나가므로, canvas를 그만큼 위로 늘린다. height는 격자의 높이다.
+  // 맨 윗줄에 서면 주인공과 보스의 머리가 격자 밖으로 나가므로, canvas를 그만큼 위로 늘린다. height는 격자의 높이다.
   const height = CORRIDOR_HEIGHT * tile
   const scale = tile / FRAME_SIZE
   const rise = HERO_RISE * scale
+  const headroom = Math.max(HERO_RISE, BOSS_RISE) * scale
 
   // 격자와 같은 프레임에 바뀌어야 해서 useLayoutEffect다(useMotions와 같은 이유).
   useLayoutEffect(() => {
@@ -197,7 +206,7 @@ function SpriteLayer({ player, monsters, events, channel, glowing, defeated, nam
     // 레티나 대응은 EffectLayer와 같다. 속 크기를 배율만큼 키우고 그릴 때는 CSS 픽셀 단위로 그린다.
     const dpr = window.devicePixelRatio || 1
     canvas.width = Math.round(width * dpr)
-    canvas.height = Math.round((height + rise) * dpr)
+    canvas.height = Math.round((height + headroom) * dpr)
 
     // 시트에서 한 프레임을 오려 (left, top)에 그린다. 번쩍이는 중이면 흰 사본을 쓴다.
     function drawFrame(name, { sx, sy }, left, top, flashing, frameHeight = FRAME_SIZE, variant = 'image') {
@@ -242,6 +251,14 @@ function SpriteLayer({ player, monsters, events, channel, glowing, defeated, nam
     }
 
     // 발밑의 그림자. 몸이 바닥에 떠 보이지 않게 한다. 다른 픽셀 그림과 같은 굵기로 세 줄을 쌓아 타원을 만든다.
+    // 보스의 그림자는 밑동에 맞춰 넓고 세 칸의 아래 끝에 놓인다.
+    function drawBossShadow(left, top) {
+      ctx.fillStyle = 'rgba(12, 6, 20, 0.45)'
+      for (const [inset, row] of [[-12, 28], [-15, 29], [-16, 30], [-15, 31]]) {
+        ctx.fillRect(left + inset * scale, top + row * scale, (FRAME_SIZE - 2 * inset) * scale, scale)
+      }
+    }
+
     function drawShadow(left, top) {
       ctx.fillStyle = 'rgba(12, 6, 20, 0.45)'
       for (const [inset, row] of [[3, 13], [2, 14], [3, 15]]) {
@@ -306,13 +323,35 @@ function SpriteLayer({ player, monsters, events, channel, glowing, defeated, nam
       }
     }
 
+    function drawBoss(boss, now, left, top, direction) {
+      const { tile: slide } = motionsRef.current.get(boss.id)
+      const sliding = now - slide.start < SLIDE_MS
+      const lungedFor = now - (lungesRef.current.get(boss.id) ?? -Infinity)
+      const pose = bossPose({
+        windup: boss.charge !== null,
+        slidTiles: sliding ? Math.hypot(slide.to.x - slide.from.x, slide.to.y - slide.from.y) / tile : 0,
+        lunging: lungedFor < LUNGE_MS,
+      })
+      const { name, sx, sy } = bossSource(pose, now)
+      const sheet = sheets.get(name)
+      if (!sheet.image) return
+      const flashing = now - (flashesRef.current.get(boss.id) ?? -Infinity) < FLASH_MS
+      // 돌진으로 맞힌 순간에도 사건이 오지만, 이미 미끄러지는 중이라 튀어 나가는 움직임을 얹지 않는다.
+      const { dx, dy } = pose === 'charge' ? { dx: 0, dy: 0 } : lungeOffset(direction, lungedFor, scale)
+      ctx.drawImage(
+        flashing ? sheet.white : sheet.image, sx, sy, BOSS_FRAME_SIZE, BOSS_FRAME_SIZE,
+        left + BOSS_FRAME_LEFT * scale + dx, top + BOSS_FRAME_TOP * scale + dy,
+        BOSS_FRAME_SIZE * scale, BOSS_FRAME_SIZE * scale,
+      )
+    }
+
     let frameId
     function draw(now) {
       frameId = requestAnimationFrame(draw)
       // 원점을 격자의 왼쪽 위로 옮겨서, 아래 계산은 늘린 만큼을 몰라도 된다.
-      ctx.setTransform(dpr, 0, 0, dpr, 0, rise * dpr)
+      ctx.setTransform(dpr, 0, 0, dpr, 0, headroom * dpr)
       ctx.imageSmoothingEnabled = false
-      ctx.clearRect(0, -rise, width, height + rise)
+      ctx.clearRect(0, -headroom, width, height + headroom)
 
       const scene = sceneRef.current
       const motions = motionsRef.current
@@ -335,26 +374,45 @@ function SpriteLayer({ player, monsters, events, channel, glowing, defeated, nam
       const placed = []
       for (const monster of scene.monsters) {
         const { left, top } = tileAt(monster.id)
-        if (left < -tile || left > width) continue
+        // 보스는 세 칸짜리라 한 칸 더 나가야 안 보인다.
+        const reach = (monster.reach ?? 0) * tile
+        if (left < -tile - reach || left > width + reach) continue
         // 같은 칸에 겹친 몸이 비켜 선 만큼. 표가 MonsterStack의 클릭 영역과 같은 bodyOffset으로 정한다.
         const offset = slideAt(motions.get(monster.id).offset, now)
         const bodyLeft = left + Math.round(offset.x)
         const bodyTop = top + Math.round(offset.y)
         const glow = glowStrength(darknessAt((bodyLeft - hero.left) / scale, (bodyTop - hero.top) / scale))
-        placed.push({ monster, bodyLeft, bodyTop, depth: (top + offset.y) / tile, glow })
+        // 보스는 발이 한 칸 아래에 있어서 그만큼 앞이다. 어둠 속에서도 큰 몸이 보이므로 웅덩이와 눈빛은 없다.
+        placed.push({
+          monster, bodyLeft, bodyTop,
+          depth: (top + offset.y + reach) / tile,
+          glow: monster.reach ? 0 : glow,
+        })
       }
 
       // 바닥에 놓이는 것은 어느 몸보다도 먼저 그린다. 웅덩이를 다 그린 뒤에 그림자를 그려야, 옆 몬스터의 빛이
       // 그림자를 지우지 않는다.
       for (const { bodyLeft, bodyTop, glow } of placed) drawPool(bodyLeft, bodyTop, glow)
       drawShadow(hero.left, hero.top)
-      for (const { bodyLeft, bodyTop } of placed) drawShadow(bodyLeft, bodyTop)
+      for (const { monster, bodyLeft, bodyTop } of placed) {
+        if (monster.reach) drawBossShadow(bodyLeft, bodyTop)
+        else drawShadow(bodyLeft, bodyTop)
+      }
 
       const bodies = [{
         depth: heroDepth,
         paint: () => drawHero(scene, attacking, now, hero.left, hero.top),
       }]
       for (const { monster, bodyLeft, bodyTop, depth, glow } of placed) {
+        if (monster.reach) {
+          // 보스 몸 안으로 걸어 들어간 주인공은 앞에 그린다. 큰 몸 뒤로 가면 자기 자리를 놓친다.
+          const inside = distanceBetween(monster, scene.player) <= 0
+          bodies.push({
+            depth: inside ? Math.min(depth, heroDepth - 0.1) : depth,
+            paint: () => drawBoss(monster, now, bodyLeft, bodyTop, monsterFacing(monster, scene.player)),
+          })
+          continue
+        }
         const withHero = monster.x === scene.player.x && monster.y === scene.player.y
         bodies.push({
           // 주인공과 같은 칸이면 내려 선 만큼(offset.y) 앞이 된다. 휘두르는 주인공은 맨 앞이라, 그동안 몬스터가
@@ -369,13 +427,13 @@ function SpriteLayer({ player, monsters, events, channel, glowing, defeated, nam
     }
     frameId = requestAnimationFrame(draw)
     return () => cancelAnimationFrame(frameId)
-  }, [width, height, scale, rise, heroLeft, tile, motionsRef])
+  }, [width, height, scale, rise, headroom, heroLeft, tile, motionsRef])
 
   return (
     <canvas
       ref={canvasRef}
       className="sprite-layer"
-      style={{ top: `${-rise}px`, width: `${width}px`, height: `${height + rise}px` }}
+      style={{ top: `${-headroom}px`, width: `${width}px`, height: `${height + headroom}px` }}
     />
   )
 }
