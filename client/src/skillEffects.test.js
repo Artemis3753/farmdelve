@@ -1,0 +1,170 @@
+// 사건을 이펙트로 바꾸는 계산의 테스트. 그리는 것(canvas)은 여기서 보지 않는다.
+
+import { describe, expect, test } from 'vitest'
+import { effectsFor, spinCue, EFFECT_SCALE } from './skillEffects.js'
+
+// 칸 (x, y)의 왼쪽 위(아트 픽셀).
+const at = (x, y) => ({ x: x * 16, y: y * 16 })
+const player = { x: 5, y: 5, facing: 'right' }
+
+function run(events, bodies, who = player) {
+  const places = { player: at(who.x, who.y), ...bodies }
+  return effectsFor(events, who, (id) => places[id])
+}
+
+const damage = (over) => ({ type: 'damage', source: 'player', target: 1, ability: 'autoAttack', amount: 10, ...over })
+
+// 이펙트 원본의 (0, -height)가 화면 어디에 그려지는가. 옮기고 돌리고 줄이는 순서는 pixelfx Painter의 toX·toY와 같다.
+function drawnAt(spec, height) {
+  const angle = spec.options.angle ?? 0
+  return { x: spec.x + height * Math.sin(angle) * EFFECT_SCALE, y: spec.y - height * Math.cos(angle) * EFFECT_SCALE }
+}
+
+describe('effectsFor', () => {
+  test('each ability picks its effect', () => {
+    const name = (event) => run([event], { 1: at(6, 5) }).map((s) => s.effect)
+    expect(name(damage({ ability: 'furiousThrust' }))).toEqual(['thrust'])
+    expect(name(damage({ ability: 'overheadSlam' }))).toEqual(['slam'])
+    expect(name(damage({ ability: 'autoAttack' }))).toEqual(['hit'])
+    expect(name(damage({ ability: 'brutalSwing' }))).toEqual(['hit'])
+    expect(name(damage({ ability: 'whirlingSlash' }))).toEqual(['hit'])
+    expect(name(damage({ ability: 'bleed' }))).toEqual(['bleed'])
+    expect(name({ type: 'death', target: 1 })).toEqual(['poof'])
+    expect(name({ type: 'cast', source: 'player', ability: 'brutalSwing' })).toEqual(['swing'])
+  })
+
+  // 시전은 맞은 피해가 대신 그린다. 쿨기와 회복은 이펙트가 없다.
+  test('other events draw nothing', () => {
+    for (const ability of ['furiousThrust', 'overheadSlam', 'whirlingSlash', 'tilling', 'marketPriceRage']) {
+      expect(run([{ type: 'cast', source: 'player', ability }], {})).toEqual([])
+    }
+    expect(run([{ type: 'heal', source: 'player', target: 'player', ability: 'whirlingSlash', amount: 20 }], {})).toEqual([])
+    expect(run([{ type: 'death', source: 1, target: 'player' }], { 1: at(6, 5) })).toEqual([])
+  })
+
+  test('a body nobody has seen draws nothing', () => {
+    expect(run([damage({ target: 99 }), { type: 'death', target: 99 }], {})).toEqual([])
+  })
+
+  // 찌르기의 손(원본 높이 20)이 주인공 칸 한가운데에 있어야 어느 쪽을 찔러도 몸에서 나간다.
+  test.each([
+    ['right', at(6, 5), [1, 0]],
+    ['left', at(4, 5), [-1, 0]],
+    ['up', at(5, 4), [0, -1]],
+    ['down', at(5, 6), [0, 1]],
+    ['diagonal', at(4, 4), [-Math.SQRT1_2, -Math.SQRT1_2]],
+  ])('thrust starts in the hero and points %s', (_, target, [dx, dy]) => {
+    const [spec] = run([damage({ ability: 'furiousThrust' })], { 1: target })
+    const hand = drawnAt(spec, 20)
+    expect(hand.x).toBeCloseTo(88)
+    expect(hand.y).toBeCloseTo(88)
+    const side = spec.options.flip ? -1 : 1
+    expect(side * Math.cos(spec.options.angle)).toBeCloseTo(dx)
+    expect(side * Math.sin(spec.options.angle)).toBeCloseTo(dy)
+  })
+
+  // 끝이 대상에 닿는 길이. 대각선은 더 멀어서 더 길다.
+  test('thrust reaches a diagonal target', () => {
+    const reach = (target) => run([damage({ ability: 'furiousThrust' })], { 1: target })[0].options.reach
+    expect((reach(at(6, 5)) + 9) * EFFECT_SCALE).toBeCloseTo(16 + 3)
+    expect((reach(at(6, 6)) + 9) * EFFECT_SCALE).toBeCloseTo(16 * Math.SQRT2 + 3)
+  })
+
+  test('the slam lands on the target', () => {
+    const [spec] = run([damage({ ability: 'overheadSlam' })], { 1: at(6, 4) })
+    expect(drawnAt(spec, spec.options.height)).toEqual({ x: 104, y: 72 })
+  })
+
+  // 바닥이 가까우면 아래로 튄 불꽃이 튕겨 올라온다.
+  test('a hit from above moves the floor away', () => {
+    const up = run([damage()], { 1: at(5, 4) })[0]
+    const down = run([damage()], { 1: at(5, 6) })[0]
+    expect(down.options.height).toBeGreaterThan(up.options.height)
+    expect(drawnAt(down, down.options.height).y).toBeCloseTo(6 * 16 + 8)
+  })
+
+  test('sparks fly along the blow', () => {
+    const blow = (target) => {
+      const { flip, aim } = run([damage()], { 1: target })[0].options
+      return [(flip ? -1 : 1) * Math.cos(aim), Math.sin(aim)].map(Math.round)
+    }
+    expect(blow(at(6, 5))).toEqual([1, 0])
+    expect(blow(at(4, 5))).toEqual([-1, 0])
+    expect(blow(at(5, 4)).map(Math.abs)).toEqual([0, 1])
+    expect(blow(at(5, 4))[1]).toBe(-1)
+    expect(blow(at(5, 6))[1]).toBe(1)
+  })
+
+  test('a monster hits away from itself', () => {
+    const { flip } = run([damage({ source: 1, target: 'player' })], { 1: at(6, 5) })[0].options
+    expect(flip).toBe(true)
+  })
+
+  // 몬스터가 주인공 칸에 서면 때린 쪽이 없다. 바라보는 쪽으로 친다.
+  test('a target on the hero tile is hit the way the hero faces', () => {
+    const facing = (dir) => run([damage()], { 1: at(5, 5) }, { ...player, facing: dir })[0].options
+    expect(facing('left').flip).toBe(true)
+    expect(facing('right').flip).toBe(false)
+  })
+
+  // 겹친 몬스터 여덟을 한 번에 때리면 같은 자리의 불꽃 여덟이 하얀 덩어리가 된다.
+  test('monsters sharing a tile share one spark', () => {
+    const events = [1, 2, 3].map((target) => damage({ target, ability: 'whirlingSlash' }))
+    expect(run(events, { 1: at(6, 5), 2: at(6, 5), 3: at(6, 6) })).toHaveLength(2)
+  })
+
+  test('deaths on one tile share one poof, and keep the spark', () => {
+    const events = [1, 2].flatMap((target) => [damage({ target }), { type: 'death', target }])
+    expect(run(events, { 1: at(6, 5), 2: at(6, 5) }).map((s) => s.effect)).toEqual(['hit', 'poof'])
+  })
+
+  test('swing sparks wait for the blade', () => {
+    expect(run([damage({ ability: 'brutalSwing' })], { 1: at(6, 5) })[0].delay).toBeGreaterThan(0)
+    expect(run([damage()], { 1: at(6, 5) })[0].delay).toBe(0)
+  })
+
+  // 호의 중심이 내 칸이어야 판정(내 줄과 앞 1줄)과 겹친다. 자리는 몸의 왼쪽 위에서 잰 값이다.
+  test.each([['right', 1, 0], ['left', -1, 0], ['up', 0, -1], ['down', 0, 1]])('the swing faces %s', (facing, dx, dy) => {
+    const [spec] = run([{ type: 'cast', source: 'player', ability: 'brutalSwing' }], {}, { ...player, facing })
+    expect(spec).toMatchObject({ body: 'player', x: 8, y: 8 })
+    const side = spec.options.flip ? -1 : 1
+    expect(side * Math.cos(spec.options.angle)).toBeCloseTo(dx)
+    expect(side * Math.sin(spec.options.angle)).toBeCloseTo(dy)
+    expect(spec.options.radius * EFFECT_SCALE).toBeCloseTo(25)
+  })
+
+  // 반 바퀴 돌리면 위아래까지 뒤집혀 빛과 호의 도는 방향이 거꾸로 된다.
+  test('left is mirrored, not turned upside down', () => {
+    const [swing] = run([{ type: 'cast', source: 'player', ability: 'brutalSwing' }], {}, { ...player, facing: 'left' })
+    const [thrust] = run([damage({ ability: 'furiousThrust' })], { 1: at(4, 5) })
+    for (const { options } of [swing, thrust]) {
+      expect(options.flip).toBe(true)
+      expect(options.angle).toBeCloseTo(0)
+    }
+  })
+
+  test('every bleeding monster on a tile bleeds', () => {
+    const events = [1, 2].map((target) => damage({ target, ability: 'bleed' }))
+    expect(run(events, { 1: at(6, 5), 2: at(6, 5) })).toHaveLength(2)
+  })
+
+  test('the bleed follows its monster and stops', () => {
+    const [spec] = run([damage({ ability: 'bleed' })], { 1: at(6, 5) })
+    expect(spec.body).toBe(1)
+    expect(spec.stopAfter).toBeGreaterThan(0)
+  })
+})
+
+// 고리가 닫히는 순간(약 0.2초)에 피해가 들어가야 하므로 틱보다 2틱 먼저 돈다.
+describe('spinCue', () => {
+  test('no channel, no spin', () => {
+    expect(spinCue(null, 100)).toBe(null)
+  })
+
+  test('the cue comes two ticks before the damage', () => {
+    const channel = { ticksLeft: 2, nextTickTick: 57, connected: false }
+    expect(spinCue(channel, 54)).toBe(null)
+    expect(spinCue(channel, 55)).toBe(57)
+    expect(spinCue(channel, 56)).toBe(57)
+  })
+})

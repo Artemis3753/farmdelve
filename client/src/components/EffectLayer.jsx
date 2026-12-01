@@ -1,6 +1,6 @@
 // 전투 이펙트 층. 복도(DOM 칸) 위에 투명한 canvas 하나를 겹쳐 놓고, 규칙서가 남긴 사건(state.events)을
-// 보고 짧은 그림을 그린다: 떠오르는 숫자, 범위기의 번쩍임, 죽은 자리의 터짐. 맞은 몸의 번쩍임은 몸을
-// 그리는 SpriteLayer가 맡는다.
+// 보고 짧은 그림을 그린다: 스킬 이펙트(pixelfx)와 떠오르는 숫자. 어느 사건에 어느 이펙트인지는 skillEffects.js가
+// 정한다. 맞은 몸의 번쩍임은 몸을 그리는 SpriteLayer가 맡는다.
 //
 // 칸 자체(클릭·대상 테두리·범위 표시)는 그대로 DOM이 맡는다. 이 층은 pointer-events: none이라
 // 클릭이 아래 칸으로 그대로 내려간다 — 그림만 얹고 입력은 건드리지 않는다.
@@ -9,17 +9,57 @@
 // 알아도 무엇에 얼마나 맞았는지는 모르기 때문이다.
 
 import { useEffect, useRef } from 'react'
-import { inSwingArea, CORRIDOR_HEIGHT, CORRIDOR_LENGTH } from '../combat/rules.js'
+import { CORRIDOR_HEIGHT } from '../combat/rules.js'
 import { cameraLeft, slideAt } from '../motion.js'
+import { clearFrame, composite, createFrame, createFx } from '../pixelfx/core/index.js'
+import * as critHit from '../pixelfx/fx/impacts/crit-hit.js'
+import * as hitSpark from '../pixelfx/fx/impacts/hit-spark.js'
+import * as spinSlash from '../pixelfx/fx/melee/spin-slash.js'
+import * as swordSlash from '../pixelfx/fx/melee/sword-slash.js'
+import * as thrust from '../pixelfx/fx/melee/thrust.js'
+import * as poof from '../pixelfx/fx/spawn/poof.js'
+import * as bleeding from '../pixelfx/fx/status/bleeding.js'
+import { effectsFor, spinCue, spinEffect, EFFECT_SCALE } from '../skillEffects.js'
 import { FRAME_SIZE } from '../sprites.js'
+
+// skillEffects.js의 이름 → 원본. 묶음(import *)을 통째로 넘기지 않고 쓰는 것만 꺼내 담으면, 안 쓰는 원본의 캐릭터
+// 자세(act)가 번들에서 빠진다.
+const EFFECTS = {
+  thrust: { meta: thrust.meta, create: thrust.create },
+  slam: { meta: critHit.meta, create: critHit.create },
+  swing: { meta: swordSlash.meta, create: swordSlash.create },
+  spin: { meta: spinSlash.meta, create: spinSlash.create },
+  hit: { meta: hitSpark.meta, create: hitSpark.create },
+  poof: { meta: poof.meta, create: poof.create },
+  bleed: { meta: bleeding.meta, draw: bleeding.draw, drawBack: bleeding.drawBack },
+}
+
+// 출혈 이펙트는 몸의 윤곽에서 상처 자리를 찾는다. 원본은 사람 윤곽이라 몬스터 크기의 타원을 대신 넘긴다.
+const BLEED_BODY = ovalBody(22, 20)
+
+function ovalBody(w, h) {
+  const data = new Uint8Array(w * h)
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      const dx = (x + 0.5 - w / 2) / (w / 2)
+      const dy = (y + 0.5 - h / 2) / (h / 2)
+      if (dx * dx + dy * dy <= 1) data[y * w + x] = 1
+    }
+  }
+  return { mask: { w, h, data }, x: -w / 2, y: -h, w, h }
+}
+
+// 한 프레임에 흐를 수 있는 가장 긴 시간(초). 탭을 떠났다 오면 이펙트가 건너뛰지 않고 이어진다.
+const MAX_STEP = 0.05
+
+// 복도 위아래로 더 그리는 길이(아트 픽셀). 맨 윗줄·아랫줄의 이펙트가 복도 끝에서 잘리지 않게 한다.
+const MARGIN = FRAME_SIZE
 
 // 숫자 글꼴. HUD와 같은 픽셀 글꼴이다.
 const NUMBER_FONT = "'Galmuri11', monospace"
 
-// 이펙트 길이(밀리초). 틱이 0.1초라, 0.6초짜리 숫자는 6틱 동안 떠 있다 — 연타 중에도 숫자가 읽힐 만큼
+// 길이(밀리초). 틱이 0.1초라, 0.6초짜리 숫자는 6틱 동안 떠 있다 — 연타 중에도 숫자가 읽힐 만큼
 // 남고, 다음 숫자들이 쌓여 칸을 덮기 전에 사라지는 길이다.
-const SWING_MS = 250
-const BURST_MS = 400
 const NUMBER_MS = 600
 const PLAYER_DEATH_MS = 600
 
@@ -34,20 +74,16 @@ function numberSize(steps, scale) {
 // 색. 대상 테두리의 붉은색(#B4402F)·출혈 점(#E0162B)은 game.css와 같은 값을 쓴다 — 같은 뜻에 같은 색.
 // canvas는 CSS 변수를 직접 못 읽어서 여기 숫자로 적는다.
 const PLAYER_FLASH = '224, 22, 43'
-// Brutal Swing 범위 점선(.tile-swing)과 같은 보라. "이 칸들이 그 범위"라는 뜻을 이어 준다.
-const SWING_FLASH = '170, 59, 255'
-const BURST_COLOR = '180, 64, 47'
 const HIT_TEXT = '#FFFFFF'
 const PLAYER_HIT_TEXT = '#FF6B5A'
 // 출혈은 직접 맞힌 게 아니라 틱마다 새는 피해라, 흰 숫자보다 어두운 핏빛에 글자도 작게 해서 구분한다.
 const BLEED_TEXT = '#E0162B'
 const HEAL_TEXT = '#4ADE80'
 
-// 사건 하나 → 그릴 이펙트 0개 이상. 이펙트는 복도 좌표(x, y)와 시작 시각만 들고 있고, 화면 위치는
+// 사건 하나 → 떠오르는 숫자나 번쩍임 0개 이상. 이들은 복도 좌표(x, y)와 시작 시각만 들고 있고, 화면 위치는
 // 매 프레임 그때의 카메라로 계산한다(아래 draw). 그래야 이펙트가 도는 중에 카메라가 움직여도 이펙트가
 // 원래 칸에 붙어 있다.
-function effectsFor(event, start, positionOf, player) {
-
+function numbersFor(event, start, positionOf) {
   if (event.type === 'damage') {
     const pos = positionOf(event.target)
     if (!pos) return []
@@ -71,30 +107,8 @@ function effectsFor(event, start, positionOf, player) {
     return [{ kind: 'number', ...positionOf('player'), start, duration: NUMBER_MS, offset: 0, text: `+${event.amount}`, color: HEAL_TEXT, steps: 2 }]
   }
 
-  if (event.type === 'death') {
-    if (event.target === 'player') {
-      return [{ kind: 'flash', ...positionOf('player'), start, duration: PLAYER_DEATH_MS, color: PLAYER_FLASH }]
-    }
-    const pos = positionOf(event.target)
-    return pos ? [{ kind: 'burst', ...pos, start, duration: BURST_MS }] : []
-  }
-
-  // 시전 중에는 Brutal Swing만 그린다. 범위기라 "어디를 휘둘렀나"가 맞은 숫자만으로는 안 보이기
-  // 때문이다. 다른 스킬은 맞은 칸의 숫자가 이미 그 역할을 한다.
-  if (event.type === 'cast' && event.ability === 'brutalSwing') {
-    const cells = []
-    // 범위는 플레이어에게서 앞으로 2칸·옆으로 1칸까지라(rules.js SWING_ROWS·SWING_HALF_WIDTH) 주변
-    // 5 × 5만 훑으면 충분하다. 어느 칸인지는 inSwingArea가 정한다 — 점선 범위 표시와 같은 함수라
-    // 번쩍이는 칸과 실제로 맞는 칸이 어긋나지 않는다.
-    for (let dy = -2; dy <= 2; dy++) {
-      for (let dx = -2; dx <= 2; dx++) {
-        const x = player.x + dx
-        const y = player.y + dy
-        const inside = x >= 0 && x < CORRIDOR_LENGTH && y >= 0 && y < CORRIDOR_HEIGHT
-        if (inside && inSwingArea(player, x, y)) cells.push({ x, y })
-      }
-    }
-    return cells.map((c) => ({ kind: 'flash', ...c, start, duration: SWING_MS, color: SWING_FLASH, alpha: 0.35 }))
+  if (event.type === 'death' && event.target === 'player') {
+    return [{ kind: 'flash', ...positionOf('player'), start, duration: PLAYER_DEATH_MS, color: PLAYER_FLASH }]
   }
 
   return []
@@ -124,17 +138,22 @@ function spreadNumbers(effects) {
   return effects
 }
 
-function EffectLayer({ events, player, motionsRef, width, heroLeft, tile }) {
+function EffectLayer({ events, player, channel, tick, motionsRef, width, heroLeft, tile }) {
   const canvasRef = useRef(null)
   // 지금 도는 이펙트 목록. 그리기는 React 렌더가 아니라 requestAnimationFrame이 하므로, 바뀌어도
   // 화면을 다시 렌더할 필요가 없는 ref에 둔다.
   const effectsRef = useRef([])
+  // 지금 도는 스킬 이펙트 목록. 하나는 { spec, fx, wait }이고 wait는 시작까지 남은 시간(초)이다.
+  const skillsRef = useRef([])
+  // 마지막으로 돌린 고리의 번호(spinCue). 같은 고리를 렌더마다 다시 돌리지 않는다.
+  const lastSpinRef = useRef(null)
   // 마지막으로 이펙트를 만든 사건 번호. 키로 쓴 스킬의 사건은 다음 틱까지 state에 남아서, 그 사이
   // 다른 이유로 다시 렌더되면 같은 사건이 또 들어온다. 이 번호보다 큰 사건만 그려서 두 번 그리지 않는다.
   // "Try again"은 DungeonRun을 새로 만들어서 이 ref도 같이 -1로 돌아가고, 번호도 0부터 다시 센다.
   const lastSeqRef = useRef(-1)
 
   const height = CORRIDOR_HEIGHT * tile
+  const margin = (MARGIN * tile) / FRAME_SIZE
 
   // 새 사건 → 새 이펙트. ref를 고치는 일이라 렌더 중이 아니라 effect에서 한다(렌더는 몇 번이고 다시
   // 불릴 수 있어서, 렌더 중에 고치면 같은 일이 여러 번 일어날 수 있다).
@@ -149,14 +168,26 @@ function EffectLayer({ events, player, motionsRef, width, heroLeft, tile }) {
       return { x: x / tile, y: y / tile }
     }
 
-    const created = []
-    for (const event of events) {
-      if (event.seq <= lastSeqRef.current) continue
-      created.push(...effectsFor(event, now, positionOf, player))
-      lastSeqRef.current = event.seq
+    const fresh = events.filter((event) => event.seq > lastSeqRef.current)
+    if (fresh.length > 0) lastSeqRef.current = fresh.at(-1).seq
+
+    effectsRef.current.push(...spreadNumbers(fresh.flatMap((event) => numbersFor(event, now, positionOf))))
+
+    const artPositionOf = (id) => {
+      const pos = positionOf(id)
+      return pos && { x: pos.x * FRAME_SIZE, y: pos.y * FRAME_SIZE }
     }
-    effectsRef.current.push(...spreadNumbers(created))
-  }, [events, player, motionsRef, tile])
+    const specs = effectsFor(fresh, player, artPositionOf)
+    const cue = spinCue(channel, tick)
+    if (cue !== null && cue !== lastSpinRef.current) {
+      lastSpinRef.current = cue
+      specs.push(spinEffect())
+    }
+    for (const spec of specs) {
+      const options = { x: spec.x, y: spec.y, scale: EFFECT_SCALE, actor: BLEED_BODY, ...spec.options }
+      skillsRef.current.push({ spec, fx: createFx(EFFECTS[spec.effect], options), wait: spec.delay })
+    }
+  }, [events, player, channel, tick, motionsRef, tile])
 
   // canvas 크기와 그리기 루프.
   useEffect(() => {
@@ -167,19 +198,58 @@ function EffectLayer({ events, player, motionsRef, width, heroLeft, tile }) {
     // 그려져 글자가 흐려진다. 속 크기를 배율만큼 키우고, 그릴 때는 CSS 픽셀 단위로 그리게 배율을 건다.
     const dpr = window.devicePixelRatio || 1
     canvas.width = Math.round(width * dpr)
-    canvas.height = Math.round(height * dpr)
-
     const scale = tile / FRAME_SIZE
+    canvas.height = Math.round((height + margin * 2) * dpr)
+
+    // pixelfx는 작은 그림 한 장(아트 픽셀 하나가 화소 하나)에 그리고, 그것을 배율만큼 키워 canvas에 얹는다.
+    // 카메라가 픽셀 중간에 있을 때 가장자리가 비지 않게 가로로 한 화소 더 둔다.
+    const frame = createFrame(Math.ceil(width / scale) + 1, CORRIDOR_HEIGHT * FRAME_SIZE + MARGIN * 2, 0, -MARGIN)
+    const art = document.createElement('canvas')
+    art.width = frame.w
+    art.height = frame.h
+    const artCtx = art.getContext('2d')
+    const pixels = artCtx.createImageData(frame.w, frame.h)
+
+    // 스킬 이펙트를 dt초 흘리고 그린다.
+    function drawSkills(now, dt, camera) {
+      for (const skill of skillsRef.current) {
+        const { spec, fx } = skill
+        const step = Math.max(0, dt - skill.wait)
+        skill.wait = Math.max(0, skill.wait - dt)
+        if (step > 0) fx.update(step)
+        if (spec.stopAfter !== null && fx.t >= spec.stopAfter) fx.stop()
+        const motion = spec.body === null ? null : motionsRef.current.get(spec.body)
+        if (motion) {
+          const { x, y } = slideAt(motion.tile, now)
+          fx.options.x = x / scale + spec.x
+          fx.options.y = y / scale + spec.y
+        }
+      }
+      skillsRef.current = skillsRef.current.filter(({ fx }) => !fx.done())
+      if (skillsRef.current.length === 0) return
+
+      clearFrame(frame)
+      frame.ox = Math.floor(camera / scale)
+      for (const { fx, wait } of skillsRef.current) if (wait === 0) fx.draw(frame)
+      composite(frame, pixels.data, null)
+      artCtx.putImageData(pixels, 0, 0)
+      ctx.drawImage(art, frame.ox * scale - camera, -margin, frame.w * scale, frame.h * scale)
+    }
 
     let frameId
+    let last = performance.now()
     function draw(now) {
       // canvas 크기를 바꾸면 변환과 설정이 초기화되므로, 매 프레임 처음에 다시 건다.
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
-      // 나중에 픽셀 아트를 배율만큼 키워 그릴 때 뭉개지지 않게 한다. 지금 그리는 사각형·글자에는 영향이 없다.
+      // 원점을 복도의 왼쪽 위로 옮겨서, 아래 계산은 늘린 길이를 몰라도 된다.
+      ctx.setTransform(dpr, 0, 0, dpr, 0, margin * dpr)
+      // 픽셀 아트를 배율만큼 키워 그릴 때 뭉개지지 않게 한다.
       ctx.imageSmoothingEnabled = false
-      ctx.clearRect(0, 0, width, height)
+      ctx.clearRect(0, -margin, width, height + margin * 2)
 
       const camera = cameraLeft(motionsRef.current, heroLeft, now, dpr)
+      // 숫자보다 먼저 그려서 숫자가 이펙트에 묻히지 않게 한다.
+      drawSkills(now, Math.min(MAX_STEP, Math.max(0, (now - last) / 1000)), camera)
+      last = now
       effectsRef.current = effectsRef.current.filter((e) => now - e.start < e.duration)
 
       for (const e of effectsRef.current) {
@@ -191,12 +261,6 @@ function EffectLayer({ events, player, motionsRef, width, heroLeft, tile }) {
         if (e.kind === 'flash') {
           ctx.fillStyle = `rgba(${e.color}, ${(e.alpha ?? 0.8) * (1 - t)})`
           ctx.fillRect(left, top, tile, tile)
-        } else if (e.kind === 'burst') {
-          // 칸 크기에서 1.6배까지 커지며 옅어지는 사각 테두리.
-          const size = tile * (1 + 0.6 * t)
-          ctx.strokeStyle = `rgba(${BURST_COLOR}, ${1 - t})`
-          ctx.lineWidth = scale
-          ctx.strokeRect(left + (tile - size) / 2, top + (tile - size) / 2, size, size)
         } else if (e.kind === 'number') {
           const size = numberSize(e.steps, scale)
           ctx.font = `700 ${size}px ${NUMBER_FONT}`
@@ -226,13 +290,13 @@ function EffectLayer({ events, player, motionsRef, width, heroLeft, tile }) {
     // 화면을 떠나면 루프를 끈다. 안 끄면 사라진 canvas에 계속 그리고, StrictMode의 "등록 → 정리 →
     // 다시 등록"에서 루프가 두 개가 된다.
     return () => cancelAnimationFrame(frameId)
-  }, [width, height, heroLeft, tile, motionsRef])
+  }, [width, height, margin, heroLeft, tile, motionsRef])
 
   return (
     <canvas
       ref={canvasRef}
       className="effect-layer"
-      style={{ width: `${width}px`, height: `${height}px` }}
+      style={{ top: `${-margin}px`, width: `${width}px`, height: `${height + margin * 2}px` }}
     />
   )
 }
