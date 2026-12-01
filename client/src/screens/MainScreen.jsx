@@ -8,7 +8,6 @@ import {
   nearMonument,
   spotOutside,
   stepInVillage,
-  DOORS,
   MONUMENT,
   VILLAGE_HEIGHT,
   VILLAGE_WIDTH,
@@ -21,8 +20,20 @@ import './home.css'
 // 마우스로 들어가는 길은 없다(J 결정 2026-11-30). 여기 보이는 밭은 들어가는 문이지 작업대가 아니다 —
 // 심고 거두는 일은 온실 안에서 한다(백로그 2026-08-26).
 
-// 배율을 정할 때 쓰는 마을 그림의 원래 크기(아트 px).
+// 걷는 격자의 원래 크기(아트 px).
 const VILLAGE_ART = { width: VILLAGE_WIDTH * FRAME_SIZE, height: VILLAGE_HEIGHT * FRAME_SIZE }
+
+// 마을 그림(art/Village.png)은 격자보다 크다. 창의 비율이 격자와 달라도 둘레에 숲이 이어지게 하려는 것이다.
+// margin은 격자의 왼쪽·위로 나간 폭(아트 px)이다.
+const PICTURE = { width: 544, height: 352, marginLeft: 128, marginTop: 96 }
+
+// 제목 간판의 왼쪽 위(아트 px, 격자 기준). 위쪽 여백이 모자란 창에서는 화면 안으로 내려온다. 그림 오른쪽에
+// 그림자 3px이 있어서 그림의 가운데가 간판의 가운데가 아니다 — 가운데 정렬하지 않고 왼쪽을 준다.
+const TITLE = { left: 97, top: -8 }
+
+// 배율을 정할 때는 격자의 위아래로 제목이 나간 만큼을 더 본다. 격자만 재면 세로가 딱 맞는 창에서 여백이 0이 되어
+// 제목이 기념비를 덮고 개울이 사라진다.
+const FIT_ART = { width: VILLAGE_ART.width, height: VILLAGE_ART.height - 2 * TITLE.top }
 
 // 한 칸을 걷는 시간. 던전(0.4초)보다 빠르다 — 마을에는 피할 것이 없어서 느리면 기다리는 시간이 될 뿐이다.
 const STEP_MS = 180
@@ -145,7 +156,7 @@ function MainScreen({ enterError, lastDoor, onEnter }) {
   }, [])
 
   // 화면 배치(px). 창이 ×3 마을보다 작으면 마을 크기를 지키고 스크롤한다.
-  const { scale, width, height } = useScale(VILLAGE_ART)
+  const { scale, width, height } = useScale(FIT_ART)
   const tile = FRAME_SIZE * scale
   const stageWidth = Math.max(width, VILLAGE_ART.width * scale)
   const stageHeight = Math.max(height, VILLAGE_ART.height * scale)
@@ -157,31 +168,29 @@ function MainScreen({ enterError, lastDoor, onEnter }) {
 
   return (
     <div className="screen main-screen">
-      {/* 마을 둘레는 숲이다. 숲 한 칸(나무 한 그루)이 마을의 변에 맞게 배경의 시작점을 마을에 둔다. */}
       <div
         className="main-stage"
         style={{
           '--scale': scale,
           width: stageWidth,
           height: stageHeight,
-          backgroundPosition: `${villageLeft}px ${villageTop}px`,
+          backgroundSize: `${PICTURE.width * scale}px ${PICTURE.height * scale}px`,
+          backgroundPosition: `${villageLeft - PICTURE.marginLeft * scale}px ${villageTop - PICTURE.marginTop * scale}px`,
         }}
       >
-        <h1 className="panel main-title">FarmDelve</h1>
+        <h1
+          className="main-title"
+          style={{
+            left: villageLeft + TITLE.left * scale,
+            top: Math.max(villageTop + TITLE.top * scale, 0),
+          }}
+        >
+          <img src="/art/VillageTitle.png" alt="FarmDelve" />
+        </h1>
 
         <div className="main-grid" style={{ left: villageLeft, top: villageTop }}>
           {/* 던전 입장이 실패했을 때만 보인다. 문구는 App이 만들어 넘긴다. */}
           {enterError && <p className="panel main-error">{enterError}</p>}
-
-          {DOORS.map((door) => (
-            <span
-              key={door.id}
-              className="panel door-label"
-              style={{ left: (door.x + 0.5) * tile, top: (door.y + 1) * tile + 2 }}
-            >
-              {door.label}
-            </span>
-          ))}
 
           {/* 캐릭터. 그림이 칸보다 커서 발을 칸 바닥에 맞추고 머리가 위로 나간다. */}
           <div
@@ -196,10 +205,16 @@ function MainScreen({ enterError, lastDoor, onEnter }) {
             }}
           />
 
-          {/* 문과 달리 이름표가 위에 있다. 기념비는 아래 칸에 서서 읽으므로 아래에 두면 몸이 가린다. */}
+          {/* 건물 이름은 그림에 있지만 이것은 E가 붙었다 떨어지므로 글자로 둔다. 받침돌 위에 놓는다 — 더 아래면
+              읽으려고 선 몸이 가리고, 더 위면 제목 간판과 겹친다. */}
           <span
-            className="panel monument-label"
-            style={{ left: (MONUMENT.x + MONUMENT.width / 2) * tile, top: MONUMENT.y * tile + 2 * scale }}
+            className="monument-label"
+            style={{
+              left: (MONUMENT.x + MONUMENT.width / 2) * tile,
+              top: (MONUMENT.y + MONUMENT.height) * tile - 5 * scale,
+              // 그림에 박힌 간판처럼 배율을 따라 커진다. 12px의 배수에서만 픽셀이 또렷하다.
+              fontSize: 12 * Math.max(2, Math.floor(scale / 2)),
+            }}
           >
             {canOpenBoard && <kbd className="main-key">E</kbd>}
             Leaderboard

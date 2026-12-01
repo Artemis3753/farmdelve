@@ -12,56 +12,110 @@
   clip-path: none;
 }
 
+/* 그림의 크기와 자리는 배율에서 나오므로 MainScreen이 준다. 그림보다 큰 창은 그림 가장자리와 같은 색으로 잇는다. */
 .main-stage {
   position: relative;
   overflow: clip;
-  background: url(/art/sprites/Forest.png) 0 0 / calc(32px * var(--scale));
+  background: #20352c url(/art/Village.png) no-repeat;
   image-rendering: pixelated;
 }
 
+/* 걷는 격자. 아트 px로 18×10칸, 칸 16px. */
 .main-grid {
   position: absolute;
   width: calc(288px * var(--scale));
   height: calc(160px * var(--scale));
-  background-size: 100% 100%;
 }
 
 .main-screen .main-title {
   position: absolute;
   z-index: 2;
-  left: 20px;
-  top: 16px;
   margin: 0;
-  padding: 2px 8px;
-  font: 700 36px/34px 'Galmuri11', monospace;
+}
+
+.main-title img {
+  display: block;
+  width: calc(97px * var(--scale));
+  image-rendering: pixelated;
+}
+
+/* 제목 간판의 아랫변(격자 기준 11px) 아래에서 시작한다. */
+.main-error,
+.main-board {
+  top: calc(13px * var(--scale));
 }
 
 .main-error {
+  z-index: 3;
   font-size: 24px;
 }
 
-.door-label,
+/* 그림에 박힌 건물 간판과 같은 나무색. 테두리는 그림의 픽셀 하나 굵기다. */
 .monument-label {
-  padding: 0 4px;
-  font-size: 24px;
-  line-height: 22px;
+  position: absolute;
+  translate: -50% -100%;
+  padding: 3px 10px;
+  border: var(--px) solid #935a3e;
+  background: #4a2a34;
+  box-shadow: 0 0 0 var(--px) #1d1428;
+  color: #fff3d6;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  --px: calc(1px * var(--scale));
 }
 
+/* 어두운 간판 위라 순위판과 반대로 밝다. */
+.monument-label .main-key {
+  background: #ffd9a0;
+  color: #3b2420;
+}
+
+/* 캐릭터. 시트(64×80)를 배율만큼 키우고, 열(방향)은 x, 행(걷기 프레임)은 y로 고른다. left·top이 바뀌면
+   미끄러진다(시간은 걸음 간격에서 나오므로 MainScreen이 style로 준다). 몸이 ::after인 것은 발밑 그림자를 몸
+   뒤에 깔기 위해서다. 이름표보다 앞에 그린다. */
 .avatar {
+  position: absolute;
+  z-index: 1;
   width: calc(16px * var(--scale));
   height: calc(20px * var(--scale));
-  background-size: calc(64px * var(--scale)) calc(80px * var(--scale));
+  transition: left linear, top linear;
 }
 
-.avatar[data-facing='up'] { background-position-x: calc(-16px * var(--scale)); }
-.avatar[data-facing='left'] { background-position-x: calc(-32px * var(--scale)); }
-.avatar[data-facing='right'] { background-position-x: calc(-48px * var(--scale)); }
-
-/* game.css의 avatar-walk는 48px 기준이라 이름을 갈아끼운다. */
-.avatar-walking {
-  animation-name: avatar-walk-scaled;
+/* 던전의 drawShadow와 같은 모양. 가로 10·12·10은 발이 좁은 마을 그림에서 넓어 보여 8·10·8이다. */
+.avatar::before {
+  content: '';
+  position: absolute;
+  left: calc(3px * var(--scale));
+  bottom: 0;
+  width: calc(10px * var(--scale));
+  height: calc(3px * var(--scale));
+  --px: calc(1px * var(--scale));
+  --shade: rgb(12 6 20 / 45%);
+  background:
+    linear-gradient(var(--shade) 0 0) var(--px) 0 / calc(8px * var(--scale)) var(--px) no-repeat,
+    linear-gradient(var(--shade) 0 0) 0 var(--px) / 100% var(--px) no-repeat,
+    linear-gradient(var(--shade) 0 0) var(--px) calc(2 * var(--px)) / calc(8px * var(--scale)) var(--px) no-repeat;
 }
 
-@keyframes avatar-walk-scaled {
+.avatar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: url(/art/sprites/Villager3WalkLegs.png) 0 0 / calc(64px * var(--scale)) calc(80px * var(--scale));
+  image-rendering: pixelated;
+}
+
+.avatar[data-facing='up']::after { background-position-x: calc(-16px * var(--scale)); }
+.avatar[data-facing='left']::after { background-position-x: calc(-32px * var(--scale)); }
+.avatar[data-facing='right']::after { background-position-x: calc(-48px * var(--scale)); }
+
+/* 걸음 시간은 .avatar의 style로 온다. */
+.avatar-walking::after {
+  animation: avatar-walk steps(4) infinite;
+  animation-duration: inherit;
+}
+
+@keyframes avatar-walk {
   to { background-position-y: calc(-80px * var(--scale)); }
 }
