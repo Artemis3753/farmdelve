@@ -44,24 +44,6 @@
   -webkit-font-smoothing: none;
 }
 
-/* 18×10칸, 칸 48px. 그림은 288×160을 정확히 3배로 키운다. */
-.main-grid {
-  position: relative;
-  width: 864px;
-  height: 480px;
-  background: url('/art/Village.png') 0 0 / 864px 480px;
-  image-rendering: pixelated;
-}
-
-.main-screen .main-title {
-  width: fit-content;
-  margin: 0 auto 6px;
-  padding: 4px 14px;
-  font: 700 24px/26px 'Galmuri11', monospace;
-  letter-spacing: 0;
-  color: #3b2420;
-}
-
 .main-error {
   position: absolute;
   left: 50%;
@@ -71,45 +53,6 @@
   z-index: 1;
   padding: 2px 10px;
   color: #a02c12;
-}
-
-/* 문과 기념비의 이름표. 기준점(left)이 가운데다. 기념비 것은 기준점 위로 올라간다. */
-.door-label,
-.monument-label {
-  position: absolute;
-  translate: -50% 0;
-  padding: 2px 10px;
-  font-weight: 700;
-  line-height: 15px;
-  white-space: nowrap;
-}
-
-.monument-label {
-  translate: -50% -100%;
-}
-
-/* 캐릭터. 시트(64×80)를 3배로 키우고, 열(방향)은 x, 행(걷기 프레임)은 y로 고른다. left·top이 바뀌면
-   미끄러진다(시간은 걸음 간격에서 나오므로 MainScreen이 style로 준다). 이름표보다 앞에 그려야 문 앞에서 가려지지 않는다. */
-.avatar {
-  position: absolute;
-  z-index: 1;
-  width: 48px;
-  height: 60px;
-  background: url('/art/sprites/Villager3WalkLegs.png') 0 0 / 192px 240px;
-  image-rendering: pixelated;
-  transition: left linear, top linear;
-}
-
-.avatar[data-facing='up'] { background-position-x: -48px; }
-.avatar[data-facing='left'] { background-position-x: -96px; }
-.avatar[data-facing='right'] { background-position-x: -144px; }
-
-.avatar-walking {
-  animation: avatar-walk steps(4) infinite;
-}
-
-@keyframes avatar-walk {
-  to { background-position-y: -240px; }
 }
 
 /* 누를 키. 나무판 안에서 눈에 띄도록 색을 뒤집는다. */

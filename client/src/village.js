@@ -23,10 +23,10 @@ export const BLOCKED = [
 
 // 문 칸. 건물 그림 안에 있어서 길을 지나가다 밟을 일이 없다.
 export const DOORS = [
-  { id: 'greenhouse', label: 'Greenhouse', x: 2, y: 3 },
-  { id: 'dungeon', label: 'Dungeon', x: 14, y: 3 },
-  { id: 'smithy', label: 'Smithy', x: 3, y: 8 },
-  { id: 'shelter', label: 'Shelter', x: 15, y: 8 },
+  { id: 'greenhouse', x: 2, y: 3 },
+  { id: 'dungeon', x: 14, y: 3 },
+  { id: 'smithy', x: 3, y: 8 },
+  { id: 'shelter', x: 15, y: 8 },
 ]
 
 // 순위를 보여 주는 기념비. Fellowship의 허브에도 같은 구실의 기념비(Monument of Legends)가 있다.

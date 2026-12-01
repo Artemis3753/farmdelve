@@ -20,14 +20,14 @@
   position: fixed;
   inset: 0;
   z-index: -1;
-  background: #16171d url(/art/Village.png) var(--bg-x) var(--bg-y) / 1728px 960px;
+  background: #16171d url(/art/Village.png) var(--bg-x) var(--bg-y) / 3264px 2112px no-repeat;
   image-rendering: pixelated;
   filter: brightness(0.42) saturate(0.75);
 }
 
-.building-greenhouse { --bg-x: 480px; --bg-y: 83px; }
-.building-shelter { --bg-x: -780px; --bg-y: -367px; }
-.building-smithy { --bg-x: 384px; --bg-y: -367px; }
+.building-greenhouse { --bg-x: -288px; --bg-y: -493px; }
+.building-shelter { --bg-x: -1548px; --bg-y: -943px; }
+.building-smithy { --bg-x: -384px; --bg-y: -943px; }
 
 .building-header {
   display: flex;
