@@ -1277,9 +1277,36 @@ Chosen by the author from two mockups (late afternoon; the other was dusk).
   1440×800 window drew at ×5 with no margin: the title covered the monument and the stream was gone.
   Some windows are one step smaller because of it (1440×800: ×5 to ×4, 2560×1300: ×8 to ×7).
 - **No smoke yet.** It should move, so it waits for the effects.
-- The three buildings' screens still use the picture, darkened, as their background until they are redrawn.
+- The Shelter and the Greenhouse still use the picture, darkened, as their background until they are redrawn.
+  The Smithy was redrawn on 2026-12-02.
 - Headless Chrome on an M1 (production build, fake API): about 60 fps standing, and no console errors. Not
   checked: other browsers, a Retina display, and walking frame rate.
+
+### The smithy (2026-12-02)
+
+Chosen by the author from two mockups (a counter facing the hearth; the other was a room seen from above).
+
+- **One picture of the room, separate pictures for what changes.** Tags, buttons, the arrow, the level
+  labels and the meter's fill are their own files, and all text is Galmuri. The picture (544×352) is
+  larger than the 360×200 layout so that other window shapes show more of the room.
+- **The scale counts the middle 344×172, not the 360×200 layout.** The edge of the layout is empty wall,
+  and counting it drew a 1440×707 window at ×3 instead of ×4.
+- **The fire is four frames and moves now**, because taking it out of a baked room later would mean drawing
+  the room again. Sparks and flickering light wait for the effects.
+- **A cost reads held/needed (`20/1`)**, the same order as `Rage 3/5`. It was needed/held before.
+- **The result appears where the stats are** and goes away when another piece is chosen.
+- **Only stats above zero are listed.** A hat used to read `Attack power 0`. None of these numbers is used
+  in combat yet.
+- **A success shows a pillar of light on the piece just upgraded** (the author's pick from two mockups), and
+  the piece flashes and its level hops. The light is added to what is under it; drawn normally, it looked
+  like fog. A failure has no effect yet.
+- **At +10 the piece moves to the glowing spot** and the meter reads `Max`; the cost trays are empty.
+- **The gear and the four upgrade materials have pixel icons** (`ItemIcon.jsx`). The other screens keep the
+  SVG icons until they are redrawn.
+- Button text is dark: cream on the orange was below 4.5:1.
+- Headless Chrome on an M1 (production build, fake API): about 60 fps, seven window sizes from 1280×650 to
+  2560×1300. Not checked: other browsers, a Retina display, and a real server. In a window taller than about
+  1060 px at ×3, flat color shows above and below the room.
 
 ### Starting a run (2026-12-01)
 
@@ -1397,7 +1424,8 @@ Stepping on the dungeon's door used to open the run at once, so the clock was al
   body was tried first and hid the hero.
 - **The target outline is blue**, like the target's bar in a stack. Red sank into the soil.
 - **The village and the three buildings follow the same look:** the village at a whole
-  multiple with forest around it (redrawn the same day, see *The village picture*), the buildings in wooden panels over a darkened village.
+  multiple with forest around it (redrawn the same day, see *The village picture*), the buildings in wooden panels over a darkened village
+  (the Smithy has its own room since 2026-12-02, see *The smithy*).
 - **Shelter: left click equips** (the author's choice). Right click needed a sentence on
   screen to be found.
 

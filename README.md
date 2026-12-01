@@ -249,7 +249,7 @@ the hero's hand is not in the pack: it was drawn with Claude Code, using the
 colors of the pack's sickle icon. The hero's legs were
 drawn the same way, in the colors of the hero's own sprite, and so were the straw
 hat, the dungeon's barn and the monsters' glowing eyes. The village on the main
-screen, the room with the tier doors and the fence were drawn with Claude Code too. The monsters are brighter than in the pack.
+screen, the room with the tier doors, the fence, the smithy and its item icons were drawn with Claude Code too. The monsters are brighter than in the pack.
 
 The skill effects are [pixelfx](https://github.com/patch-gg/pixelfx) by **Patch**
 and **Hugo Duprez**, under the [MIT License](client/src/pixelfx/LICENSE), copied
@@ -259,7 +259,7 @@ The font is [Galmuri11](https://github.com/quiple/galmuri)
 by **Lee Minseo**, under the
 [SIL Open Font License 1.1](client/public/fonts/LICENSE.txt).
 
-Item and gear icons come from [game-icons.net](https://game-icons.net),
+Item and gear icons outside the smithy come from [game-icons.net](https://game-icons.net),
 made by **Lorc**, **Delapouite**, **Lucas** and **Irongamer**, and licensed
 under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
 
