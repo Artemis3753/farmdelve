@@ -18,7 +18,7 @@ import { TIME_SCALE } from '../config.js';
 // 서비스들과 "모든 쿼리에 모양을 적는다"는 규칙을 하나로 맞추는 것도 있다.
 //
 // 타입의 근거는 schema.sql이다. 숫자 열은 전부 INTEGER, 글자 열은 TEXT라
-// number와 string뿐이고, INTERVAL 두 개는 아래에서 ::float8로 바꿔 받아 number다.
+// number와 string이고(is_boss만 boolean), INTERVAL 두 개는 아래에서 ::float8로 바꿔 받아 number다.
 // NULL을 허용하는 열이 하나도 없어서 | null도 없다.
 export async function getTemplates() {
   // 여덟 쿼리는 서로의 결과를 쓰지 않으므로 기다릴 이유가 없다. Promise.all이
@@ -134,10 +134,12 @@ export async function getTemplates() {
       armor: number;
       autoAttack: number;
       autoAttackSeconds: number;
+      isBoss: boolean;
     }>(
       `SELECT monster_template_id AS "monsterTemplateId", name, hp, armor,
               auto_attack AS "autoAttack",
-              EXTRACT(EPOCH FROM auto_attack_interval)::float8 AS "autoAttackSeconds"
+              EXTRACT(EPOCH FROM auto_attack_interval)::float8 AS "autoAttackSeconds",
+              is_boss AS "isBoss"
          FROM monster_template
         ORDER BY monster_template_id`,
     ),

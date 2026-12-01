@@ -345,7 +345,12 @@ CREATE TABLE monster_template (
   -- 계산할 일은 없다 — 전투는 클라이언트에서 돈다. 그래도 "기간이면 INTERVAL"
   -- 규칙 하나로 두는 편을 골랐다. 읽을 때는 EXTRACT(EPOCH FROM ...)::float8로 바꾼다.
   auto_attack_interval INTERVAL NOT NULL
-    CHECK (auto_attack_interval > INTERVAL '0 seconds')
+    CHECK (auto_attack_interval > INTERVAL '0 seconds'),
+
+  -- 보스인가(2026-12-02). 보스는 monster_pack에 행이 없다 — 어디에 나오는가가 "마지막 몬스터가 죽은
+  -- 자리"라는 규칙이라 저장할 위치가 없다. 던전이 둘이 되면 어느 던전의 보스인지 알 수 없으므로 그때는
+  -- dungeon_template이 보스를 FK로 가리키게 바꾼다.
+  is_boss BOOLEAN NOT NULL DEFAULT false
 );
 
 
