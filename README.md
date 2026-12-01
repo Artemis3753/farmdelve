@@ -246,7 +246,8 @@ wooden frames, the skill icons, the HP bars, the sound effects and the music com
 the hero's hand is not in the pack: it was drawn with Claude Code, using the
 colors of the pack's sickle icon. The hero's legs were
 drawn the same way, in the colors of the hero's own sprite, and so were the straw
-hat and the dungeon's barn.
+hat, the dungeon's barn and the monsters' glowing eyes. The monsters are brighter
+than in the pack.
 
 The skill effects are [pixelfx](https://github.com/patch-gg/pixelfx) by **Patch**
 and **Hugo Duprez**, under the [MIT License](client/src/pixelfx/LICENSE), copied

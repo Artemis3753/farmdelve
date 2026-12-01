@@ -1221,8 +1221,7 @@ by the same `bodyOffset` that places the drawing.
   light are dithered: plain ellipses showed as rings. The hero's column on screen never changes, so
   it is repainted only when the hero moves up or down.
 - **Every body has a contact shadow** (`drawShadow`), drawn before any body.
-- **No lines between tiles** (the author's choice). The cost is that distance is harder to count. If
-  that hurts in play, the fallback is a faint outline around the hero.
+- ~~**No lines between tiles** (the author's choice).~~ Replaced the same day, see *The plank floor*.
 - **At least 18 art pixels of wall are always on screen.** Height left over goes to the wall first. Before,
   it was split above and below, and a 1920×950 window showed 4 pixels of wall. The map scale is one
   step lower in some windows because of it (1920×950: ×6 to ×5) and unchanged at 1440×707 (×4).
@@ -1235,6 +1234,32 @@ by the same `bodyOffset` that places the drawing.
 - Measured in headless Chrome on an M1 (a production build with a fake API): 60 fps standing, walking
   and fighting at 1440×900, and standing at 1440×707, 1920×950 and 2560×1300. Not measured: other
   machines and a Retina display.
+
+### The plank floor (2026-12-01)
+
+Chosen by the author from two mockups; the other marked the hero's surroundings with faint crosses.
+
+- **A row of boards is one tile tall, and every seam is on a tile's edge**, so distance can be counted
+  anywhere on screen without outlining each tile. Where a long board has no seam, a short notch and a
+  pair of nails mark the edge. The cost: from far away the notches read as a dotted grid (accepted).
+- **Any two chunks still join.** At a chunk's edge six of the nine rows of boards run on into the next
+  chunk and three end there. Ending all nine would draw a line across the floor every ten tiles.
+- **The ruined wall became a broken door with moonlight.**
+- **A monster away from the lantern stands in a pool of pale light and its eyes glow** (`drawPool`,
+  the `*Eyes.png` sheets). The light layer lies below the bodies, so no monster was ever darkened; the
+  guess is that their black outlines were lost against the dark floor. Both fade in with the darkness
+  under the monster, because switching them on at one distance would blink while walking.
+- **One formula for the lantern** (`darknessAt` in `light.js`). Floor and monsters read the same one, so
+  a change to the lantern's size cannot leave eyes glowing on a lit floor.
+- **Eyes are a second sheet, not a table of coordinates.** The frames match the body's, and a table
+  would be up to 64 entries. A frame seen from behind has none.
+- **The four monster sheets are drawn brighter** (×1.14 + 8 per channel, black outlines to dark violet).
+  Of the four monsters placed in the mockup, the weakest contrast was the Field Rat beside the hero, in
+  the middle of the lantern's light. On the new floor its brightness against the floor around it went
+  from 1.12 to 1.28 with the skill outlines drawn, and from 1.25 to 1.43 without (the window chunk).
+  Measured on the art with a model of the light, not on a screen capture.
+- Headless Chrome on an M1 (production build, fake API, 1440×800): 60 fps standing, walking and beside five
+  rats. Not checked: overlapping pools add up, so a stack of monsters far from the hero would be brighter.
 
 ### Skill effects (2026-12-01)
 
