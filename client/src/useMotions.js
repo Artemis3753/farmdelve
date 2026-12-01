@@ -4,9 +4,9 @@ import { cameraLeft, followAll, slideAt, snap } from './motion.js'
 // 몸들의 움직임 표를 상태에 맞춰 두고, DOM으로 그린 것(바닥 격자, 체력 막대, 클릭 영역)을 매 프레임 같은
 // 자리로 민다. canvas 두 장은 돌려받은 motionsRef를 직접 읽는다.
 //
-// corridorRef는 격자, forestRef는 복도 바깥의 숲이다. heroLeft는 화면에서 주인공 칸의 왼쪽 끝(px), leftColumns는
+// corridorRef는 격자, barnRef는 헛간 그림이다. heroLeft는 화면에서 주인공 칸의 왼쪽 끝(px), leftColumns는
 // 격자가 주인공 왼쪽에 그려 둔 칸 수다.
-export function useMotions({ player, monsters, corridorRef, forestRef, heroLeft, leftColumns, step }) {
+export function useMotions({ player, monsters, corridorRef, barnRef, heroLeft, leftColumns, step }) {
   const motionsRef = useRef(new Map())
   // 격자의 맨 왼쪽 칸은 지금 상태의 player.x에 맞춰 그려져 있다. 그 값을 루프가 읽게 건넨다.
   const gridLeftRef = useRef(0)
@@ -27,7 +27,7 @@ export function useMotions({ player, monsters, corridorRef, forestRef, heroLeft,
 
   useLayoutEffect(() => {
     const corridor = corridorRef.current
-    const forest = forestRef.current
+    const barn = barnRef.current
 
     function place(now) {
       const dpr = window.devicePixelRatio || 1
@@ -37,8 +37,8 @@ export function useMotions({ player, monsters, corridorRef, forestRef, heroLeft,
       // transform이 아니라 left로 민다. transform을 주면 격자가 따로 쌓이는 층(stacking context)이 되어, 안의
       // 체력 막대가 z-index와 상관없이 몸 canvas 아래로 깔린다.
       corridor.style.left = `${gridLeftRef.current * step - camera}px`
-      // 숲도 복도와 같이 흐른다. 변수를 숲에만 거는 것은, 위쪽에 걸면 매 프레임 칸 수백 개의 스타일을 다시 계산한다.
-      forest.style.setProperty('--camera', `${-camera}px`)
+      // 헛간은 안에 z-index를 겨룰 것이 없어서 transform으로 민다. 다시 그리지 않고 옮기기만 하므로 더 싸다.
+      barn.style.transform = `translateX(${-camera}px)`
 
       // 막대와 클릭 영역은 규칙의 칸 안에 있으므로, 그려진 자리와의 차이만큼 민다. 매 프레임 다시 찾는 것은
       // 몬스터가 칸을 옮기면 React가 그 요소를 새로 만들기 때문이다.
@@ -60,7 +60,7 @@ export function useMotions({ player, monsters, corridorRef, forestRef, heroLeft,
       frameId = requestAnimationFrame(loop)
     })
     return () => cancelAnimationFrame(frameId)
-  }, [corridorRef, forestRef, heroLeft, step])
+  }, [corridorRef, barnRef, heroLeft, step])
 
   return motionsRef
 }
