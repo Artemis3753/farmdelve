@@ -2368,3 +2368,77 @@ describe('combatReducer — spreading out (seam N)', () => {
     expect(cellsOf(runTicks(state, 4))[3]).toBe('6,5')
   })
 })
+
+
+// 울타리 문. 런이 시작되기 전에는 입구 세 칸(x 0~2) 안에서 걷기만 된다. 몬스터 1번 팩은 x = 10에 선다.
+function closedGate(packs = [{ packNumber: 1, monsterTemplateId: 1, amount: 1 }]) {
+  return createInitialState(MONSTERS, packs, false)
+}
+
+describe('combatReducer — the gate before a run starts (seam O)', () => {
+  test('O1: pushing against the closed gate only turns the body', () => {
+    const state = { ...closedGate(), player: { x: 2, y: 4, facing: 'down' } }
+    expect(combatReducer(state, { type: 'moveStart', direction: 'right' }).player).toEqual({
+      x: 2, y: 4, facing: 'right',
+    })
+  })
+
+  test('O2: behind the closed gate the player walks the three columns and every row', () => {
+    const right = runTicks(combatReducer(closedGate(), { type: 'moveStart', direction: 'right' }), 40)
+    expect(right.player).toEqual({ x: 2, y: 4, facing: 'right' })
+    // 키를 떼면 문 뒤에서도 멈춘다.
+    const released = combatReducer(right, { type: 'moveStop', direction: 'right' })
+    expect(released.heldDirections).toEqual([])
+
+    const up = runTicks(combatReducer(closedGate(), { type: 'moveStart', direction: 'up' }), 40)
+    expect(up.player).toEqual({ x: 0, y: 0, facing: 'up' })
+
+    const down = runTicks(combatReducer(closedGate(), { type: 'moveStart', direction: 'down' }), 40)
+    expect(down.player).toEqual({ x: 0, y: 8, facing: 'down' })
+  })
+
+  test('O3: skills do nothing behind the closed gate, cooldowns included', () => {
+    // 분노 50과 대상을 직접 넣어, 문이 아니면 여섯 스킬이 모두 나갈 상황을 만든다.
+    const state = {
+      ...closedGate(), rage: 50, targetId: 0, player: { x: 2, y: 4, facing: 'right' },
+      monsters: closedGate().monsters.map((m) => ({ ...m, x: 3 })),
+    }
+    const skills = [
+      'furiousThrust', 'brutalSwing', 'overheadSlam', 'whirlingSlash', 'marketPriceRage', 'tilling',
+    ]
+    for (const skill of skills) expect(combatReducer(state, { type: 'useSkill', skill })).toBe(state)
+  })
+
+  test('O4: no target can be picked behind the closed gate, by click or by Tab', () => {
+    // 문이 아니면 Tab으로 잡힐 만큼 가까이 세운다.
+    const state = { ...closedGate(), monsters: closedGate().monsters.map((m) => ({ ...m, x: 3 })) }
+    expect(combatReducer({ ...state, gateOpen: true }, { type: 'cycleTarget' }).targetId).toBe(0)
+    expect(combatReducer(state, { type: 'selectTarget', monsterId: 0 })).toBe(state)
+    expect(combatReducer(state, { type: 'cycleTarget' })).toBe(state)
+  })
+
+  test('O5: after openGate the player walks past it and skills go off', () => {
+    const open = combatReducer(
+      { ...closedGate(), player: { x: 2, y: 4, facing: 'right' } },
+      { type: 'openGate' },
+    )
+    expect(combatReducer(open, { type: 'moveStart', direction: 'right' }).player.x).toBe(3)
+    // 30초 쿨이 돌기 시작하면 켜진 것이다.
+    const raged = combatReducer(open, { type: 'useSkill', skill: 'marketPriceRage' })
+    expect(raged.marketPriceRage.readyTick).toBeGreaterThan(0)
+    expect(combatReducer(open, { type: 'selectTarget', monsterId: 0 }).targetId).toBe(0)
+  })
+
+  test('O6: openGate keeps the spot, and a direction still held walks on the next tick', () => {
+    const waiting = runTicks(combatReducer(closedGate(), { type: 'moveStart', direction: 'right' }), 40)
+    const open = combatReducer(waiting, { type: 'openGate' })
+    expect(open.player).toEqual({ x: 2, y: 4, facing: 'right' })
+    expect(runTicks(open, 1).player.x).toBe(3)
+  })
+
+  test('O7: waiting a minute at the closed gate pulls nothing and costs no health', () => {
+    const state = runTicks({ ...closedGate(), player: { x: 2, y: 4, facing: 'right' } }, 600)
+    expect(state.monsters.every((m) => !m.aggro)).toBe(true)
+    expect(state.playerHp).toBe(state.playerMaxHp)
+  })
+})
