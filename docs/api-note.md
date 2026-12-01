@@ -81,7 +81,7 @@ body  none
 
 ```
 body  none
-200   { stacks, gear, upgrades, crops, recipes, monsters, packs }
+200   { stacks, gear, upgrades, crops, recipes, monsters, packs, tiers }
 500   internal_error
 ```
 
@@ -96,6 +96,10 @@ body  none
 >
 > `packs` is one flat row per monster type per pack, like every other list
 > here; grouping by pack is the client's job.
+>
+> `tiers` is `tier`, `timeLimitSeconds`, `rewardGold`, `rewardCrestStackTemplateId`
+> and `rewardCrestAmount` for each of the ten tiers. The start confirmation shows
+> them before `POST /api/dungeon/enter`, because that request starts the clock.
 
 ### `GET /api/player`
 

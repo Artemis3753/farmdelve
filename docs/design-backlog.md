@@ -1281,6 +1281,39 @@ Chosen by the author from two mockups (late afternoon; the other was dusk).
 - Headless Chrome on an M1 (production build, fake API): about 60 fps standing, and no console errors. Not
   checked: other browsers, a Retina display, and walking frame rate.
 
+### Starting a run (2026-12-01)
+
+Stepping on the dungeon's door used to open the run at once, so the clock was already running on arrival.
+
+- **A room with one door per tier, then a confirmation** (the author's design). Walking into the tier 1
+  door shows its time limit and rewards with Start and Cancel. Tiers 2–10 are closed (`OPEN_TIERS`),
+  because combat does not apply the 8% tier scaling yet: an open tier 2 would be tier 1 again.
+- **Start leads to the corridor, behind a fence, for a count of three.** WoW works the same way: the
+  keystone is activated inside the dungeon, a wall stands for ten seconds, and the timer starts when it
+  falls. Ten seconds is for a party to get ready; three is enough to move a hand to the keys.
+  How Fellowship starts a run was searched for and not found.
+- **The run is opened on the server after the count, not before.** The leaderboard times a run from the
+  server's `start_time`, so opening first would put the three seconds into every record. The fence
+  falls and the timer starts when the response arrives.
+- **Behind the fence the player only walks** (`gateOpen`, `GATE_X`). Were skills allowed, pressing a
+  cooldown early so that it is ready sooner would be the best opening.
+- **Try again and Run again start at once.** Pressing them is the confirmation.
+- **A run that cannot be opened returns to the room with the reason**, instead of to the village.
+- **Accepted: waiting at the fence starts up to 0.8 seconds ahead** (two steps). Earlier leaderboard
+  times were kept.
+- **React's key is the attempt, not the run id.** The first run has no id until the fence falls, and a
+  key that changed then would put the player back at the start. On a retry the run and the attempt
+  change together; otherwise the cleared screen would hold the new run and report it cleared.
+- **The walking loop of the village moved to `useWalk`**, which both rooms use.
+- **The room is one picture (`Hall.png`, 400×176) and the doors are separate sprites**, because a door
+  changes with `OPEN_TIERS` and a picture cannot. The picture's border is the dungeon's background
+  color, so a larger window shows no seam; a smaller one cuts off part of the side walls.
+- **The light is drawn into the room**, unlike the dungeon's: its lanterns hang on the posts, so no light
+  moves. Door 1, the only open one, is the brightest.
+- **The fence (`barn/gate.png`) is one image cut per row**, so it scrolls with the grid.
+- **Known weak points:** every locked door is the same sprite, so doors 8–10 are as bright as door 2
+  while the wall around them darkens; the hero's dark hair and legs blend into the open door.
+
 ### Skill effects (2026-12-01)
 
 - **pixelfx's own effects at 60% of their shape, with pixels the size of a monster's**

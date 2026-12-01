@@ -1,0 +1,117 @@
+import { useEffect, useRef, useState } from 'react'
+import Avatar from '../components/Avatar.jsx'
+import StartPanel from '../components/StartPanel.jsx'
+import { WALL_HEIGHT } from '../barn.js'
+import {
+  isHallExit,
+  spotInFront,
+  stepInHall,
+  tierDoorAt,
+  HALL_HEIGHT,
+  HALL_START,
+  HALL_WIDTH,
+  OPEN_TIERS,
+  TIER_DOORS,
+} from '../hall.js'
+import { FRAME_SIZE } from '../sprites.js'
+import { useScale } from '../useScale.js'
+import { STEP_MS, useWalk } from '../useWalk.js'
+import './hall.css'
+
+// 단수 방. 문마다 단수 하나이고, 열린 문에 걸어 들어가면 시작을 확인한다. 여기서는 서버에 런이 없다 — 시간은
+// 복도의 카운트다운이 끝나고서야 흐른다.
+
+// 문이 있는 줄(y = 0)은 벽 그림의 맨 아래 한 칸이다. 벽의 나머지가 격자 위로 나간다.
+const WALL_ABOVE = WALL_HEIGHT - FRAME_SIZE
+
+// 방 그림(art/Hall.png)은 격자보다 크다. margin은 격자의 왼쪽·위로 나간 폭(아트 px)이다. 가장자리가 던전 배경색이라
+// 창이 더 커도 이음매가 없고, 작은 창에서는 옆 벽이 조금 잘린다.
+const PICTURE = { width: 400, height: 176, marginLeft: 32, marginTop: 64 }
+
+const HALL_ART = { width: HALL_WIDTH * FRAME_SIZE, height: WALL_ABOVE + HALL_HEIGHT * FRAME_SIZE }
+
+// fromTier는 방금 물러난 문의 단수(없으면 null), error는 런을 열지 못한 이유다.
+function DungeonHall({ templates, fromTier, error, onStart, onLeave }) {
+  // 확인을 기다리는 단수. 문 칸에 서 있는 동안만 값이 있다.
+  const [askedTier, setAskedTier] = useState(null)
+  const timerRef = useRef(null)
+  useEffect(() => () => clearTimeout(timerRef.current), [])
+
+  const { player, walking, resume } = useWalk({
+    start: () => (fromTier === null ? HALL_START : spotInFront(fromTier)),
+    step: (from, direction) => stepInHall(from, direction),
+    onStep: ({ x, y }) => {
+      const tier = tierDoorAt(x, y)
+      const leaving = isHallExit(x, y)
+      if (tier === null && !leaving) return false
+      // 문까지 걸어 들어가는 모습이 보이도록 한 걸음을 기다린다.
+      timerRef.current = setTimeout(() => {
+        if (leaving) onLeave()
+        else setAskedTier(tier)
+      }, STEP_MS)
+      return true
+    },
+  })
+
+  function handleCancel() {
+    resume(spotInFront(askedTier))
+    setAskedTier(null)
+  }
+
+  const { scale, width, height } = useScale(HALL_ART)
+  const tile = FRAME_SIZE * scale
+  const stageWidth = Math.max(width, HALL_ART.width * scale)
+  const stageHeight = Math.max(height, HALL_ART.height * scale)
+  const left = Math.floor((stageWidth - HALL_ART.width * scale) / 2)
+  const top = Math.floor((stageHeight - HALL_ART.height * scale) / 2) + WALL_ABOVE * scale
+
+  return (
+    <div className="dungeon">
+      <div className="dungeon-stage" style={{ '--scale': scale, width: stageWidth, height: stageHeight }}>
+        <div
+          className="hall"
+          style={{ left, top, width: HALL_WIDTH * tile, height: HALL_HEIGHT * tile }}
+        >
+          <img
+            className="hall-room"
+            src="/art/Hall.png"
+            alt=""
+            style={{
+              left: -PICTURE.marginLeft * scale,
+              top: -PICTURE.marginTop * scale,
+              width: PICTURE.width * scale,
+              height: PICTURE.height * scale,
+            }}
+          />
+          {TIER_DOORS.map(({ tier, x, y }) => (
+            <div
+              key={tier}
+              className={tier <= OPEN_TIERS ? 'hall-door' : 'hall-door hall-door-locked'}
+              style={{ left: x * tile, top: y * tile }}
+            >
+              {/* 문패 안쪽(7px)에 들어가는 크기. 12px의 배수에서만 픽셀이 또렷하다. */}
+              <span className="hall-door-number" style={{ fontSize: 12 * Math.max(2, Math.floor(scale / 2)) }}>
+                {tier}
+              </span>
+            </div>
+          ))}
+          <Avatar player={player} walking={walking} scale={scale} />
+          {error && <p className="hall-error overtime">{error}</p>}
+        </div>
+
+        {askedTier !== null && (
+          <div className="run-result-place hall-panel-place">
+            <StartPanel
+              tier={templates.tiers.find((t) => t.tier === askedTier)}
+              stacks={templates.stacks}
+              onStart={() => onStart(askedTier)}
+              onCancel={handleCancel}
+            />
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+export default DungeonHall

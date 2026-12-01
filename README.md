@@ -35,7 +35,9 @@ The dungeon screen runs combat in the browser. Arrow keys or WASD move one
 tile at a time, monster packs aggro and chase, both sides auto-attack, and
 four skills share a global cooldown: two build Rage, two spend it, and one of
 the spenders leaves a bleed. Two more are cooldowns off the global cooldown:
-one raises all damage, the other marks a patch of ground where enemies take more. Entering opens a run on the server, and a
+one raises all damage, the other marks a patch of ground where enemies take more. The dungeon's door leads to a room with
+a door per tier, where only tier 1 is open. A start is confirmed there, and
+after a three-second count behind a fence the server opens a run and a
 panel counts down the time limit and the kills. Killing the last monster
 reports the clear, and the server pays gold and Seed Crests that the smithy
 can spend. The first full 22-monster run played by hand cleared in 2:57,
@@ -165,7 +167,7 @@ Settings, rebuild and teardown steps are in
 | Method | Path | |
 |---|---|---|
 | `GET` | `/api/health` | database reachable? |
-| `GET` | `/api/templates` | static data — item names, crops, recipes, upgrade costs. Fetched once |
+| `GET` | `/api/templates` | static data — item names, crops, recipes, upgrade costs, dungeon tiers. Fetched once |
 | `POST` | `/api/guest` | creates a guest player and sets its cookie |
 | `GET` | `/api/player` | everything that changes — gold, stacks, gear, plots |
 | `POST` | `/api/gear/:gearInstanceId/upgrade` | rolls for `+1`. The roll is server-side |
@@ -247,7 +249,7 @@ the hero's hand is not in the pack: it was drawn with Claude Code, using the
 colors of the pack's sickle icon. The hero's legs were
 drawn the same way, in the colors of the hero's own sprite, and so were the straw
 hat, the dungeon's barn and the monsters' glowing eyes. The village on the main
-screen was drawn with Claude Code too. The monsters are brighter than in the pack.
+screen, the room with the tier doors and the fence were drawn with Claude Code too. The monsters are brighter than in the pack.
 
 The skill effects are [pixelfx](https://github.com/patch-gg/pixelfx) by **Patch**
 and **Hugo Duprez**, under the [MIT License](client/src/pixelfx/LICENSE), copied

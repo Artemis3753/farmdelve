@@ -569,6 +569,34 @@ rule first. The author has not reviewed them yet.
 Breakages added for this slice: 18, all caught. Two redundant checks (aggro, left or right side)
 could never be false and were removed instead of tested.
 
+### O. The gate before a run starts — `combatReducer`, `createInitialState`
+
+| # | Case | Why | Not covered |
+|---|---|---|---|
+| O1 | Pushing against the closed gate only turns the body | Same as the corridor's edge | — |
+| O2 | Behind it the player walks x 0–2 and every row, and stops on release | Walking is the one thing allowed | — |
+| O3 | Six skills do nothing, cooldowns included | A cooldown pressed early would be ready sooner | — |
+| O4 | No target by click or by Tab | — | — |
+| O5 | After `openGate` the player walks past it, skills go off and targets can be picked | — | — |
+| O6 | `openGate` keeps the spot, and a held direction walks on the next tick | The player is not sent back | — |
+| O7 | A minute at the gate pulls nothing and costs no health | The gate is outside the aggro radius | — |
+
+The author approved O1–O7 as G1–G7 and DH1–DH5 below as H1–H5; the letters were taken. O5 and O7 already
+passed before the gate existed. The mutation check added the release in O2, the near monster in O4, the
+walls between doors and the spot in front in DH2, and the columns in DH4.
+
+### DH. The tier hall — `hall.test.js`
+
+| # | Case | Why |
+|---|---|---|
+| DH1 | The tier 1 door and the exit can be walked to from the start | Nobody is locked in |
+| DH2 | Doors 2–10 and the walls between doors only turn the body | Closed tiers cannot be entered |
+| DH3 | `tierDoorAt` gives a tier on the ten door tiles and null elsewhere | — |
+| DH4 | Ten doors, tiers 1–10 once each, in their columns | — |
+| DH5 | With three open tiers doors 1–3 can be entered and 4 cannot | For when tiers are opened |
+
+Breakages added for both: 24, all caught. The server's `TT1` checks the `tiers` list of `/api/templates`.
+
 ## Movement rule change (2026-11-17)
 
 The author changed the rule from "the first step comes on the next tick" to "a key
@@ -1083,6 +1111,12 @@ the top row went past the corridor's edge. About 60 frames a second during a spi
 monsters, the slowest frame 34 ms; no console errors. Which event draws which effect, where and which way
 is tested in `skillEffects.test.js` (24 mutations, all caught). A kill was also seen at ×5 (1920 × 940, density 1).
 Not checked: many stacked monsters, real play.
+
+Starting a run (2026-12-01, headless Chrome against a mock API): the closed door, Cancel, Leave during the
+count, a start, a defeat with Try again, and a rejected `enter` behaved as designed at 1440 × 800. No run was
+opened before the count ended, and the development server's StrictMode opened one. After a clear, Run again
+opened a second run and only the first was reported cleared. The hall and its panel were seen at
+1440 × 707, 1920 × 950, 2560 × 1300 and 1100 × 700. No console errors. Not checked: other browsers.
 
 ## Not covered yet
 

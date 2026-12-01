@@ -19,6 +19,7 @@ import { FRAME_SIZE } from '../sprites.js'
 import { mergeStack } from '../stacks.js'
 import { useMotions } from '../useMotions.js'
 import { useScale } from '../useScale.js'
+import './hall.css'
 import {
   combatReducer,
   createInitialState,
@@ -28,6 +29,7 @@ import {
   COOLDOWN_SKILLS,
   CORRIDOR_HEIGHT,
   CORRIDOR_LENGTH,
+  GATE_X,
   GCD_TICKS,
   MELEE_RANGE,
   QUEUE_WINDOW_TICKS,
@@ -147,9 +149,13 @@ function HudBar({ className, ratio, extraRatio = 0, left, right }) {
   )
 }
 
+// 울타리 문이 열리기까지의 시간. WoW의 10초는 파티가 준비할 시간이고, 여기서는 손을 키보드로 옮길 틈이면 된다.
+const COUNTDOWN_MS = 3000
+
 // 한 번의 도전. 죽어서 다시 시작하면 이 컴포넌트를 통째로 새로 만든다(맨 아래 Dungeon).
-// run은 서버가 열어 준 런(App의 handleEnterDungeon)이고, 클리어를 알릴 때 runId를 쓴다.
-function DungeonRun({ templates, run, nickname, onLeave, onRetry, onPlayerChange }) {
+// run은 서버가 열어 준 런(App의 openRun)이고, 클리어를 알릴 때 runId를 쓴다. 기다렸다 시작하는 판은 카운트다운이
+// 끝날 때까지 null이다. tier는 /api/templates의 tiers 한 줄이다.
+function DungeonRun({ templates, run, tier, waits, nickname, onStart, onBack, onLeave, onRetry, onPlayerChange }) {
   // useReducer는 useState의 사촌이다. useState는 화면이 새 값을 직접 끼워 넣지만
   // (setNow(...)), useReducer는 "무슨 일이 일어났는지"만 알리고 다음 상태는
   // 규칙서 함수가 계산한다. 전투 상태는 한 틱에 여러 값이 같이 바뀌므로, 바꾸는
@@ -165,7 +171,7 @@ function DungeonRun({ templates, run, nickname, onLeave, onRetry, onPlayerChange
   const [state, dispatch] = useReducer(
     combatReducer,
     templates,
-    (t) => createInitialState(t.monsters, t.packs),
+    (t) => createInitialState(t.monsters, t.packs, !waits),
   )
 
   // 타이머의 시계(2026-11-27). 틱 수(state.tick)가 아니라 벽시계(Date.now)로 잰다 —
@@ -173,9 +179,34 @@ function DungeonRun({ templates, run, nickname, onLeave, onRetry, onPlayerChange
   // 리더보드와 시간 초과 판정은 서버 시계라, 틱으로 재면 화면과 서버가 어긋난다.
   //
   // 시작 시각을 서버의 startTime이 아니라 이 화면이 뜬 순간으로 잡는 이유: 내 컴퓨터 시계와 서버
-  // 시계는 몇 초씩 어긋날 수 있다. 이 화면은 enter 응답을 받자마자 뜨므로 차이는 응답이 오는 시간뿐이다.
-  const [startedAt] = useState(() => Date.now())
-  const [now, setNow] = useState(startedAt)
+  // 시계는 몇 초씩 어긋날 수 있다. enter 응답을 받은 순간(다시 하기는 화면이 뜬 순간)이라 차이는 응답이 오는
+  // 시간뿐이다. 문이 닫혀 있는 동안은 null이다.
+  const [openedAt] = useState(() => Date.now())
+  const [startedAt, setStartedAt] = useState(waits ? null : openedAt)
+  const [now, setNow] = useState(openedAt)
+  const countdownEndsAt = openedAt + COUNTDOWN_MS
+
+  // 카운트다운이 끝나면 서버에 런을 열고, 응답이 오면 문을 열고 타이머를 켠다. 먼저 열고 세면 세는 3초가 서버
+  // 기록에 들어간다.
+  //
+  // 개발 모드의 StrictMode가 effect를 두 번 돌려도 정리가 앞의 타이머를 지우므로 런은 하나만 열린다.
+  const onStartRef = useRef(onStart)
+  useEffect(() => {
+    onStartRef.current = onStart
+  })
+  useEffect(() => {
+    if (!waits) return
+
+    const id = setTimeout(async () => {
+      const opened = await onStartRef.current()
+      if (!opened) return
+      const at = Date.now()
+      setStartedAt(at)
+      setNow(at)
+      dispatch({ type: 'openGate' })
+    }, COUNTDOWN_MS)
+    return () => clearTimeout(id)
+  }, [waits])
 
   // 틱 타이머. 던전 화면이 떠 있는 동안 0.1초마다 "틱이 지났다"고 규칙서에 알린다.
   // 규칙서는 시간을 스스로 재지 않는다 — 이 알람이 울려야만 시간이 흐른다.
@@ -359,7 +390,7 @@ function DungeonRun({ templates, run, nickname, onLeave, onRetry, onPlayerChange
     reportClear()
     // runId와 onPlayerChange(App의 setPlayer)는 이 런 동안 바뀌지 않는다. 목록에 넣는 건 effect가
     // 읽는 값을 빠짐없이 적는 규칙 때문이고, 실제로 다시 돌게 만드는 건 cleared와 saveAttempt 둘이다.
-  }, [state.cleared, saveAttempt, run.runId, onPlayerChange])
+  }, [state.cleared, saveAttempt, run?.runId, onPlayerChange])
 
   // 실패를 지우면 아래 clearPending이 다시 참이 되어 버튼들이 응답이 올 때까지 막힌다. 그래서 Retry를
   // 두 번 눌러 요청이 겹치는 일도 없다.
@@ -369,8 +400,10 @@ function DungeonRun({ templates, run, nickname, onLeave, onRetry, onPlayerChange
   }
 
   // 오른쪽 위 패널의 숫자. 둘 다 이미 있는 값에서 계산하고 따로 담지 않는다 — 담으면 원래 값과 어긋날 수 있다.
-  // 남은 초는 서버가 enter 때 준 제한 시간(1단 300초)에서 흐른 시간을 뺀 값이다.
-  const remainingSeconds = run.timeLimitSeconds - (now - startedAt) / 1000
+  // 남은 초는 제한 시간(1단 300초)에서 흐른 시간을 뺀 값이다.
+  const remainingSeconds = tier.timeLimitSeconds - (startedAt === null ? 0 : (now - startedAt) / 1000)
+  // 카운트다운 숫자. 0 이하면 enter 응답을 기다리는 중이다.
+  const secondsToStart = Math.ceil((countdownEndsAt - now) / 1000)
   // 전체 마릿수는 규칙서가 몬스터를 세운 재료(팩 구성)와 같은 곳에서 센다. 죽은 몬스터는 규칙서가
   // 배열에서 빼므로, 처치 수는 전체에서 남은 수를 뺀 것이다.
   const totalMonsters = templates.packs.reduce((sum, pack) => sum + pack.amount, 0)
@@ -473,6 +506,9 @@ function DungeonRun({ templates, run, nickname, onLeave, onRetry, onPlayerChange
       // 정한다 — 피해 계산과 같은 함수라 칠해진 칸과 실제로 세지는 칸이 어긋나지 않는다. 복도 밖은 균열이
       // 걸쳐도 칠하지 않는다(그 칸에는 아무것도 설 수 없다).
       if (inside && inRift(state, x, y)) className += ' tile-rift'
+      // 울타리 문은 그림 한 장을 줄마다 잘라 칸에 깐다. 그래야 걸을 때 격자와 함께 밀린다.
+      const gate = inside && x === GATE_X && !state.gateOpen
+      if (gate) className += ' tile-gate'
 
       tiles.push(
         // key는 복도 좌표(x)가 아니라 격자 좌표(col)다. 걸으면 x는 전부 바뀌지만
@@ -484,6 +520,7 @@ function DungeonRun({ templates, run, nickname, onLeave, onRetry, onPlayerChange
         <div
           key={`${col},${y}`}
           className={className}
+          style={gate ? { '--gate-row': y } : undefined}
           onClick={
             monsters.length === 1
               ? () => dispatch({ type: 'selectTarget', monsterId: monsters[0].id })
@@ -569,16 +606,16 @@ function DungeonRun({ templates, run, nickname, onLeave, onRetry, onPlayerChange
         {/* 단수·남은 시간·처치 수(WoW의 WarpDeplete 자리). 클릭은 통과시킨다. */}
         <section className="run-panel" style={{ top: mapTop + 8 }}>
           <div className="run-panel-sub">
-            <span>Tier {run.tier}</span>
+            <span>Tier {tier.tier}</span>
             <span>Dungeon</span>
           </div>
           <div className="run-panel-clock">
             <strong className={remainingSeconds < 0 ? 'run-panel-time overtime' : 'run-panel-time'}>
               {formatTimer(remainingSeconds)}
             </strong>
-            <span>/ {formatTimer(run.timeLimitSeconds)}</span>
+            <span>/ {formatTimer(tier.timeLimitSeconds)}</span>
           </div>
-          <HudBar className="hud-bar-time" ratio={remainingSeconds / run.timeLimitSeconds} />
+          <HudBar className="hud-bar-time" ratio={remainingSeconds / tier.timeLimitSeconds} />
           <HudBar
             className="hud-bar-kills"
             ratio={killed / totalMonsters}
@@ -702,8 +739,24 @@ function DungeonRun({ templates, run, nickname, onLeave, onRetry, onPlayerChange
           </div>
         </section>
 
+        {!state.gateOpen && secondsToStart > 0 && (
+          <p className="run-countdown" style={{ top: mapTop + tileSize, margin: 0 }}>{secondsToStart}</p>
+        )}
+
+        {/* 시작하기 전에는 단수 방으로 물러난다. enter 요청이 나간 뒤에는 막는다 — 물러나면 방금 열린 런이 남는다. */}
+        {!state.gateOpen && (
+          <button
+            type="button"
+            className="hud-button leave-button"
+            onClick={onBack}
+            disabled={secondsToStart <= 0}
+          >
+            Leave
+          </button>
+        )}
+
         {/* 클리어하면 결과창의 Leave가 같은 일을 하므로 숨긴다. */}
-        {!state.cleared && (
+        {state.gateOpen && !state.cleared && (
           <button type="button" className="hud-button leave-button" onClick={onLeave}>Abandon run</button>
         )}
 
@@ -769,22 +822,11 @@ function DungeonRun({ templates, run, nickname, onLeave, onRetry, onPlayerChange
   )
 }
 
-function Dungeon({ templates, run, nickname, onLeave, onRetry, onPlayerChange }) {
-  // key가 바뀌면 React는 DungeonRun을 지우고 새로 만들어서, 상태(체력·몬스터·위치)와 타이머가
-  // 전부 처음으로 돌아간다. 상태를 되돌리는 reset 이벤트를 따로 만들지 않아도 되는 가장 짧은
-  // 방법이다. Try again은 서버에 새 런을 열고 새 runId를 받으므로, 그 id를 key로 쓰면 도전 횟수를
-  // 따로 세지 않아도 된다(2026-11-27, 예전에는 attempt 카운터였다).
-  return (
-    <DungeonRun
-      key={run.runId}
-      templates={templates}
-      run={run}
-      nickname={nickname}
-      onLeave={onLeave}
-      onRetry={onRetry}
-      onPlayerChange={onPlayerChange}
-    />
-  )
+// key가 바뀌면 React는 DungeonRun을 지우고 새로 만들어서, 상태(체력·몬스터·위치)와 타이머가 전부 처음으로
+// 돌아간다. 상태를 되돌리는 reset 이벤트를 따로 만들지 않아도 되는 가장 짧은 방법이다. runId가 아니라 attempt인
+// 이유: 첫 판은 복도에 선 뒤에야 런이 열려서, runId로 하면 문이 열리는 순간 서 있던 자리가 처음으로 돌아간다.
+function Dungeon({ attempt, ...props }) {
+  return <DungeonRun key={attempt} waits={attempt === 0} {...props} />
 }
 
 export default Dungeon

@@ -21,13 +21,13 @@ import { TIME_SCALE } from '../config.js';
 // number와 string뿐이고, INTERVAL 두 개는 아래에서 ::float8로 바꿔 받아 number다.
 // NULL을 허용하는 열이 하나도 없어서 | null도 없다.
 export async function getTemplates() {
-  // 일곱 쿼리는 서로의 결과를 쓰지 않으므로 기다릴 이유가 없다. Promise.all이
+  // 여덟 쿼리는 서로의 결과를 쓰지 않으므로 기다릴 이유가 없다. Promise.all이
   // 전부 한꺼번에 띄우고 마지막 하나가 끝날 때 배열로 돌려준다.
   //
   // 읽기뿐이라 pool.connect()가 아니라 pool.query()를 쓴다. 쿼리들이 서로 다른
   // 연결로 나가도 상관없다 — 트랜잭션이 아니기 때문이다. 강화 쪽이 연결을 직접
   // 빌렸던 건 BEGIN과 COMMIT이 같은 연결에 있어야 해서였다.
-  const [stacks, gear, upgrades, crops, recipes, monsters, packs] = await Promise.all([
+  const [stacks, gear, upgrades, crops, recipes, monsters, packs, tiers] = await Promise.all([
     // 별칭에 큰따옴표가 없으면 PostgreSQL이 식별자를 소문자로 눕혀서
     // maxStack이 아니라 maxstack으로 나온다.
     pool.query<{ stackTemplateId: number; name: string; maxStack: number }>(
@@ -157,6 +157,24 @@ export async function getTemplates() {
          FROM monster_pack
         ORDER BY dungeon_template_id, pack_number, monster_template_id`,
     ),
+
+    // 던전 시작 창이 런을 열기 전에 보여 주는 값. 제한 시간은 enter 응답에도 있지만, 그 요청을 보내는 순간 런이
+    // 시작되므로 미리 물어볼 수 없다.
+    pool.query<{
+      tier: number;
+      timeLimitSeconds: number;
+      rewardGold: number;
+      rewardCrestStackTemplateId: number;
+      rewardCrestAmount: number;
+    }>(
+      `SELECT tier,
+              EXTRACT(EPOCH FROM time_limit)::float8 AS "timeLimitSeconds",
+              reward_gold                    AS "rewardGold",
+              reward_crest_stack_template_id AS "rewardCrestStackTemplateId",
+              reward_crest_amount            AS "rewardCrestAmount"
+         FROM dungeon_tier_template
+        ORDER BY tier`,
+    ),
   ]);
 
   return {
@@ -167,5 +185,6 @@ export async function getTemplates() {
     recipes: recipes.rows,
     monsters: monsters.rows,
     packs: packs.rows,
+    tiers: tiers.rows,
   };
 }

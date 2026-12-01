@@ -1,0 +1,30 @@
+import Icon from './Icon.jsx'
+
+// 초 → "5:00". 제한 시간은 분 단위로 떨어져서 던전 타이머의 올림·초과 처리가 필요 없다.
+function formatLimit(seconds) {
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
+}
+
+// 던전 시작 확인. tier는 /api/templates의 tiers 한 줄이다.
+function StartPanel({ tier, stacks, onStart, onCancel }) {
+  const crest = stacks.find((s) => s.stackTemplateId === tier.rewardCrestStackTemplateId)
+  return (
+    <section className="run-result">
+      <h2 className="run-result-title">Tier {tier.tier}</h2>
+      <div className="run-result-row">
+        <span>{formatLimit(tier.timeLimitSeconds)}</span>
+        <span>🪙 {tier.rewardGold}</span>
+        <span>
+          <Icon of={crest.name} className="stack-icon" /> {tier.rewardCrestAmount}
+        </span>
+      </div>
+      <div className="run-result-row">
+        {/* 손이 걷는 키에 있으므로 Enter로 바로 시작할 수 있게 초점을 준다. */}
+        <button type="button" className="hud-button" onClick={onStart} autoFocus>Start</button>
+        <button type="button" className="hud-button" onClick={onCancel}>Cancel</button>
+      </div>
+    </section>
+  )
+}
+
+export default StartPanel

@@ -19,6 +19,9 @@ export const TICKS_PER_SECOND = 10;
 export const CORRIDOR_HEIGHT = 9;
 export const CORRIDOR_LENGTH = 90;
 
+// 닫힌 울타리 문이 막는 칸(x). 1번 팩(x = 10)의 어그로 반경 5칸보다 왼쪽이라, 문 앞에서 기다려도 팩이 붙지 않는다.
+export const GATE_X = 3;
+
 // 팩 간격 10칸(백로그 Dungeon space). n번 팩은 x = n × 10에 선다.
 const PACK_SPACING = 10;
 
@@ -187,7 +190,9 @@ export function secondsToTicks(seconds) {
 // useReducer의 세 번째 인자(init)로 넘긴다.
 //
 // 체력은 아직 티어1 값 그대로다. 티어 배율은 싸움이 붙을 때 곱한다.
-export function createInitialState(monsters, packs) {
+// gateOpen이 false면 입구 세 칸에서 기다리는 상태로 시작한다. 기본값이 열림인 것은, Try again은 기다림 없이
+// 바로 시작하기 때문이다(J 결정, 2026-12-01).
+export function createInitialState(monsters, packs, gateOpen = true) {
   const placed = [];
 
   // 팩마다 몇 번째 자리까지 찼는지. 같은 팩의 행이 둘 이상(스웜 행 + 엘리트 행)
@@ -227,6 +232,7 @@ export function createInitialState(monsters, packs) {
 
   return {
     tick: 0,
+    gateOpen,
     // 플레이어 체력. player 객체는 위치 전용으로 두었다.
     playerHp: PLAYER_MAX_HP,
     playerMaxHp: PLAYER_MAX_HP,
@@ -279,7 +285,13 @@ function record(state, event) {
 }
 
 
-// 복도 안의 칸인가. 플레이어를 막는 것은 복도의 끝뿐이다 — 몬스터는 막지 않는다(2026-11-30).
+// 플레이어가 설 수 있는 칸인가. 막는 것은 복도의 끝과 닫힌 문뿐이다 — 몬스터는 막지 않는다(2026-11-30).
+function canStand(state, x, y) {
+  return isInsideCorridor(x, y) && (state.gateOpen || x < GATE_X);
+}
+
+
+// 복도 안의 칸인가.
 function isInsideCorridor(x, y) {
   return x >= 0 && x < CORRIDOR_LENGTH && y >= 0 && y < CORRIDOR_HEIGHT;
 }
@@ -298,8 +310,8 @@ function stepIfReady(state) {
   const x = state.player.x + dx
   const y = state.player.y + dy
 
-  // 복도 끝이어도 몸은 그쪽으로 돌린다. 걸음은 쓰지 않았으므로 다음에 다시 시도한다.
-  if (!isInsideCorridor(x, y)) {
+  // 막혀 있어도 몸은 그쪽으로 돌린다. 걸음은 쓰지 않았으므로 다음에 다시 시도한다.
+  if (!canStand(state, x, y)) {
     return {
       ...state,
       player: { ...state.player, facing: direction },
@@ -826,6 +838,10 @@ function advanceCombat(state) {
 }
 
 
+// 문이 닫혀 있어도 받는 액션.
+const GATED_ACTIONS = ['tick', 'moveStart', 'moveStop', 'openGate'];
+
+
 // 상태 + 일어난 일 → 새 상태. 받은 상태는 절대 고치지 않고 새 객체를 돌려준다.
 // React는 "객체가 바뀌었나"를 === 로 보고 다시 그릴지 정하기 때문에, 원래 객체를
 // 고쳐서 돌려주면 바뀐 것을 못 알아채고 화면이 그대로 남는다.
@@ -833,7 +849,14 @@ export function combatReducer(state, action) {
   // 죽은 뒤나 클리어한 뒤에는 아무 일도 일어나지 않는다. 같은 객체를 돌려줘서 화면도 다시 안 그린다.
   if (state.defeated || state.cleared) return state;
 
+  // 문이 닫혀 있는 동안은 걷기만 된다. 쿨기를 미리 켜 쿨을 먼저 돌려 두는 것이 이득이 되지 않게 한다.
+  if (!state.gateOpen && !GATED_ACTIONS.includes(action.type)) return state;
+
   switch (action.type) {
+    // 문을 연다. 자리와 누르고 있던 방향은 그대로라, 문을 밀고 있었으면 다음 틱에 걸어 나간다.
+    case 'openGate':
+      return { ...state, gateOpen: true };
+
     // 시간이 한 틱 흐르고, 플레이어는 걸음 간격이 지났으면 한 걸음 간다. 그 뒤에
     // 몬스터 쪽이 움직인다(플레이어가 먼저, 몬스터가 나중).
     // 지난 틱(과 그 뒤 키 입력)의 사건은 여기서 비운다. 틱 말고 다른 액션에서는 비우지 않는다.

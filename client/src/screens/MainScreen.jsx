@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react'
+import Avatar from '../components/Avatar.jsx'
 import Leaderboard from '../components/Leaderboard.jsx'
-import { KEY_DIRECTIONS } from '../moveKeys.js'
-import { FRAME_SIZE, HERO_RISE } from '../sprites.js'
+import { FRAME_SIZE } from '../sprites.js'
 import { useScale } from '../useScale.js'
+import { STEP_MS, useWalk } from '../useWalk.js'
 import {
   doorAt,
   nearMonument,
@@ -35,125 +36,35 @@ const TITLE = { left: 97, top: -8 }
 // 제목이 기념비를 덮고 개울이 사라진다.
 const FIT_ART = { width: VILLAGE_ART.width, height: VILLAGE_ART.height - 2 * TITLE.top }
 
-// 한 칸을 걷는 시간. 던전(0.4초)보다 빠르다 — 마을에는 피할 것이 없어서 느리면 기다리는 시간이 될 뿐이다.
-const STEP_MS = 180
-
-// 한 칸을 미끄러지는 시간. 걸음 간격과 똑같으면 프레임이 조금 늦을 때마다 다 와서 멈칫하므로 조금 길게
-// 잡는다(던전의 SLIDE_MS와 같은 이유).
-const GLIDE_MS = STEP_MS + 30
-
-function MainScreen({ enterError, lastDoor, onEnter }) {
-  const [player, setPlayer] = useState(() => spotOutside(lastDoor))
-  const [walking, setWalking] = useState(false)
+function MainScreen({ lastDoor, onEnter }) {
   const [boardOpen, setBoardOpen] = useState(false)
+  const timerRef = useRef(null)
+  useEffect(() => () => clearTimeout(timerRef.current), [])
 
-  // 걷기 루프가 읽을 최신 자리. 루프는 한 번 만든 함수가 계속 도는 것이라 state를 직접 보면 처음 값에 머문다.
-  const playerRef = useRef(player)
-  const onEnterRef = useRef(onEnter)
-  useEffect(() => {
-    onEnterRef.current = onEnter
+  const { player, walking } = useWalk({
+    start: () => spotOutside(lastDoor),
+    step: stepInVillage,
+    onStep: ({ x, y }) => {
+      // 기념비에서 멀어지면 순위판을 닫는다.
+      if (!nearMonument(x, y)) setBoardOpen(false)
+      const door = doorAt(x, y)
+      if (!door) return false
+      // 문까지 걸어 들어가는 모습이 보이도록 한 걸음을 기다렸다 바꾼다.
+      timerRef.current = setTimeout(() => onEnter(door.id), STEP_MS)
+      return true
+    },
   })
 
+  const atMonument = nearMonument(player.x, player.y)
   useEffect(() => {
-    // 누르고 있는 방향들, 나중에 누른 것이 뒤. 맨 뒤로 걷고, 떼면 그 앞의 것으로 돌아간다.
-    let held = []
-    let nextStepAt = 0
-    // 문을 밟은 뒤부터 화면이 바뀔 때까지. 그동안 더 걷거나 두 번 입장하지 않게 막는다.
-    let entering = false
-    let frameId
-    let enterId
-
-    function place(next) {
-      playerRef.current = next
-      setPlayer(next)
-      // 기념비에서 멀어지면 순위판을 닫는다.
-      if (!nearMonument(next.x, next.y)) setBoardOpen(false)
-    }
-
-    // 입장은 effect가 아니라 걸음에서 일어난다. effect에 두면 개발 모드의 StrictMode가 두 번 돌려서
-    // 던전 런이 둘 생긴다(App의 handleEnterDungeon 설명과 같은 이유).
-    function enter(door) {
-      entering = true
-      held = []
-      // 문까지 걸어 들어가는 모습이 보이도록 한 걸음을 기다렸다 바꾼다.
-      enterId = setTimeout(async () => {
-        const entered = await onEnterRef.current(door.id)
-        if (entered) return
-        // 던전 입장이 거절되면 화면이 그대로 남는다. 문에서 물러나야 다시 들어갈 수 있다.
-        place(spotOutside(door.id))
-        entering = false
-      }, STEP_MS)
-    }
-
-    function loop(now) {
-      frameId = requestAnimationFrame(loop)
-      if (now < nextStepAt) return
-
-      const direction = held.at(-1)
-      if (!direction || entering) {
-        setWalking(false)
-        return
-      }
-
-      const before = playerRef.current
-      const next = stepInVillage(before, direction)
-      const moved = next.x !== before.x || next.y !== before.y
-      setWalking(moved)
-      // 벽을 밀고 있으면 매 프레임 같은 값이 나온다. 바뀐 것이 없으면 다시 그리지 않는다.
-      if (!moved && next.facing === before.facing) return
-      place(next)
-      if (!moved) return
-
-      nextStepAt = now + STEP_MS
-      const door = doorAt(next.x, next.y)
-      if (door) enter(door)
-    }
-
     function handleKeyDown(event) {
-      // Cmd+A 같은 단축키는 브라우저의 것이다.
       if (event.metaKey || event.ctrlKey || event.altKey) return
-
-      if (event.code === 'Escape') {
-        setBoardOpen(false)
-        return
-      }
-
-      if (event.code === 'KeyE') {
-        const { x, y } = playerRef.current
-        if (!event.repeat && nearMonument(x, y)) setBoardOpen((open) => !open)
-        return
-      }
-
-      const direction = KEY_DIRECTIONS[event.code]
-      if (!direction) return
-      // 방향키는 기본으로 페이지를 스크롤하므로 막는다.
-      event.preventDefault()
-      if (event.repeat || entering) return
-      held = [...held.filter((d) => d !== direction), direction]
+      if (event.code === 'Escape') setBoardOpen(false)
+      if (event.code === 'KeyE' && !event.repeat && atMonument) setBoardOpen((open) => !open)
     }
-
-    function handleKeyUp(event) {
-      const direction = KEY_DIRECTIONS[event.code]
-      if (direction) held = held.filter((d) => d !== direction)
-    }
-
-    // 누른 채 다른 창으로 가면 keyup이 오지 않아 계속 걷는다.
-    function handleBlur() {
-      held = []
-    }
-
-    frameId = requestAnimationFrame(loop)
     window.addEventListener('keydown', handleKeyDown)
-    window.addEventListener('keyup', handleKeyUp)
-    window.addEventListener('blur', handleBlur)
-    return () => {
-      cancelAnimationFrame(frameId)
-      clearTimeout(enterId)
-      window.removeEventListener('keydown', handleKeyDown)
-      window.removeEventListener('keyup', handleKeyUp)
-      window.removeEventListener('blur', handleBlur)
-    }
-  }, [])
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [atMonument])
 
   // 화면 배치(px). 창이 ×3 마을보다 작으면 마을 크기를 지키고 스크롤한다.
   const { scale, width, height } = useScale(FIT_ART)
@@ -164,7 +75,7 @@ function MainScreen({ enterError, lastDoor, onEnter }) {
   const villageLeft = Math.floor((stageWidth - VILLAGE_ART.width * scale) / 2)
   const villageTop = Math.floor((stageHeight - VILLAGE_ART.height * scale) / 2)
 
-  const canOpenBoard = nearMonument(player.x, player.y) && !boardOpen
+  const canOpenBoard = atMonument && !boardOpen
 
   return (
     <div className="screen main-screen">
@@ -189,21 +100,7 @@ function MainScreen({ enterError, lastDoor, onEnter }) {
         </h1>
 
         <div className="main-grid" style={{ left: villageLeft, top: villageTop }}>
-          {/* 던전 입장이 실패했을 때만 보인다. 문구는 App이 만들어 넘긴다. */}
-          {enterError && <p className="panel main-error">{enterError}</p>}
-
-          {/* 캐릭터. 그림이 칸보다 커서 발을 칸 바닥에 맞추고 머리가 위로 나간다. */}
-          <div
-            className={`avatar${walking ? ' avatar-walking' : ''}`}
-            data-facing={player.facing}
-            style={{
-              left: player.x * tile,
-              top: player.y * tile - HERO_RISE * scale,
-              transitionDuration: `${GLIDE_MS}ms`,
-              // 네 프레임이 두 걸음에 한 바퀴 돈다.
-              animationDuration: `${STEP_MS * 2}ms`,
-            }}
-          />
+          <Avatar player={player} walking={walking} scale={scale} />
 
           {/* 건물 이름은 그림에 있지만 이것은 E가 붙었다 떨어지므로 글자로 둔다. 받침돌 위에 놓는다 — 더 아래면
               읽으려고 선 몸이 가리고, 더 위면 제목 간판과 겹친다. */}
