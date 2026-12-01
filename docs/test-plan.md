@@ -15,7 +15,7 @@ file is `client/src/combat/rules.test.js`; run it with `npm test` in `client/`.
   `bleed` on each monster), the dungeon clear (seam J, 2026-11-27), out-of-combat regen (seam K, 2026-11-27), and the two cooldowns, Market Price Rage and Tilling (seam L, 2026-11-27). The screen (`Dungeon.jsx`) is not a seam: it is a thin
   layer that dispatches actions and draws the state, and it was checked by hand in
   the browser.
-- **Every case below except H13–H15 was approved by the author** before it was written, in ten
+- **Every case below except H13–H15 and B11–B14 was approved by the author** before it was written, in ten
   rounds (nine on 2026-11-17, one on 2026-11-18): A1–A5 and B1–B7, then the movement rule change (B1, B5–B7
   edits, B8–B10), then aggro (C1–C7), then monster attacks (D1–D6, plus edits to A1,
   A5 and B7), then the player's attacks (E1–E9, plus edits to A1, A5 and B7), then
@@ -43,6 +43,8 @@ file is `client/src/combat/rules.test.js`; run it with `npm test` in `client/`.
   state with both effects on) to B7, as earlier slices did, and gave L7 one more
   assertion, "an expired rift no longer counts", after the mutation check found that gap.
   The author has not reviewed those three edits yet.
+- **B11–B14 and the new B6 (2026-12-01) were not approved one by one.** The author approved the rule
+  and "four or five new tests"; Claude chose the cases.
 - **The test code was written by Claude** from that list.
 - **The rule changes were decided by the author**: a key press steps at once, the
   aggro rules, the attack rules, and the targeting rules below. Claude changed
@@ -69,7 +71,7 @@ file is `client/src/combat/rules.test.js`; run it with `npm test` in `client/`.
   breakage in the table below (H13 on a bleed ticking after the remembered skill, H14 on
   after the auto-attack, H15 on a defeated player still bleeding the monster).
 - Expected values are written by hand from the rules in
-  [design-backlog.md](design-backlog.md) (nine tiles tall, 2 tiles per second,
+  [design-backlog.md](design-backlog.md) (nine tiles tall, 2.5 tiles per second,
   packs 10 tiles apart, aggro radius 5, auto-attack every 2 seconds, armor
   `armor / (armor + 1000)`), not computed with the constants from `rules.js`. A test
   that recomputes the answer the way the code does can never fail.
@@ -90,8 +92,8 @@ file is `client/src/combat/rules.test.js`; run it with `npm test` in `client/`.
   assumes a pack arrives together.
 - **Radius 5, measured as a square** (the larger of the horizontal and vertical
   differences), the same ruler the backlog uses for "range N".
-- **Chase at the player's speed**: one tile per 5 ticks, all chasing monsters on the
-  same beat (tick divisible by 5). This adds no new balance number.
+- **Chase at the player's speed**: one tile per 4 ticks, all chasing monsters on the
+  same beat (tick divisible by 4). This adds no new balance number.
 - **No leash**: once pulled, a monster follows to the end. A distance-from-player leash
   would almost never fire at equal speed, and a distance-from-spawn leash would forbid
   three-pack pulls unless it is 15 tiles or more, which the backlog treats as a
@@ -340,16 +342,20 @@ the rest arrived.
 
 | ID | Behavior | Why it is needed | What it does not catch |
 |----|----------|------------------|------------------------|
-| B1 | Holding a direction steps at once, then once every 5 ticks (x = 1, 2 after 5 ticks, 3 after 10, 5 after 20) | The pull timing in the backlog assumes 2 tiles per second | Whether 2 tiles per second feels right (marked provisional) |
+| B1 | Holding a direction steps at once, then once every 4 ticks (x = 1, 2 after 4 ticks, 3 after 8, 6 after 20) | The pull timing in the backlog assumes 2.5 tiles per second | Whether 2.5 tiles per second feels right (marked provisional) |
 | B2 | With no key held, only the tick counter moves | Idle time must pass without drifting | — |
 | B3 | Corridor edges block the player, who still turns toward them | Walking out of the corridor would put the player in an invalid tile | — |
 | B4 | A monster does not block the player: a held step lands on its tile and spends the step | The player walks through monsters (2026-11-30) | — |
 | B5 | The direction pressed last wins | Players change direction while holding keys | How the browser turns key events into actions (screen side) |
-| B6 | Releasing the current direction stops; releasing another does not | Releasing an old key must not stop the player who still holds a newer one | Same as B5 |
+| B6 | Releasing a direction that is not being walked changes nothing; releasing the only one left stops | Releasing an old key must not stop the player who still holds a newer one | Same as B5 |
 | B7 | The reducer never modifies the state it receives, on the walking, blocked, pulling, chasing, attacking, dying, defeated, hunting, killing, queuing and queued-cast paths | React re-renders by comparing object identity; in-place edits leave the screen stale | Mutation inside objects the reducer never touches |
 | B8 | Pressing a direction steps at once, even if released before any tick | A quick tap used to do nothing, which felt unresponsive | Whether a tap should instead turn in place |
-| B9 | Taps cannot beat the step interval: a tap 4 ticks later does nothing, one 5 ticks later steps | Without it, mashing the key would move faster than 2 tiles per second | — |
+| B9 | Taps cannot beat the step interval: a tap 3 ticks later does nothing, one 4 ticks later steps | Without it, mashing the key would move faster than 2.5 tiles per second | — |
 | B10 | Pressing toward a monster steps onto its tile at once | The immediate step and the tick step must agree | Walls (B3 and M2 cover them) |
+| B11 | Releasing the newest direction goes back to the one still held; the release itself never steps | Holding right and tapping up used to stop the hero | — |
+| B12 | With three held, releases fall back one at a time, newest first | The list keeps its order | — |
+| B13 | Pressing a held direction again moves it to the front, and the list keeps one of each | A key whose release was lost must not pile up | — |
+| B14 | Releasing all four directions stops, whichever were held | The window losing focus sends exactly that | Whether the browser fires the blur (screen side) |
 
 ### C. Aggro and chase — `combatReducer`, `tick`
 
@@ -358,7 +364,7 @@ the rest arrived.
 | C1 | A pack stays idle while the player is more than 5 tiles away | Otherwise monsters would attack from across the corridor | — |
 | C2 | One monster inside the radius pulls its whole pack, and only its pack | Pulls are packs; chain pulling depends on the next pack staying asleep | — |
 | C3 | Distance 5 is in, 6 is out, and the diagonal (5, 4) is in | Pins the square-radius rule, which a circle would break | — |
-| C4 | An aggroed monster closes in one tile every 5 ticks | Chase speed equals player speed by design | The half-second delay before the first step |
+| C4 | An aggroed monster closes in one tile every 4 ticks | Chase speed equals player speed by design | The delay of up to 0.4 s before the first step |
 | C5 | A monster keeps following more than 15 tiles from its spawn | Pins "no leash", the decision that keeps multi-pack pulls possible | Monsters that cannot reach the player |
 | C6 | A chasing monster stops within 1 tile of the player, diagonals included; a monster already diagonal stays put | Monsters must stop where they can hit, not push into the player | — |
 | C7 | Chasing monsters may share a tile, but never step onto the player; all four of a pack end at distance 1 | Sharing tiles is the rule (2026-11-30); the player's tile is the one exception | — |
@@ -367,7 +373,7 @@ the rest arrived.
 
 | ID | Behavior | Why it is needed | What it does not catch |
 |----|----------|------------------|------------------------|
-| D1 | A monster hits the tick it reaches range, and not before (hp 2000 at tick 19, 1990 at tick 20) | Pins "first swing on contact" and that range 1 is what counts | Whether an immediate first hit feels fair |
+| D1 | A monster hits the tick it reaches range, and not before (hp 2000 at tick 15, 1990 at tick 16) | Pins "first swing on contact" and that range 1 is what counts | Whether an immediate first hit feels fair |
 | D2 | After the first hit it hits every 20 ticks (990, 980 at tick 21, 970 at tick 41) | The backlog's damage budget assumes one hit per 2 seconds per monster | — |
 | D3 | Each monster hits for its own damage (a 10 and a 20 together take 30) | Elites hit harder than swarm monsters | Damage reduction on the player, which does not exist yet |
 | D4 | Arriving does not reset the swing timer: a monster that just swung waits out its interval | Without it, running away and back would dodge or refresh hits | — |
@@ -570,6 +576,21 @@ press steps at once". Step spacing stays at 5 ticks, so mashing a key cannot bea
 2 tiles per second. B1, B5 and B6 were updated (their expected values moved; the
 rules they check did not), B7 gained the press paths, and B8–B10 are new. Adding
 fields to monsters and to the state changed A1's expected object and A5.
+
+## Walking speed and held directions (2026-12-01)
+
+A step went from 5 ticks to 4, for the player and the monsters, and the one remembered
+direction became a list (`heldDirections`). The author chose the speed, the rule and
+the name. B11–B14 and the new wording of B6 were picked by Claude and have not been
+reviewed. Every test pinned to the old beat was moved to the new one, including some
+that would have passed without checking anything (B7's chase path started one tick
+before a beat). The tests were red first: 25 failed on the old rule, including all
+four new ones. A wall case was then added to B11, after the implementation.
+
+Breakages tried: 13. Twelve were caught. The other let a pressed direction enter the
+list twice, which walked the same because a release removes every copy; B13 now checks
+the list itself, and all 13 are caught. The checking script first read only stdout and
+reported every breakage as surviving; it was fixed to use the exit code and run again.
 
 ## Mutation check
 

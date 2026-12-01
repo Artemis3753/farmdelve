@@ -223,8 +223,7 @@ function DungeonRun({ templates, run, nickname, onLeave, onRetry, onPlayerChange
     }
 
     // 키를 누른 채 다른 창으로 가면 keyup이 이 창에 오지 않아 캐릭터가 계속 걷는다.
-    // 창이 포커스를 잃으면 네 방향을 모두 뗀 것으로 친다. moveStop은 지금 가는 방향과
-    // 같을 때만 멈추므로, 안 누르던 방향을 같이 보내도 해가 없다.
+    // 창이 포커스를 잃으면 네 방향을 모두 뗀 것으로 친다. 안 누르던 방향을 같이 보내도 해가 없다.
     function handleBlur() {
       for (const direction of ['up', 'down', 'left', 'right']) {
         dispatch({ type: 'moveStop', direction })

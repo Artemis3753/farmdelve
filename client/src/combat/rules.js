@@ -22,8 +22,9 @@ export const CORRIDOR_LENGTH = 90;
 // 팩 간격 10칸(백로그 Dungeon space). n번 팩은 x = n × 10에 선다.
 const PACK_SPACING = 10;
 
-// 이동 속도 초당 2칸 = 5틱에 한 칸(백로그 Dungeon space, 잠정).
-export const MOVE_TICKS = 5;
+// 이동 속도 초당 2.5칸 = 4틱에 한 칸(백로그 Dungeon space, 잠정). 추격하는 몬스터도 이 값을 쓴다 —
+// 플레이어만 빠르면 물러나기가 공짜가 된다.
+export const MOVE_TICKS = 4;
 
 // 어그로 반경 5칸(백로그 Dungeon space). 거리는 가로·세로 칸 차이 중 큰 쪽으로 잰다 —
 // 사거리 표기(range N = 대각선 포함 정사각형)와 같은 자라서, 대각선으로 다가가도
@@ -254,7 +255,8 @@ export function createInitialState(monsters, packs) {
     // 5칸을 빼면 다섯 칸을 걸어야 첫 싸움이 붙는다.
     player: { x: 0, y: Math.floor(CORRIDOR_HEIGHT / 2), facing: 'right' },
     monsters: placed,
-    heldDirection: null,
+    // 누르고 있는 방향들, 나중에 누른 것이 뒤. 맨 뒤로 걷고, 떼면 그 앞의 것으로 돌아간다.
+    heldDirections: [],
     nextMoveTick: 0,
     // 이번 틱에 일어난 전투 사건(누가 누구를 무엇으로 맞혔나·죽었나). state는 "지금 모습"만 담아서
     // 화면이 이펙트를 고를 수 없기 때문에 따로 적는다(WoW 전투 로그와 같은 생각). 틱이 시작될 때만
@@ -286,12 +288,13 @@ function isInsideCorridor(x, y) {
 // 눌린 방향이 있고 걸음 간격이 지났으면 한 걸음 간다. tick과 moveStart가 같이 쓴다.
 // 현재 시각은 state.tick이다.
 function stepIfReady(state) {
-  // 눌린 방향이 없거나, 지난 걸음에서 아직 5틱이 안 지났으면 그대로 둔다.
-  if (!state.heldDirection || state.tick < state.nextMoveTick) {
+  const direction = state.heldDirections.at(-1)
+  // 눌린 방향이 없거나, 지난 걸음에서 아직 MOVE_TICKS가 안 지났으면 그대로 둔다.
+  if (!direction || state.tick < state.nextMoveTick) {
     return state
   }
 
-  const { dx, dy } = DIRECTIONS[state.heldDirection]
+  const { dx, dy } = DIRECTIONS[direction]
   const x = state.player.x + dx
   const y = state.player.y + dy
 
@@ -299,13 +302,13 @@ function stepIfReady(state) {
   if (!isInsideCorridor(x, y)) {
     return {
       ...state,
-      player: { ...state.player, facing: state.heldDirection },
+      player: { ...state.player, facing: direction },
     }
   }
 
   return {
     ...state,
-    player: { x, y, facing: state.heldDirection },
+    player: { x, y, facing: direction },
     nextMoveTick: state.tick + MOVE_TICKS,
   }
 }
@@ -806,14 +809,14 @@ function queuedSkillStep(state) {
 }
 
 
-// 시간이 한 틱 흐른 뒤 전투 쪽에서 일어나는 일: 어그로를 붙이고, 5틱 박자에는 걷고,
+// 시간이 한 틱 흐른 뒤 전투 쪽에서 일어나는 일: 어그로를 붙이고, MOVE_TICKS 박자에는 걷고,
 // 몬스터가 때리고, 채널이 한 틱 돌고, 출혈이 틱하고, 기억해 둔 스킬이 나가고, 마지막에 플레이어의
 // 자동공격이 나간다(이 순서). 채널이 기억해 둔 스킬보다 먼저라서, 채널의 마지막 틱이 끝난 뒤에야 입력이
 // 나간다. 출혈은 채널 뒤라서 같은 틱에 채널이 죽인 몬스터에게는 틱하지 않고, 출혈로 죽은 몬스터는 기억해
 // 둔 스킬의 대상 계산에서 이미 빠져 있다.
 //
-// 추격 몬스터는 전원이 틱 5의 배수에 함께 움직인다(2026-11-17). 몬스터마다 타이머를
-// 두지 않아 상태 필드가 늘지 않는다. 대신 어그로가 붙은 뒤 첫 걸음까지 최대 0.5초가 걸린다.
+// 추격 몬스터는 전원이 MOVE_TICKS의 배수 틱에 함께 움직인다(2026-11-17). 몬스터마다 타이머를
+// 두지 않아 상태 필드가 늘지 않는다. 대신 어그로가 붙은 뒤 첫 걸음까지 최대 0.4초가 걸린다.
 // 공격은 걸음과 달리 각자 자기 타이머를 쓴다 — 팩이 한꺼번에 때리면 피해가 몰린다.
 // 몬스터 공격이 플레이어 공격보다 먼저라서, 죽어 가는 몬스터도 마지막 한 대는 때리고 간다.
 function advanceCombat(state) {
@@ -840,7 +843,10 @@ export function combatReducer(state, action) {
     // 나중에 누른 방향이 이긴다. 오른쪽을 누른 채 위를 누르면 위로 간다.
     // 누른 순간 걸음 간격이 지나 있으면 틱을 기다리지 않고 바로 한 걸음 간다.
     case 'moveStart':
-      return stepIfReady({ ...state, heldDirection: action.direction });
+      return stepIfReady({
+        ...state,
+        heldDirections: [...state.heldDirections.filter((d) => d !== action.direction), action.direction],
+      });
 
     // 몬스터를 자동공격 대상으로 고른다. 이미 대상인 몬스터를 다시 고르면 해제한다. 거리는
     // 따지지 않는다(멀리 있는 몬스터도 고를 수 있고, 사거리는 때릴 때만 본다). 없는 id는 무시한다.
@@ -864,13 +870,10 @@ export function combatReducer(state, action) {
       return state;
     }
 
-    // 뗀 키가 지금 가는 방향일 때만 멈춘다. 오른쪽 → 위를 누르고 오른쪽을 먼저
-    // 떼는 경우, 무조건 null로 만들면 아직 누르고 있는 위까지 멈춰버린다.
+    // 뗀 방향만 목록에서 뺀다. 남은 방향이 있으면 다음 걸음부터 그쪽으로 걷는다. 떼는 순간에는 걷지 않는다 —
+    // 걷는 때는 누르는 순간과 틱뿐이다.
     case 'moveStop':
-      if (state.heldDirection === action.direction) {
-        return { ...state, heldDirection: null };
-      }
-      return state;
+      return { ...state, heldDirections: state.heldDirections.filter((d) => d !== action.direction) };
 
     default:
       return state;

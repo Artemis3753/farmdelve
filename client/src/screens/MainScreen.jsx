@@ -11,7 +11,7 @@ import { doorAt, nearMonument, spotOutside, stepInVillage, DOORS, MONUMENT } fro
 
 const TILE = 48
 
-// 한 칸을 걷는 시간. 던전(0.5초)보다 빠르다 — 마을에는 피할 것이 없어서 느리면 기다리는 시간이 될 뿐이다.
+// 한 칸을 걷는 시간. 던전(0.4초)보다 빠르다 — 마을에는 피할 것이 없어서 느리면 기다리는 시간이 될 뿐이다.
 const STEP_MS = 180
 
 // 한 칸을 미끄러지는 시간. 걸음 간격과 똑같으면 프레임이 조금 늦을 때마다 다 와서 멈칫하므로 조금 길게

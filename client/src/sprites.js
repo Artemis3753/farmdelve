@@ -9,13 +9,19 @@ import { MOVE_TICKS, TICKS_PER_SECOND } from './combat/rules.js'
 // 시트 한 칸의 크기(아트 픽셀).
 export const FRAME_SIZE = 16
 
+// 다리를 붙인 주인공의 한 칸 높이(아트 픽셀). 발을 칸 바닥에 맞추므로 머리가 칸 위로 나간다.
+export const HERO_FRAME_HEIGHT = 20
+
+// 머리가 칸 위로 나가는 길이(화면 px). 48px 칸은 그림의 3배다. 주인공의 그림과 체력 막대가 같이 쓴다.
+export const HERO_RISE = (HERO_FRAME_HEIGHT - FRAME_SIZE) * 3
+
 // 방향 → 시트의 열.
 const DIRECTION_COLUMNS = { down: 0, up: 1, left: 2, right: 3 }
 
 const WALK_FRAMES = 4
 
-// 걷기 프레임 한 장이 머무는 시간. 네 장이 한 걸음(0.5초) 동안 한 바퀴 돈다.
-const WALK_FRAME_MS = 125
+// 걷기 프레임 한 장이 머무는 시간. 네 장이 한 걸음 동안 한 바퀴 돈다.
+const WALK_FRAME_MS = ((MOVE_TICKS / TICKS_PER_SECOND) * 1000) / WALK_FRAMES
 
 // 마지막으로 칸을 옮긴 뒤 이 시간 동안 걷는 것으로 친다. 한 걸음 간격보다 조금 길어야, 틱이 조금 늦게
 // 와도 계속 걷는 중에 한 프레임 멈췄다 가는 일이 없다.
@@ -59,12 +65,12 @@ export function monsterFacing(monster, player) {
   return directionToward(monster, player) ?? 'left'
 }
 
-// 시트에서 오려 낼 왼쪽 위 좌표. movedAt은 마지막으로 칸을 옮긴 시각이고 옮긴 적이 없으면 -Infinity다.
+// 시트에서 오려 낼 왼쪽 위 좌표. frameHeight는 시트 한 칸의 높이다(다리가 있는 주인공만 다르다). movedAt은 마지막으로 칸을 옮긴 시각이고 옮긴 적이 없으면 -Infinity다.
 // 프레임을 movedAt이 아니라 시계(now)로 고르는 이유: 걸음마다 0번 프레임으로 돌아가면 계속 걸을 때 발이 튄다.
-export function walkSource(direction, now, movedAt) {
+export function walkSource(direction, now, movedAt, frameHeight = FRAME_SIZE) {
   const walking = now - movedAt < WALK_MS
   const frame = walking ? Math.floor(now / WALK_FRAME_MS) % WALK_FRAMES : 0
-  return { sx: DIRECTION_COLUMNS[direction] * FRAME_SIZE, sy: frame * FRAME_SIZE }
+  return { sx: DIRECTION_COLUMNS[direction] * FRAME_SIZE, sy: frame * frameHeight }
 }
 
 // 공격 시트는 방향마다 한 장뿐이라 행이 언제나 0이다.

@@ -134,7 +134,7 @@ describe('createInitialState — initial layout (seam A)', () => {
 
     expect(state.player).toEqual({ x: 0, y: 4, facing: 'right' })
     expect(state.tick).toBe(0)
-    expect(state.heldDirection).toBeNull()
+    expect(state.heldDirections).toEqual([])
     // 체력은 백로그의 시작 체력 2000(잠정)이고, 아직 죽지 않았다.
     expect(state.playerHp).toBe(2000)
     expect(state.playerMaxHp).toBe(2000)
@@ -156,15 +156,15 @@ describe('createInitialState — initial layout (seam A)', () => {
 
 
 describe('combatReducer — movement (seam B)', () => {
-  test('B1: holding a direction steps at once, then once every 5 ticks (two tiles per second)', () => {
+  test('B1: holding a direction steps at once, then once every 4 ticks (2.5 tiles per second)', () => {
     const held = combatReducer(emptyCorridor(), { type: 'moveStart', direction: 'right' })
 
-    // 누르는 순간 첫 걸음, 이후 5틱(0.5초)마다 한 칸. 백로그: 초당 2칸.
+    // 누르는 순간 첫 걸음, 이후 4틱(0.4초)마다 한 칸. 백로그: 초당 2.5칸.
     expect(held.player.x).toBe(1)
-    expect(runTicks(held, 4).player.x).toBe(1)
-    expect(runTicks(held, 5).player.x).toBe(2)
-    expect(runTicks(held, 10).player.x).toBe(3)
-    expect(runTicks(held, 20).player.x).toBe(5)
+    expect(runTicks(held, 3).player.x).toBe(1)
+    expect(runTicks(held, 4).player.x).toBe(2)
+    expect(runTicks(held, 8).player.x).toBe(3)
+    expect(runTicks(held, 20).player.x).toBe(6)
   })
 
   test('B2: with no key held, time passes but the player stays put', () => {
@@ -183,7 +183,7 @@ describe('combatReducer — movement (seam B)', () => {
     const atTop = {
       ...emptyCorridor(),
       player: { x: 5, y: 0, facing: 'right' },
-      heldDirection: 'up',
+      heldDirections: ['up'],
     }
     expect(runTicks(atTop, 1).player).toEqual({ x: 5, y: 0, facing: 'up' })
 
@@ -191,7 +191,7 @@ describe('combatReducer — movement (seam B)', () => {
     const atRightEnd = {
       ...emptyCorridor(),
       player: { x: 89, y: 4, facing: 'up' },
-      heldDirection: 'right',
+      heldDirections: ['right'],
     }
     expect(runTicks(atRightEnd, 1).player).toEqual({ x: 89, y: 4, facing: 'right' })
   })
@@ -204,14 +204,14 @@ describe('combatReducer — movement (seam B)', () => {
     const pushing = {
       ...base,
       player: { x: 10, y: 3, facing: 'right' },
-      heldDirection: 'down',
+      heldDirections: ['down'],
     }
 
     const after = runTicks(pushing, 1)
 
-    // 걸음을 썼으므로 다음 걸음은 5틱 뒤(틱 1 + 5)다.
+    // 걸음을 썼으므로 다음 걸음은 4틱 뒤(틱 1 + 4)다.
     expect(after.player).toEqual({ x: 10, y: 4, facing: 'down' })
-    expect(after.nextMoveTick).toBe(6)
+    expect(after.nextMoveTick).toBe(5)
   })
 
   test('B5: the direction pressed last wins', () => {
@@ -219,27 +219,26 @@ describe('combatReducer — movement (seam B)', () => {
     state = combatReducer(state, { type: 'moveStart', direction: 'right' })
     state = combatReducer(state, { type: 'moveStart', direction: 'up' })
 
-    // 오른쪽 누름으로 이미 한 걸음(x = 1)을 갔고, 다음 걸음은 5틱 뒤다.
+    // 오른쪽 누름으로 이미 한 걸음(x = 1)을 갔고, 다음 걸음은 4틱 뒤다.
     // 그때 가는 방향이 나중에 누른 위여야 한다.
-    const after = runTicks(state, 5)
+    const after = runTicks(state, 4)
 
     expect(after.player).toEqual({ x: 1, y: 3, facing: 'up' })
   })
 
-  test('B6: releasing the current direction stops the player, releasing another one does not', () => {
+  test('B6: releasing a direction that is not being walked changes nothing, releasing the only one stops', () => {
     // 오른쪽 → 위 순서로 누른 상태.
     let state = emptyCorridor()
     state = combatReducer(state, { type: 'moveStart', direction: 'right' })
     state = combatReducer(state, { type: 'moveStart', direction: 'up' })
 
-    // 오른쪽을 먼저 떼도 아직 누르고 있는 위로는 계속 간다.
-    const releasedOld = combatReducer(state, { type: 'moveStop', direction: 'right' })
-    // (다음 걸음은 5틱 뒤라서 5틱을 흘려보낸다.)
-    expect(runTicks(releasedOld, 5).player.y).toBe(3)
+    // 오른쪽을 먼저 떼도 아직 누르고 있는 위로는 계속 간다(다음 걸음은 4틱 뒤다).
+    const onlyUp = combatReducer(state, { type: 'moveStop', direction: 'right' })
+    expect(runTicks(onlyUp, 4).player).toEqual({ x: 1, y: 3, facing: 'up' })
 
-    // 지금 가는 방향(위)을 떼면 멈춘다. 오른쪽 누름의 첫 걸음(x = 1) 뒤로는 안 간다.
-    const releasedCurrent = combatReducer(state, { type: 'moveStop', direction: 'up' })
-    expect(runTicks(releasedCurrent, 10).player).toEqual({ x: 1, y: 4, facing: 'right' })
+    // 남은 위까지 떼면 멈춘다.
+    const none = combatReducer(onlyUp, { type: 'moveStop', direction: 'up' })
+    expect(runTicks(none, 10).player).toEqual({ x: 1, y: 4, facing: 'right' })
   })
 
   test('B7: the reducer never modifies the state it receives', () => {
@@ -247,18 +246,18 @@ describe('combatReducer — movement (seam B)', () => {
       { packNumber: 1, monsterTemplateId: 1, amount: 1 },
     ])
     // 움직이는 경로와 막히는 경로를 둘 다 지나도록 두 상태를 얼린다.
-    const walking = deepFreeze({ ...withMonster, heldDirection: 'right' })
+    const walking = deepFreeze({ ...withMonster, heldDirections: ['right'] })
     const blocked = deepFreeze({
       ...withMonster,
       player: { x: 10, y: 3, facing: 'right' },
-      heldDirection: 'down',
+      heldDirections: ['down'],
     })
     // 어그로를 붙이는 경로(pulling)와 추격하는 경로(chasing)도 지나게 한다.
-    // 틱 4에서 한 번 더 흘리면 틱 5(= 추격 박자)가 된다.
+    // 틱 3에서 한 번 더 흘리면 틱 4(= 추격 박자)가 된다.
     const pulling = deepFreeze({
       ...withMonster,
       player: { x: 5, y: 4, facing: 'right' },
-      tick: 4,
+      tick: 3,
     })
     const chasing = deepFreeze({
       ...pulling,
@@ -282,9 +281,9 @@ describe('combatReducer — movement (seam B)', () => {
       monsters: hunting.monsters.map((m) => ({ ...m, hp: 10 })),
     })
     // 스킬 경로: hunting에서 바로 쓰는 경로(GCD 안 돎), GCD가 2틱 남아 입력을 기억해 두는 경로
-    // (queuing), 기억해 둔 스킬이 틱 5에 나가는 경로(queuedCast)도 지나게 한다.
-    const queuing = deepFreeze({ ...hunting, gcdReadyTick: 6 })
-    const queuedCast = deepFreeze({ ...hunting, gcdReadyTick: 5, queuedSkill: 'furiousThrust' })
+    // (queuing), 기억해 둔 스킬이 틱 4에 나가는 경로(queuedCast)도 지나게 한다.
+    const queuing = deepFreeze({ ...hunting, gcdReadyTick: 5 })
+    const queuedCast = deepFreeze({ ...hunting, gcdReadyTick: 4, queuedSkill: 'furiousThrust' })
     // 출혈 경로: 분노 2c로 Whirling Slash를 거는 경로(applying), 이미 걸린 출혈을 갱신하는 경로
     // (refreshing, 틱 19에서 한 틱 흐르면 20이라 출혈 틱도 나간다), 출혈 틱으로 죽는 경로(bleedKilling).
     const applying = deepFreeze({ ...hunting, rage: 20 })
@@ -340,11 +339,11 @@ describe('combatReducer — movement (seam B)', () => {
     expect(tapped.player).toEqual({ x: 1, y: 4, facing: 'right' })
   })
 
-  test('B9: tapping cannot beat the step interval — a tap 4 ticks later does nothing, one 5 ticks later steps', () => {
+  test('B9: tapping cannot beat the step interval — a tap 3 ticks later does nothing, one 4 ticks later steps', () => {
     const first = tap(emptyCorridor(), 'right') // x = 1
 
-    expect(tap(runTicks(first, 4), 'right').player.x).toBe(1)
-    expect(tap(runTicks(first, 5), 'right').player.x).toBe(2)
+    expect(tap(runTicks(first, 3), 'right').player.x).toBe(1)
+    expect(tap(runTicks(first, 4), 'right').player.x).toBe(2)
   })
 
   test('B10: pressing toward a monster steps onto its tile at once', () => {
@@ -357,14 +356,63 @@ describe('combatReducer — movement (seam B)', () => {
     const pressed = combatReducer(beside, { type: 'moveStart', direction: 'down' })
 
     expect(pressed.player).toEqual({ x: 10, y: 4, facing: 'down' })
-    expect(pressed.nextMoveTick).toBe(5)
+    expect(pressed.nextMoveTick).toBe(4)
+  })
+
+  // 누른 방향을 하나만 기억하던 때는 오른쪽을 누른 채 위를 눌렀다 떼면 멈췄다(B11이 그 경우다).
+  function press(...directions) {
+    return directions.reduce((s, direction) => combatReducer(s, { type: 'moveStart', direction }), emptyCorridor())
+  }
+
+  function release(state, ...directions) {
+    return directions.reduce((s, direction) => combatReducer(s, { type: 'moveStop', direction }), state)
+  }
+
+  test('B11: releasing the newest direction goes back to the one still held, without an extra step', () => {
+    const back = release(press('right', 'up'), 'up')
+
+    // 떼는 순간에는 걷지 않는다. 걸음 간격(4틱)을 지켜 오른쪽으로 이어 간다.
+    expect(back.player).toEqual({ x: 1, y: 4, facing: 'right' })
+    expect(runTicks(back, 3).player.x).toBe(1)
+    expect(runTicks(back, 4).player).toEqual({ x: 2, y: 4, facing: 'right' })
+
+    // 벽을 밀고 있으면 걸음 간격이 이미 지나 있다. 그때 떼도 걸음은 다음 틱에 나간다.
+    const atWall = { ...emptyCorridor(), player: { x: 0, y: 0, facing: 'right' }, heldDirections: ['right', 'up'] }
+    const offWall = release(runTicks(atWall, 1), 'up')
+    expect(offWall.player).toEqual({ x: 0, y: 0, facing: 'up' })
+    expect(runTicks(offWall, 1).player).toEqual({ x: 1, y: 0, facing: 'right' })
+  })
+
+  test('B12: with three held, releases fall back one at a time, newest first', () => {
+    const three = press('right', 'up', 'left')
+
+    expect(runTicks(three, 4).player.facing).toBe('left')
+    expect(runTicks(release(three, 'left'), 4).player.facing).toBe('up')
+    expect(runTicks(release(three, 'left', 'up'), 4).player.facing).toBe('right')
+  })
+
+  test('B13: pressing a held direction again moves it to the front, and one release clears it', () => {
+    const again = press('right', 'up', 'right')
+    // 목록에는 방향마다 하나만 남는다. keyup을 잃은 키를 다시 눌러도 쌓이지 않는다.
+    expect(again.heldDirections).toEqual(['up', 'right'])
+    expect(runTicks(again, 4).player).toEqual({ x: 2, y: 4, facing: 'right' })
+
+    expect(runTicks(release(again, 'right'), 4).player).toEqual({ x: 1, y: 3, facing: 'up' })
+    expect(runTicks(release(again, 'right', 'up'), 10).player).toEqual({ x: 1, y: 4, facing: 'right' })
+  })
+
+  test('B14: releasing all four directions stops, whichever were held (the window lost focus)', () => {
+    const stopped = release(press('right', 'up'), 'up', 'down', 'left', 'right')
+
+    expect(stopped.heldDirections).toEqual([])
+    expect(runTicks(stopped, 10).player).toEqual({ x: 1, y: 4, facing: 'right' })
   })
 })
 
 
 // 어그로와 추격. 규칙(백로그 + 2026-11-17 합의): 어그로 반경 5칸을 정사각형(칸 차이의
 // 큰 쪽이 5 이하)으로 재고, 한 마리가 걸리면 같은 팩 전체가 붙는다. 붙은 몬스터는
-// 플레이어와 같은 속도(5틱에 한 칸)로 쫓아오고, leash가 없어 끝까지 따라오며, 플레이어
+// 플레이어와 같은 속도(4틱에 한 칸)로 쫓아오고, leash가 없어 끝까지 따라오며, 플레이어
 // 곁(대각선 포함 1칸)에서 멈춘다.
 //
 // 1번 팩의 첫 마리는 (10, 4)에 선다(팩 번호 × 10, 세로 가운데). 플레이어를 상대 위치에
@@ -421,12 +469,12 @@ describe('combatReducer — aggro and chase (seam C)', () => {
     expect(runTicks(packOneWithPlayerAt(1, 5, 0), 1).monsters[0].aggro).toBe(true)
   })
 
-  test('C4: an aggroed monster closes in one tile every 5 ticks', () => {
+  test('C4: an aggroed monster closes in one tile every 4 ticks', () => {
     const state = packOneWithPlayerAt(1, 5, 4) // 거리 5: 첫 틱에 어그로가 붙는다.
 
-    expect(runTicks(state, 4).monsters[0].x).toBe(10)
-    expect(runTicks(state, 5).monsters[0].x).toBe(9)
-    expect(runTicks(state, 10).monsters[0].x).toBe(8)
+    expect(runTicks(state, 3).monsters[0].x).toBe(10)
+    expect(runTicks(state, 4).monsters[0].x).toBe(9)
+    expect(runTicks(state, 8).monsters[0].x).toBe(8)
   })
 
   test('C5: there is no leash — the monster keeps following however far the player walks', () => {
@@ -439,7 +487,7 @@ describe('combatReducer — aggro and chase (seam C)', () => {
 
     const after = runTicks(walking, 100)
 
-    // 100틱이면 몬스터가 20칸을 걷는다. 스폰(80)에서 15칸 넘게 떨어져도 계속 쫓는다.
+    // 100틱이면 몬스터가 25칸을 걷는다. 스폰(80)에서 15칸 넘게 떨어져도 계속 쫓는다.
     expect(after.monsters[0].aggro).toBe(true)
     expect(after.monsters[0].x).toBeLessThanOrEqual(65)
   })
@@ -456,11 +504,11 @@ describe('combatReducer — aggro and chase (seam C)', () => {
 
   test('C7: chasing monsters may share a tile, but never step onto the player', () => {
     // 두 몬스터가 같은 칸을 동시에 노리는 배치. 플레이어가 (0, 0)이면 (6, 5)는 가로로,
-    // (5, 6)은 세로로 한 걸음 가서 둘 다 (5, 5)에 닿는다. 틱 4에서 한 번 더 흘리면 추격 박자(틱 5)다.
+    // (5, 6)은 세로로 한 걸음 가서 둘 다 (5, 5)에 닿는다. 틱 3에서 한 번 더 흘리면 추격 박자(틱 4)다.
     const two = packOneWithPlayerAt(2, 0, 0)
     const converging = {
       ...two,
-      tick: 4,
+      tick: 3,
       monsters: [
         { ...two.monsters[0], x: 6, y: 5, aggro: true },
         { ...two.monsters[1], x: 5, y: 6, aggro: true },
@@ -486,12 +534,12 @@ describe('combatReducer — aggro and chase (seam C)', () => {
 
 describe('combatReducer — monster attacks and defeat (seam D)', () => {
   test('D1: a monster hits the moment it reaches range, and not before', () => {
-    // 몬스터 (10, 4), 플레이어 (5, 4). 어그로가 첫 틱에 붙고, 5·10·15·20틱에 한 칸씩 와서
-    // 20틱에 거리 1에 닿는다.
+    // 몬스터 (10, 4), 플레이어 (5, 4). 어그로가 첫 틱에 붙고, 4·8·12·16틱에 한 칸씩 와서
+    // 16틱에 거리 1에 닿는다.
     const state = packOneWithPlayerAt(1, 5, 4)
 
-    expect(runTicks(state, 19).playerHp).toBe(2000)
-    expect(runTicks(state, 20).playerHp).toBe(1990)
+    expect(runTicks(state, 15).playerHp).toBe(2000)
+    expect(runTicks(state, 16).playerHp).toBe(1990)
   })
 
   test('D2: after the first hit it hits again every 20 ticks', () => {
@@ -524,7 +572,7 @@ describe('combatReducer — monster attacks and defeat (seam D)', () => {
 
   test('D4: arriving does not reset the swing timer — a monster that just swung waits out its interval', () => {
     // 몬스터가 거리 2에서 출발하고, 마지막 공격 뒤 다음 공격 시각이 30틱이다.
-    // 5틱에 곁에 와도 30틱이 되기 전에는 때리지 않는다.
+    // 4틱에 곁에 와도 30틱이 되기 전에는 때리지 않는다.
     const base = packOneWithPlayerAt(1, 5, 4)
     const state = {
       ...base,
@@ -632,10 +680,10 @@ describe('combatReducer — player auto-attack, targeting and kills (seam E)', (
   })
 
   test('E5: a target is hit the tick it reaches range, and the swing timer runs while it walks', () => {
-    // 몬스터가 (10, 4)에서 20틱에 곁에 온다(D1과 같은 배치).
+    // 몬스터가 (10, 4)에서 16틱에 곁에 온다(D1과 같은 배치).
     const state = huntingOne(100, 5, 4)
-    expect(runTicks(state, 19).monsters[0].hp).toBe(100)
-    expect(runTicks(state, 20).monsters[0].hp).toBe(60)
+    expect(runTicks(state, 15).monsters[0].hp).toBe(100)
+    expect(runTicks(state, 16).monsters[0].hp).toBe(60)
 
     // 마지막 공격 뒤 다음 공격 시각이 30틱이면, 곁에 와도 30틱이 되기 전에는 안 때린다.
     const recentlySwung = { ...state, nextPlayerAttackTick: 30 }
@@ -1275,7 +1323,7 @@ describe('combatReducer — Whirling Slash channel (seam G)', () => {
 
   test('G4: every enemy within range 1 is hit, diagonals included, with no cap — and one at range 2 is not', () => {
     // 플레이어(5, 4)를 8칸이 둘러싸고, 바깥(8, 4)에 한 마리가 더 있다. 몬스터끼리 막지 않으므로
-    // 거리 3에서 시작해야 첫 채널 틱(7) 때 거리 2다(추격은 틱 5에 한 칸).
+    // 거리 3에서 시작해야 첫 채널 틱(7) 때 거리 2다(추격은 틱 4에 한 칸).
     const ring = [
       { x: 4, y: 3 }, { x: 5, y: 3 }, { x: 6, y: 3 },
       { x: 4, y: 4 },                 { x: 6, y: 4 },
@@ -1388,7 +1436,7 @@ describe('combatReducer — Whirling Slash channel (seam G)', () => {
     const state = spinWith([{ x: 6, y: 4 }], { rage: 30, targetId: 0 })
     const walking = combatReducer(castSpin(state), { type: 'moveStart', direction: 'up' })
 
-    // 누르자마자 한 걸음(y 3), 틱 5에 두 걸음째(y 2). 첫 틱(7)은 걸으면서도 맞는다.
+    // 누르자마자 한 걸음(y 3), 틱 4에 두 걸음째(y 2). 첫 틱(7)은 걸으면서도 맞는다.
     const after7 = runTicks(walking, 7)
     expect(after7.player.y).toBe(2)
     expect(after7.monsters[0].hp).toBe(910)
@@ -2110,7 +2158,7 @@ describe('combatReducer — cooldowns: Market Price Rage and Tilling (seam L)', 
 describe('combatReducer — sharing tiles, auto-facing and Tab (seam M)', () => {
   test('M1: the player walks straight through a monster and out the other side', () => {
     // 몬스터 (6, 4). 오른쪽으로 두 걸음이면 (7, 4)이고, 몬스터는 플레이어와 거리 1이라 제자리다.
-    const state = { ...swingWith([{ x: 6, y: 4 }]), heldDirection: 'right' }
+    const state = { ...swingWith([{ x: 6, y: 4 }]), heldDirections: ['right'] }
 
     const after = runTicks(state, 6)
 
@@ -2242,22 +2290,22 @@ describe('combatReducer — sharing tiles, auto-facing and Tab (seam M)', () => 
   })
 
   test('M13: a chaser on an exact diagonal steps sideways first', () => {
-    // 플레이어 (5, 4), 몬스터 (8, 7): 가로 3, 세로 3. 추격 박자(틱 5)에 가로로 한 칸.
-    const after = runTicks(swingWith([{ x: 8, y: 7 }]), 5)
+    // 플레이어 (5, 4), 몬스터 (8, 7): 가로 3, 세로 3. 추격 박자(틱 4)에 가로로 한 칸.
+    const after = runTicks(swingWith([{ x: 8, y: 7 }]), 4)
 
     expect(cellsOf(after)).toEqual(['7,7'])
   })
 })
 
 
-// 겹친 몬스터가 옆 칸으로 비켜서는 규칙(2026-11-30 합의). 플레이어 (5, 4)의 좌우에 겹친 몬스터가 추격 박자(5틱)마다
+// 겹친 몬스터가 옆 칸으로 비켜서는 규칙(2026-11-30 합의). 플레이어 (5, 4)의 좌우에 겹친 몬스터가 추격 박자(4틱)마다
 // 두 마리 이상 적은 위아래 칸으로 한 칸 간다. 거리 1을 벗어나지 않는다.
 describe('combatReducer — spreading out (seam N)', () => {
   const pileAt = (n, x, y, extra = {}) =>
     swingWith(Array.from({ length: n }, () => ({ x, y, ...extra })))
 
   test('N1: a pile beside the player thins out to at most two of four, keeping range 1', () => {
-    const after = runTicks(pileAt(4, 6, 4), 5)
+    const after = runTicks(pileAt(4, 6, 4), 4)
 
     // 네 마리 → 위로 하나(id 0), 아래로 하나(id 1), 나머지 둘은 제자리(위아래와 한 마리 차이).
     expect(cellsOf(after)).toEqual(['6,3', '6,5', '6,4', '6,4'])
@@ -2265,24 +2313,24 @@ describe('combatReducer — spreading out (seam N)', () => {
   })
 
   test('N2: a difference of one does not move anyone, so a settled pile stays still', () => {
-    const settled = runTicks(pileAt(4, 6, 4), 5)
+    const settled = runTicks(pileAt(4, 6, 4), 4)
     expect(cellsOf(runTicks(settled, 50))).toEqual(cellsOf(settled))
 
     // 위 칸에 한 마리, 가운데 두 마리: 아래 칸은 비었지만 위는 한 마리 차이라 안 간다. 아래로는 간다.
     const state = swingWith([{ x: 6, y: 3 }, { x: 6, y: 4 }, { x: 6, y: 4 }])
-    expect(cellsOf(runTicks(state, 5))).toEqual(['6,3', '6,5', '6,4'])
+    expect(cellsOf(runTicks(state, 4))).toEqual(['6,3', '6,5', '6,4'])
   })
 
   test('N3: moves happen only on the chase beat, one tile at a time', () => {
     const state = pileAt(4, 6, 4)
-    expect(cellsOf(runTicks(state, 4))).toEqual(['6,4', '6,4', '6,4', '6,4'])
+    expect(cellsOf(runTicks(state, 3))).toEqual(['6,4', '6,4', '6,4', '6,4'])
   })
 
   test('N4: a pile on the left or on a corner spreads along the same side only', () => {
-    expect(cellsOf(runTicks(pileAt(4, 4, 4), 5))).toEqual(['4,3', '4,5', '4,4', '4,4'])
+    expect(cellsOf(runTicks(pileAt(4, 4, 4), 4))).toEqual(['4,3', '4,5', '4,4', '4,4'])
 
     // 구석 (6, 5): 같은 줄의 (6, 4)로만 간다. (5, 5)로는 새지 않는다.
-    expect(cellsOf(runTicks(pileAt(2, 6, 5), 5))).toEqual(['6,4', '6,5'])
+    expect(cellsOf(runTicks(pileAt(2, 6, 5), 4))).toEqual(['6,4', '6,5'])
   })
 
   test('N5: a pile straight above, straight below, or on the player\'s tile stays put', () => {
@@ -2300,14 +2348,14 @@ describe('combatReducer — spreading out (seam N)', () => {
   })
 
   test('N7: monsters farther than one tile do not spread', () => {
-    // 거리 3에서 겹쳐 쫓아오는 둘: 틱 5에 거리 2, 틱 10에 거리 1이 되고 그 박자에 비켜선다.
+    // 거리 3에서 겹쳐 쫓아오는 둘: 틱 4에 거리 2, 틱 8에 거리 1이 되고 그 박자에 비켜선다.
     const chasing = pileAt(2, 8, 4)
-    expect(cellsOf(runTicks(chasing, 5))).toEqual(['7,4', '7,4'])
-    expect(new Set(cellsOf(runTicks(chasing, 10))).size).toBe(2)
+    expect(cellsOf(runTicks(chasing, 4))).toEqual(['7,4', '7,4'])
+    expect(new Set(cellsOf(runTicks(chasing, 8))).size).toBe(2)
   })
 
   test('N8: spreading keeps every monster of a side pile inside Brutal Swing', () => {
-    const after = castSwing({ ...runTicks(pileAt(5, 6, 4), 10), targetId: 0, gcdReadyTick: 0 })
+    const after = castSwing({ ...runTicks(pileAt(5, 6, 4), 8), targetId: 0, gcdReadyTick: 0 })
     expect(hpsOf(after)).toEqual([960, 960, 960, 960, 960])
   })
 
@@ -2317,6 +2365,6 @@ describe('combatReducer — spreading out (seam N)', () => {
       { x: 6, y: 3 }, { x: 6, y: 3 }, { x: 6, y: 5 },
       { x: 6, y: 4 }, { x: 6, y: 4 }, { x: 6, y: 4 }, { x: 6, y: 4 },
     ])
-    expect(cellsOf(runTicks(state, 5))[3]).toBe('6,5')
+    expect(cellsOf(runTicks(state, 4))[3]).toBe('6,5')
   })
 })

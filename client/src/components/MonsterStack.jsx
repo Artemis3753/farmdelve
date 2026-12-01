@@ -4,7 +4,7 @@
 //
 // 누가 대상인지, 고르면 무슨 일이 일어나는지는 규칙서가 정한다. 여기는 id를 onSelect로 알리기만 한다.
 
-import { bodyOffset } from '../sprites.js'
+import { bodyOffset, HERO_RISE } from '../sprites.js'
 
 // 막대 한 줄의 높이(px). 막대 8px에 대상 테두리가 들어갈 틈 2px을 더했다.
 const BAR_STEP = 10
@@ -65,8 +65,8 @@ function MonsterStack({ monsters, templateOf, targetId, withPlayer, onSelect }) 
           주므로, 범위 스킬로 여럿을 때릴 때 누가 먼저 쓰러질지는 막대로만 보인다. 최대치는 상태에 없고
           템플릿에 있다(상태의 hp는 지금 남은 값). */}
       {monsters.map((m, i) => {
-        // 플레이어와 같은 칸이면 맨 아랫줄은 플레이어 막대의 자리라, 한 줄 위에서 시작한다.
-        const row = withPlayer ? i + 1 : i
+        // 플레이어와 같은 칸이면 플레이어 막대(머리 높이)보다 한 줄 위에서 시작한다.
+        const bottom = withPlayer ? BAR_TOP - HERO_RISE - BAR_STEP : BAR_TOP
         let className = 'monster-bar'
         // 한 마리면 칸의 테두리(.tile-target)와 점(.tile-bleed)이 이미 누구인지 말해 준다. 여럿이면 칸
         // 표시만으로는 그중 누구인지 알 수 없어서 막대마다 단다.
@@ -79,7 +79,7 @@ function MonsterStack({ monsters, templateOf, targetId, withPlayer, onSelect }) 
             hp={m.hp}
             max={templateOf(m).hp}
             className={className}
-            style={{ top: `${BAR_TOP - row * BAR_STEP}px` }}
+            style={{ top: `${bottom - i * BAR_STEP}px` }}
             title={templateOf(m).name}
             onClick={(event) => select(event, m)}
           />
