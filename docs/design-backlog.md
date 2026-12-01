@@ -1261,6 +1261,26 @@ Chosen by the author from two mockups; the other marked the hero's surroundings 
 - Headless Chrome on an M1 (production build, fake API, 1440×800): 60 fps standing, walking and beside five
   rats. Not checked: overlapping pools add up, so a stack of monsters far from the hero would be brighter.
 
+### The village picture (2026-12-01)
+
+Chosen by the author from two mockups (late afternoon; the other was dusk).
+
+- **Only the picture changed.** The walk grid, the doors and the monument are where they were
+  (`village.js`), so the new buildings had to be drawn around the same walkable tiles. An outline covers
+  at most 29 of a walkable tile's 256 pixels.
+- **The picture (544×352) is larger than the grid (288×160)**, so a window of another shape shows forest
+  and the stream instead of a repeated tree. Beyond the picture the page is the color of its edge.
+- **The building names are part of the picture**, so they grow with the scale; changing one means
+  drawing again. The monument's label stays text because `E` appears in it.
+- **The title is its own picture**, so that in a small window it can slide down instead of being cut.
+- **The scale counts the title's 8 pixels above the grid and as many below.** Counting the grid alone, a
+  1440×800 window drew at ×5 with no margin: the title covered the monument and the stream was gone.
+  Some windows are one step smaller because of it (1440×800: ×5 to ×4, 2560×1300: ×8 to ×7).
+- **No smoke yet.** It should move, so it waits for the effects.
+- The three buildings' screens still use the picture, darkened, as their background until they are redrawn.
+- Headless Chrome on an M1 (production build, fake API): about 60 fps standing, and no console errors. Not
+  checked: other browsers, a Retina display, and walking frame rate.
+
 ### Skill effects (2026-12-01)
 
 - **pixelfx's own effects at 60% of their shape, with pixels the size of a monster's**
@@ -1344,7 +1364,7 @@ Chosen by the author from two mockups; the other marked the hero's surroundings 
   body was tried first and hid the hero.
 - **The target outline is blue**, like the target's bar in a stack. Red sank into the soil.
 - **The village and the three buildings follow the same look:** the village at a whole
-  multiple with forest around it, the buildings in wooden panels over a darkened village.
+  multiple with forest around it (redrawn the same day, see *The village picture*), the buildings in wooden panels over a darkened village.
 - **Shelter: left click equips** (the author's choice). Right click needed a sentence on
   screen to be found.
 
