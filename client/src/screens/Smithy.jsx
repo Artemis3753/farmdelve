@@ -1,26 +1,57 @@
 import { useState } from 'react'
 import { playSound } from '../audio.js'
-import Icon from '../components/Icon.jsx'
-import './buildings.css'
+import ItemIcon from '../components/ItemIcon.jsx'
+import { useScale } from '../useScale.js'
+import './smithy.css'
 
 const SLOTS = ['weapon', 'head', 'chest', 'legs', 'feet']
 
-// 대장간. 왼쪽 다섯 칸에서 강화할 장비를 고르고, 오른쪽에 "지금 → 강화 후" 단계와 비용이 나온다. 강화 후의
-// 공격력은 규칙이 정해지지 않아 그리지 않는다.
+// 좌표는 전부 시안의 360×200 창을 기준으로 한 아트 px이다. 방 그림(art/smithy/Room.png)은 그보다 크고, margin은
+// 창의 왼쪽·위로 나간 폭이다.
+const PICTURE = { width: 544, height: 352, marginLeft: 92, marginTop: 76 }
+
+// 배율을 정할 때 재는 영역. 시안 창 전체를 재면 가장자리의 빈 벽까지 세어서 1440×707에서 ×3으로 내려간다.
+const FIT_ART = { width: 344, height: 172 }
+const FIT_LEFT = 8
+const FIT_TOP = 10
+
+const FIRST_TAG = { left: 14, top: 36 }
+const TAG_STEP = 67
+const TRAY_TOPS = [106, 145]
+const METER_WIDTH = 64
+
+// 작업대에 놓인 장비(32×32)의 자리.
+const NOW_LEFT = 124
+const NEXT_LEFT = 203
+const ITEM_TOP = 110
+
+// 이 장비가 주는 것만 적는다. 0인 능력치까지 적으면 모자가 "Attack power 0"이 된다.
+function statsOf(template) {
+  return [
+    ['Attack power', template.baseAttackPower],
+    ['Health', template.baseHealth],
+    ['Armor', template.baseArmor],
+  ].filter(([, value]) => value > 0)
+}
+
+// 대장간. 레일에 걸린 다섯 장비에서 강화할 것을 고르면 작업대에 "지금 → 강화 후" 단계와 비용이 나온다. 강화 후의
+// 능력치는 규칙이 정해지지 않아 그리지 않는다.
 //
 // 데이터는 받아서 쓰기만 한다. 서버에 다녀오는 일은 여기서 하지만, 그 결과로
 // 바뀐 player를 어떻게 보관할지는 App이 정한다 — onPlayerChange로 올려보낸다.
 function Smithy({ templates, player, onPlayerChange, onLeave }) {
-  // 어느 칸의 장비를 강화 중인지. 손그림의 "위로 올려둔 아이템"에 해당한다.
+  // 어느 칸의 장비를 강화 중인지. 작업대에 올라온 것이다.
   const [selectedSlot, setSelectedSlot] = useState('weapon')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState(null)
+  // 이 화면에서 성공한 횟수. 성공 이펙트의 key라서, 잇달아 성공해도 처음부터 다시 돈다. 0이면 이펙트가 없다.
+  const [burst, setBurst] = useState(0)
 
-  const instanceId = player.equipped[selectedSlot]
-  const gear = player.gear.find((g) => g.gearInstanceId === instanceId)
-  const gearTemplate = gear
-    ? templates.gear.find((t) => t.gearTemplateId === gear.gearTemplateId)
-    : null
+  const gearIn = (slot) => player.gear.find((g) => g.gearInstanceId === player.equipped[slot])
+  const templateOf = (g) => templates.gear.find((t) => t.gearTemplateId === g.gearTemplateId)
+
+  const gear = gearIn(selectedSlot)
+  const gearTemplate = gear ? templateOf(gear) : null
 
   const nextLevel = gear ? gear.upgradeLevel + 1 : null
   const cost = templates.upgrades.find((u) => u.upgradeLevel === nextLevel)
@@ -73,8 +104,9 @@ function Smithy({ templates, player, onPlayerChange, onLeave }) {
       }))
 
       playSound(data.upgraded ? 'upOk' : 'upFail')
+      if (data.upgraded) setBurst((n) => n + 1)
       setMessage(
-        data.upgraded ? 'Upgrade succeeded' : 'Upgrade failed — materials were spent',
+        data.upgraded ? 'Upgrade succeeded' : 'Upgrade failed',
       )
     } catch (err) {
       playSound('reject')
@@ -84,106 +116,148 @@ function Smithy({ templates, player, onPlayerChange, onLeave }) {
     }
   }
 
+  // 결과 글자는 능력치 자리에 나오므로 다른 장비를 고르면 치운다. 이펙트도 새 장비의 것이 아니므로 치운다.
+  function handleSelect(slot) {
+    setSelectedSlot(slot)
+    setMessage(null)
+    setBurst(0)
+  }
+
+  const { scale, width, height } = useScale(FIT_ART)
+  const stageWidth = Math.max(width, FIT_ART.width * scale)
+  const stageHeight = Math.max(height, FIT_ART.height * scale)
+  // 내림은 픽셀 그림이 반 픽셀에 걸리지 않게 하려는 것이다.
+  const left = Math.floor((stageWidth - FIT_ART.width * scale) / 2) - FIT_LEFT * scale
+  const top = Math.floor((stageHeight - FIT_ART.height * scale) / 2) - FIT_TOP * scale
+
+  const nowLeft = cost ? NOW_LEFT : NEXT_LEFT
+
+  // 아트 px 사각형 → 화면 px.
+  const place = (x, y, w, h) => ({
+    left: x * scale,
+    top: y * scale,
+    width: w * scale,
+    height: h * scale,
+  })
+
   return (
-    <div className="building building-smithy">
-      <div className="building-header">
-        <h1>Smithy</h1>
-        {/* 강화에 골드 비용을 붙이기로 이미 정해 뒀다(백로그 2026-09-03). 그때
-            이 자리가 "얼마 남았나"를 보는 곳이 된다. */}
-        <span className="wood building-gold">🪙 {player.gold}</span>
-        <button type="button" className="wood-button" onClick={onLeave}>Leave</button>
-      </div>
+    <div className="smithy">
+      <div
+        className="smithy-stage"
+        style={{
+          '--scale': scale,
+          width: stageWidth,
+          height: stageHeight,
+          // 12px의 배수에서만 글꼴의 픽셀이 또렷하다.
+          fontSize: 12 * Math.max(2, Math.floor(scale / 2)),
+          // 아이콘 위의 작은 글자. ×3에서는 24px이면 아이콘을 덮는다.
+          '--small-font': `${12 * Math.max(1, Math.floor(scale / 2))}px`,
+          // ×3에서는 "Trousers"가 표찰보다 5px 넓다.
+          '--tag-spacing': scale < 4 ? '-1px' : 0,
+          backgroundSize: `${PICTURE.width * scale}px ${PICTURE.height * scale}px`,
+          backgroundPosition: `${left - PICTURE.marginLeft * scale}px ${top - PICTURE.marginTop * scale}px`,
+        }}
+      >
+        <div className="smithy-room" style={{ left, top }}>
+          <div className="smithy-fire" />
 
-      <div className="building-body">
-        <section className="wood">
-          {/* 장착한 다섯 칸. 누르면 오른쪽의 강화 대상이 바뀐다. */}
-          <ul className="building-list smithy-list">
-            {SLOTS.map((slot) => {
-              const id = player.equipped[slot]
-              const g = player.gear.find((x) => x.gearInstanceId === id)
-              const t = g && templates.gear.find((x) => x.gearTemplateId === g.gearTemplateId)
+          <h1 className="smithy-sign" style={place(14, 13, 64, 15)}>Smithy</h1>
+          {/* 동전 바로 옆은 판자가 밝아 글자가 묻히므로 269부터 쓴다. 강화에 골드 비용을 붙이기로 이미 정해 뒀다(백로그 2026-09-03). 그때
+              이 자리가 "얼마 남았나"를 보는 곳이 된다. */}
+          <span className="smithy-sign smithy-gold" style={place(269, 13, 27, 15)}>{player.gold}</span>
+          <button type="button" className="smithy-leave" style={place(306, 13, 40, 18)} onClick={onLeave}>
+            Leave
+          </button>
 
-              return (
-                <li key={slot}>
-                  <button
-                    type="button"
-                    className={`cell cell-row${slot === selectedSlot ? ' cell-on' : ''}`}
-                    onClick={() => setSelectedSlot(slot)}
-                  >
-                    <Icon of={slot} className={`gear-icon size-56${g ? '' : ' dim'}`} />
-                    <span>{t ? `${t.name}${g.upgradeLevel > 0 ? ` +${g.upgradeLevel}` : ''}` : '—'}</span>
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-        </section>
+          {SLOTS.map((slot, i) => {
+            const g = gearIn(slot)
+            return (
+              <button
+                key={slot}
+                type="button"
+                className={`smithy-tag${slot === selectedSlot ? ' smithy-tag-on' : ''}`}
+                style={place(FIRST_TAG.left + TAG_STEP * i, FIRST_TAG.top, 63, 24)}
+                aria-pressed={slot === selectedSlot}
+                onClick={() => handleSelect(slot)}
+              >
+                <ItemIcon of={slot} className={g ? 'smithy-icon' : 'smithy-icon smithy-dim'} style={place(4, 4, 16, 16)} />
+                {g && g.upgradeLevel > 0 && (
+                  <span className="smithy-tag-level" style={place(3, 12, 18, 9)}>+{g.upgradeLevel}</span>
+                )}
+                {/* 이름을 단어마다 한 줄로 쓰는 것은 표찰이 한 줄을 다 못 담아서다. */}
+                <span className="smithy-words" style={place(23, 3, 37, 17)}>{g ? templateOf(g).name : '—'}</span>
+              </button>
+            )
+          })}
 
-        <section className="wood smithy-main">
+          {/* 작업대. 왼쪽이 지금, 오른쪽이 강화 후다. 최대 단계면 다음이 없으므로 지금 것이 빛나는 자리에 놓인다. */}
+          {gear && cost && (
+            <>
+              <div className="smithy-arrow" />
+              <ItemIcon of={selectedSlot} big className="smithy-icon" style={place(NEXT_LEFT, ITEM_TOP, 32, 32)} />
+              <span className="smithy-level smithy-level-next" style={place(NEXT_LEFT + 7, 141, 18, 10)}>
+                +{nextLevel}
+              </span>
+            </>
+          )}
           {gear && (
-            <div className="smithy-row">
-              <div className="smithy-stack">
-                <div className="cell"><Icon of={selectedSlot} className="gear-icon size-100" /></div>
-                <span>+{gear.upgradeLevel}</span>
-              </div>
-              {/* 최대 단계면 다음 단계가 없으므로 지금 것만 남는다. */}
-              {cost && (
-                <>
-                  <span className="smithy-arrow">&gt;</span>
-                  <div className="smithy-stack">
-                    <div className="cell cell-on"><Icon of={selectedSlot} className="gear-icon size-100" /></div>
-                    <span>+{nextLevel}</span>
-                  </div>
-                </>
-              )}
+            <div key={`now-${burst}`} className={burst > 0 ? 'smithy-upgraded' : undefined}>
+              <ItemIcon of={selectedSlot} big className="smithy-icon" style={place(nowLeft, ITEM_TOP, 32, 32)} />
+              {burst > 0 && <div className="smithy-success" style={place(nowLeft - 8, 99, 48, 52)} />}
+              <span
+                className={`smithy-level${cost ? '' : ' smithy-level-next'}`}
+                style={place(nowLeft + 7, 141, 18, 10)}
+              >
+                +{gear.upgradeLevel}
+              </span>
             </div>
           )}
 
-          <div className="smithy-stack">
-            <span>{gearTemplate ? gearTemplate.name : 'Empty'}</span>
-            {gearTemplate && (
-              <span className="building-sub">Attack power {gearTemplate.baseAttackPower}</span>
-            )}
-          </div>
+          <span className="smithy-paper" style={place(118, 157, 124, 11)}>
+            {gearTemplate ? gearTemplate.name : 'Empty'}
+          </span>
+          <span className="smithy-paper smithy-stats" style={place(126, 169, 108, 11)} role="status">
+            {message ??
+              (gearTemplate &&
+                statsOf(gearTemplate).map(([name, value]) => <span key={name}>{name} {value}</span>))}
+          </span>
 
-          {gear && cost && (
-            <>
-              <div className="smithy-row">
-                {needed.map((m) => {
-                  const stack = stackOf(m.id)
-                  const held = heldOf(m.id)
-                  return (
-                    <div key={m.id} className="smithy-cost">
-                      <div className="cell"><Icon of={stack.name} className="size-46" /></div>
-                      <div>
-                        <div>{stack.name}</div>
-                        {/* 필요 / 보유. 모자라면 붉다. */}
-                        <div className={held < m.need ? 'building-short' : 'building-sub'}>{m.need} / {held}</div>
-                      </div>
-                    </div>
-                  )
-                })}
+          {needed.map((m, i) => {
+            const stack = stackOf(m.id)
+            const held = heldOf(m.id)
+            const y = TRAY_TOPS[i]
+            return (
+              <div key={m.id}>
+                <ItemIcon of={stack.name} className="smithy-icon" style={place(21, y + 8, 16, 16)} />
+                <span className="smithy-words" style={place(43, y + 3, 52, 16)}>{stack.name}</span>
+                {/* 보유/필요. 모자라면 붉다. */}
+                <span className={`smithy-paper${held < m.need ? ' smithy-short' : ''}`} style={place(43, y + 19, 52, 10)}>
+                  {held}/{m.need}
+                </span>
               </div>
-              <div className="smithy-chance">
-                <div style={{ width: `${cost.successRate}%` }} />
-                <span>{cost.successRate}%</span>
-              </div>
-            </>
+            )
+          })}
+
+          {cost && (
+            <div
+              className="smithy-meter"
+              style={place(272, 119, Math.round((METER_WIDTH * cost.successRate) / 100), 8)}
+            />
           )}
-
-          {gear && !cost && <span>Max</span>}
-
-          {message && <span>{message}</span>}
+          <span className="smithy-meter-text" style={place(272, 119, METER_WIDTH, 8)}>
+            {cost ? `${cost.successRate}%` : gear && 'Max'}
+          </span>
 
           <button
             type="button"
-            className="wood-button smithy-upgrade"
+            className="smithy-upgrade"
+            style={place(264, 148, 80, 27)}
             onClick={handleUpgrade}
             disabled={busy || short || !cost || !gear}
           >
             Upgrade
           </button>
-        </section>
+        </div>
       </div>
     </div>
   )

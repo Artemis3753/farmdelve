@@ -1,4 +1,4 @@
-/* 온실·은신처·대장간이 같이 쓰는 나무판 화면. 모든 규칙을 .building 안에 가둬서 홈과 던전은 건드리지 않는다.
+/* 온실·은신처가 같이 쓰는 나무판 화면(대장간은 smithy.css). 모든 규칙을 .building 안에 가둬서 홈과 던전은 건드리지 않는다.
    창 전체를 덮고, 창이 작으면 이 안에서 스크롤한다. 글꼴은 12px의 배수에서만 픽셀이 또렷하다. */
 .building {
   position: fixed;
@@ -27,7 +27,6 @@
 
 .building-greenhouse { --bg-x: -288px; --bg-y: -493px; }
 .building-shelter { --bg-x: -1548px; --bg-y: -943px; }
-.building-smithy { --bg-x: -384px; --bg-y: -943px; }
 
 .building-header {
   display: flex;
@@ -78,7 +77,6 @@
 
 .building-greenhouse .building-body { grid-template-columns: auto minmax(0, 1fr); gap: 60px; }
 .building-shelter .building-body { grid-template-columns: 470px minmax(0, 1fr); }
-.building-smithy .building-body { grid-template-columns: 330px minmax(0, 1fr); }
 
 /* 좁은 창에서는 세로로 쌓는다. */
 @media (max-width: 1100px) {
@@ -291,65 +289,3 @@
 }
 
 .shelter-materials .cell { width: 58px; height: 58px; }
-
-/* ── 대장간 ── */
-.smithy-list { height: 100%; }
-.smithy-list li { flex: 1; display: flex; }
-
-.smithy-main {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-}
-
-.smithy-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 40px;
-}
-
-.smithy-stack {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 10px;
-}
-
-.smithy-stack .cell { width: 140px; height: 140px; }
-.smithy-arrow { font-size: 48px; }
-
-.smithy-cost {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  line-height: 1.3;
-}
-
-.smithy-cost .cell { width: 64px; height: 64px; }
-
-.smithy-chance {
-  position: relative;
-  box-sizing: border-box;
-  width: min(100%, 840px);
-  height: 28px;
-  border: 2px solid #3b2420;
-  background: #6b4226;
-}
-
-.smithy-chance > div { height: 100%; background: #5f9a3f; }
-
-.smithy-chance > span {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  color: #fff;
-  font-size: 12px;
-  text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000;
-}
-
-.building .smithy-upgrade { padding: 12px 60px; font-size: 24px; }
