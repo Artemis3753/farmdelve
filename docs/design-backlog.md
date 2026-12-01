@@ -1184,14 +1184,15 @@ by the same `bodyOffset` that places the drawing.
 - **The hero turns toward what a single-target attack hits**, for the length of
   the swing (220 ms) and only in the drawing. The rules do not turn the player
   for these, and the sickle would cut empty air.
-- **The floor is a CSS background on the cells (2026-11-30, the author's
-  choice).** The grid already slides, so the floor moves with it and needs no
+- **~~The floor is a CSS background on the cells (2026-11-30, the author's
+  choice).~~** Replaced by the barn on 2026-12-01, see *The barn*. The grid already slides, so the floor moves with it and needs no
   motion code. The reason CSS sprite sheets were rejected above, animations
   restarting on every render, does not apply to a still picture. Rejected: a
   third canvas, which would have to be kept aligned with the grid.
   - **No gap between cells.** The 2 px gap cut the soil into separate tiles. A
     cell is now 48 px, a step moves 48 px, and the corridor is 816 px wide.
-    A faint line stays on each cell, because range is counted in tiles.
+    ~~A faint line stays on each cell, because range is counted in tiles.~~ Gone
+    with the soil (2026-12-01).
   - **The skill outlines are white.** The purple accent could hardly be seen on
     soil. Tilling's hatching is layered over the soil, not in place of it.
   - **Details are drawn at 50% opacity.** At full strength their black outlines
@@ -1201,9 +1202,39 @@ by the same `bodyOffset` that places the drawing.
     multiplication and addition, repeated every nine tiles along the corridor.
   - Brightness and saturation are baked into the two PNGs. A CSS `filter`
     would darken the HP bars inside the cell too.
-  - ~~Outside the corridor stays empty.~~ It shows the forest since 2026-12-01.
+  - ~~Outside the corridor stays empty.~~ It showed the forest, and since the barn
+    the walls and darkness.
 - **The tile flash on a hit moved to the body.** A white silhouette (120 ms)
   replaces it, for the hero too. Bleed ticks still do not flash.
+
+### The barn (2026-12-01)
+
+- **Three looks were chosen from mockups by the author: a barn for low tiers, a burrow for the
+  middle, a night field for high tiers.** Only the barn is built. The client enters tier 1 only, and
+  tiers 2–10 are outside the definition of done, so the other two wait until those are reopened.
+- **Nine pictures ten tiles wide, joined end to end** (`barn.js`, `BarnLayer.jsx`): six kinds, whose
+  edge columns are identical so that any two can be neighbors. They are `<img>` elements moved by one
+  transform, since a still floor needs no redrawing. The order is a written table, because nine
+  entries do not justify a hash; a test fails if the corridor changes length and the table does not.
+- **Darkness and the hero's lantern are one canvas** (`LightLayer.jsx`) above the barn and below the
+  tiles and bodies, so nothing that fights is darkened. Its pixels are art pixels, and the steps of
+  light are dithered: plain ellipses showed as rings. The hero's column on screen never changes, so
+  it is repainted only when the hero moves up or down.
+- **Every body has a contact shadow** (`drawShadow`), drawn before any body.
+- **No lines between tiles** (the author's choice). The cost is that distance is harder to count. If
+  that hurts in play, the fallback is a faint outline around the hero.
+- **At least 18 art pixels of wall are always on screen.** Height left over goes to the wall first. Before,
+  it was split above and below, and a 1920×950 window showed 4 pixels of wall. The map scale is one
+  step lower in some windows because of it (1920×950: ×6 to ×5) and unchanged at 1440×707 (×4).
+- **The end pictures stop the floor at the corridor's edge.** The first version drew about four tiles of
+  floor beyond it, which looked walkable.
+- **The light from the windows may be brighter than a character's average** (the author's choice).
+  Kept below it, the light all but vanished into the boards.
+- **The Field Rat is gray.** The pack's brown was the floor's. One color of its sheet changed.
+- **The hero wears a straw hat**, drawn onto the pack's sheets at the same frame size.
+- Measured in headless Chrome on an M1 (a production build with a fake API): 60 fps standing, walking
+  and fighting at 1440×900, and standing at 1440×707, 1920×950 and 2560×1300. Not measured: other
+  machines and a Retina display.
 
 ### Skill effects (2026-12-01)
 
@@ -1270,9 +1301,9 @@ by the same `bodyOffset` that places the drawing.
   ×3** (`fitScale` in `scale.js`). A fraction would make pixels uneven. There
   is no upper limit (the author's choice): stopping at ×5 would show 32 columns on
   a 2560 px monitor, so a bigger monitor would see the next pack far earlier.
-- **The dungeon fills the window.** A scale must fit 17 × 9 tiles, the four art
-  pixels the hero's head rises, and a 58 px row below. Width left over shows more tiles (22.5 at
-  1440 px and ×4), height left over goes to forest above and below. Aggro radius and
+- **The dungeon fills the window.** A scale must fit 17 × 9 tiles, 18 art pixels
+  of wall (until the barn: the four the hero's head rises), and a 58 px row below. Width left over shows
+  more tiles (22.5 at 1440 px and ×4), height left over goes to the wall. Aggro radius and
   ranges did not change.
 - **The fight is one row under the map:** health and Rage left, six skills in the
   middle, the target and its bleed right. The run panel is at the top right and

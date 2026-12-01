@@ -238,14 +238,15 @@ The repo has no hooks and no custom commands.
 
 ## 🎨 Credits
 
-The dungeon's hero, monsters, floor and forest, the village on the main screen and its
+The dungeon's hero and monsters, the village and forest on the main screen, the
 wooden frames, the skill icons, the HP bars, the sound effects and the music come from
 [Ninja Adventure](https://pixel-boy.itch.io/ninja-adventure-asset-pack) by
 **Pixel-boy** and **AAA**, released under
 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The sickle in
 the hero's hand is not in the pack: it was drawn with Claude Code, using the
 colors of the pack's sickle icon. The hero's legs were
-drawn the same way, in the colors of the hero's own sprite.
+drawn the same way, in the colors of the hero's own sprite, and so were the straw
+hat and the dungeon's barn.
 
 The skill effects are [pixelfx](https://github.com/patch-gg/pixelfx) by **Patch**
 and **Hugo Duprez**, under the [MIT License](client/src/pixelfx/LICENSE), copied
