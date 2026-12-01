@@ -376,6 +376,30 @@ button.plot:enabled:hover {
   }
 }
 
+/* 보스 체력. 지도 위 가운데라 오른쪽 위 패널과 겹치지 않는 폭이다. */
+.boss-bar {
+  position: absolute;
+  left: 50%;
+  width: min(480px, 46%);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.boss-bar .hud-bar {
+  height: 28px;
+}
+
+/* 넓은 창에서는 오른쪽 위 패널과 같은 크기의 글자를 쓴다. */
+@media (min-width: 1200px) {
+  .boss-bar {
+    font-size: 24px;
+  }
+
+  .boss-bar .hud-bar {
+    height: 32px;
+  }
+}
+
 /* 막대: 검은 1px 테두리에 납작한 색. 글자는 막대 안에 둔다. */
 .hud-bar {
   position: relative;
@@ -720,6 +744,12 @@ button.plot:enabled:hover {
   width: calc(4px * var(--scale));
 }
 
+/* 보스의 몸은 칸 하나보다 커서 사방으로 넘치게 둔다. */
+.monster-body-boss {
+  width: calc(var(--body-tiles) * 100%);
+  height: calc(var(--body-tiles) * 100%);
+}
+
 /* 몬스터 칸. 색은 칠하지 않는다 — 몸이 미끄러지는 동안 칸 표시가 한 칸 앞서 가 보인다(2026-11-30). 눌러서
    대상으로 고를 수 있다는 표시만 남긴다. */
 .tile-monster {
@@ -761,6 +791,12 @@ button.plot:enabled:hover {
 .tile-rift.tile-swing,
 .tile-rift.tile-spin {
   outline-offset: -7px;
+}
+
+/* 보스의 돌진 예고. 나한테 위험한 칸이라 붉게 채우고, 나갈 때가 가까울수록 진해진다(--charge 0~1). 빗금(균열)·선
+   (스윙·스핀)과 겹쳐도 같이 보이게 배경색만 쓴다. */
+.tile-charge {
+  background-color: rgba(224, 22, 43, calc(0.22 + 0.4 * var(--charge)));
 }
 
 /* 자동공격 대상. 쌓인 막대의 대상 표시(.monster-bar-target)와 같은 파랑이다. 붉은색은 밭흙과 붉은 막대에 묻힌다.

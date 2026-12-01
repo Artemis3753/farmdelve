@@ -64,7 +64,8 @@ export function followAll(motions, player, monsters, step, now) {
     const withPlayer = m.x === player.x && m.y === player.y
     const offset = {
       x: bodyOffset(mates.indexOf(m), mates.length, scale),
-      y: withPlayer ? SHARED_DROP * scale : 0,
+      // 보스는 3×3칸에 서서 내려 세울 필요가 없다. 내리면 보이는 몸이 판정과 어긋난다.
+      y: withPlayer && !m.reach ? SHARED_DROP * scale : 0,
     }
     next.set(m.id, follow(motions.get(m.id), m, offset, step, now))
   }

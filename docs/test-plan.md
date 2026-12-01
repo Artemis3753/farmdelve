@@ -261,7 +261,8 @@ what happened, the way the WoW combat log does next to the game state.
 
 ## Dungeon clear rules (decided 2026-11-27)
 
-A tier 1 run is cleared on trash: killing the last of its monsters clears it (no boss).
+Killing the last monster clears the run. Since 2026-12-02 that is the boss (seam P); without
+a boss in the templates it is the last of the trash, as these cases have it.
 The server pays the reward when the screen reports the clear, so the rules need a flag the
 screen can watch, the same way it watches `defeated`.
 
@@ -584,6 +585,34 @@ could never be false and were removed instead of tested.
 The author approved O1–O7 as G1–G7 and DH1–DH5 below as H1–H5; the letters were taken. O5 and O7 already
 passed before the gate existed. The mutation check added the release in O2, the near monster in O4, the
 walls between doors and the spot in front in DH2, and the columns in DH4.
+
+### P. The boss — `combatReducer`, `tick` (2026-12-02)
+
+| # | Case | Why |
+|---|---|---|
+| S1 | The last kill puts the boss on that spot and does not clear the run | The spawn rule |
+| S2 | A bleed that kills the last monster brings the boss too | Monsters are removed in two places |
+| S3 | A kill against a wall pulls the boss inside the corridor | Its body is three tiles wide |
+| S4 | Killing the boss clears the run; templates without a boss clear as before | — |
+| S5 | The boss stays away while any other monster lives | — |
+| S6 | No resting from the tick it appears; its first swing is two seconds later | — |
+| R1 | Two tiles from the centre is melee range, three is not, and it stops at two | Distance is to the edge |
+| R2 | Area skills reach its edge tiles, once each | One body, not nine |
+| C1 | The first wind-up comes after six seconds, the next ten seconds later | — |
+| C2 | It neither walks nor swings while winding up | The painted lane must stay true |
+| C3 | The direction is fixed when the wind-up starts, across or down | — |
+| C4 | It hits for 300 once inside the lane and misses two tiles to the side | — |
+| C5 | It ends eight tiles on, or at the end of the corridor | — |
+| C6 | Walking through it to its back is safe | — |
+| C7 | Killing it during the wind-up stops the charge | — |
+| C8 | A channel does not root the player, so the charge can be walked out of | — |
+
+The author approved these sixteen cases. Breakages added for this slice: 34, all caught.
+
+The picture's choice of pose and frame (`bossPose`, `bossSource` in `sprites.test.js`) has 7 tests
+written after the code. Seven more breakages were tried on them, all caught. The lane, the click area, the boss bar
+and the drawing order have no automated tests and were looked at once in headless Chrome
+with a fake one-rat dungeon.
 
 ### DH. The tier hall — `hall.test.js`
 
@@ -1127,6 +1156,6 @@ opened a second run and only the first was reported cleared. The hall and its pa
 - The talents that change Overhead Slam (tier 3a refund, tier 5a crit and 5b bleed bonus)
   and the Slam's interaction with Market Price Rage.
 - The elite and ranged mechanics (spin, pools, volley).
-- Run goals: clearing packs, the boss, rewards and the timer.
+- Run goals: rewards and the timer.
 - The effect layer (`EffectLayer.jsx`) has no automated tests. Its "draw only a higher `seq`"
   rule and the last-known position of a dead monster were checked only by hand (below).

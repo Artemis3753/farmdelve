@@ -128,3 +128,42 @@ export function bodyOffset(i, count, scale) {
   const step = Math.min(BODY_STEP * scale, Math.floor((BODY_SPREAD * scale) / (count - 1)))
   return Math.round((i - (count - 1) / 2) * step)
 }
+
+// 보스(Rootmaw)의 시트. 팩의 큰 몬스터는 정면 한 방향뿐이고 동작마다 파일이 따로이며, 프레임이 가로로 놓여 있다.
+// 쉬는 그림이 시트에 이미 있어서 idleRow를 쓰지 않는다.
+export const BOSS_FRAME_SIZE = 62
+
+// 프레임 왼쪽 위를 보스의 가운데 칸 왼쪽 위에서 얼마나 옮기는가(아트 픽셀). 그림을 3×3칸의 가로 가운데에, 발을 그
+// 아래 끝에 맞춘다 — 판정(reach 1)이 보이는 몸과 같아진다.
+export const BOSS_FRAME_LEFT = -23
+export const BOSS_FRAME_TOP = -26
+
+// 보스의 머리가 3×3칸 위로 나가는 길이. canvas를 이만큼 위로 늘려야 맨 윗줄에서 잘리지 않는다.
+export const BOSS_RISE = 10
+
+// 동작 → [시트 파일, 프레임 번호들, 프레임 하나의 길이(밀리초)].
+export const BOSS_POSES = {
+  idle: ['GiantBambooIdle', [0, 1, 2, 3, 4, 5], 180],
+  // 열두 장이 좌우로 한 번씩 뛰는 한 바퀴다. 두 걸음(0.8초)에 맞춘다.
+  walk: ['GiantBambooWalk', [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11], 67],
+  // 웅크린 두 장을 번갈아 떨게 한다.
+  windup: ['GiantBambooCharge', [1, 2], 120],
+  charge: ['GiantBambooAttack', [0, 1, 2, 3], 70],
+  // 평타는 입을 벌린 한 장이다. 튀어 나가는 움직임(lungeOffset)이 나머지를 맡는다.
+  attack: ['GiantBambooAttack', [0], LUNGE_MS],
+}
+
+// 보스의 지금 동작. 예고가 무엇보다 먼저다 — 플레이어가 놓치면 안 되는 그림이다. slidTiles는 미끄러지는 거리(칸)이고,
+// 걷기는 한 칸씩이라 그보다 길면 돌진이다.
+export function bossPose({ windup, slidTiles, lunging }) {
+  if (windup) return 'windup'
+  if (slidTiles > 1.5) return 'charge'
+  if (lunging) return 'attack'
+  return slidTiles > 0 ? 'walk' : 'idle'
+}
+
+// 보스 시트에서 오려 낼 자리.
+export function bossSource(pose, now) {
+  const [name, frames, ms] = BOSS_POSES[pose]
+  return { name, sx: frames[Math.floor(now / ms) % frames.length] * BOSS_FRAME_SIZE, sy: 0 }
+}

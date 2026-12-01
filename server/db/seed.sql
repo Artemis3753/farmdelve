@@ -200,13 +200,15 @@ FROM (VALUES
 --     씨앗을 뱉는 것(Seedspitter)은 멀리서 쏜다. 코드와 엮이지 않아 바꿔도 깨지는
 --     곳이 없다.
 --
---     보스는 아직 없다. 기믹 둘이 보류라 넣을 수치가 없다.
-INSERT INTO monster_template (name, hp, armor, auto_attack, auto_attack_interval)
+--     보스 Rootmaw(2026-12-02)는 백로그의 60초 × DPS 100 = 유효 체력 6000을 다른 1단 몬스터처럼
+--     절반으로 내린 3000이다. 엘리트와 같은 방어 250이라 hp는 2400이다. 돌진의 수치는 규칙서(rules.js)에 있다.
+INSERT INTO monster_template (name, hp, armor, auto_attack, auto_attack_interval, is_boss)
 VALUES
-  ('Field Rat',    500,   0, 10, INTERVAL '2 seconds'),  -- 스웜
-  ('Thresher',     800, 250, 20, INTERVAL '2 seconds'),  -- 엘리트 A, 회전
-  ('Blight Slug',  800, 250, 20, INTERVAL '2 seconds'),  -- 엘리트 B, 장판
-  ('Seedspitter',  750,   0, 10, INTERVAL '2 seconds');  -- 원거리, 일제사격
+  ('Field Rat',    500,   0, 10, INTERVAL '2 seconds', false),  -- 스웜
+  ('Thresher',     800, 250, 20, INTERVAL '2 seconds', false),  -- 엘리트 A, 회전
+  ('Blight Slug',  800, 250, 20, INTERVAL '2 seconds', false),  -- 엘리트 B, 장판
+  ('Seedspitter',  750,   0, 10, INTERVAL '2 seconds', false),  -- 원거리, 일제사격
+  ('Rootmaw',     2400, 250, 20, INTERVAL '2 seconds', true);   -- 보스, 돌진
 
 
 -- 9. The Fallow Deep의 팩 구성 — 8팩 22마리, 14행. 백로그 §1 Pack layout and

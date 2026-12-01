@@ -159,6 +159,18 @@ function spenderDamage(points) {
   return Math.round(SPENDER_BASE_DAMAGE * Math.pow(points, SPENDER_CURVE_EXPONENT));
 }
 
+// 보스(Rootmaw)의 반지름. 중심에서 1칸까지가 몸이라 3×3칸이고, 그림(약 4칸)과 비슷한 크기다.
+const BOSS_REACH = 1;
+
+// 보스의 돌진(2026-12-02, 숫자는 잠정): 2초 예고하고 그 방향으로 달려 폭 3칸을 때린다. 예고는 10초마다 시작하고
+// 첫 예고만 등장 6초 뒤다 — 등장하자마자 피해야 하면 마지막 팩에서 줄어든 체력으로 볼 틈이 없다. 예고 2초는 옆으로
+// 2칸(0.8초)을 걸어 나갈 시간의 두 배 남짓이다. 피해 300은 최대 체력의 15%라 한 번 맞아도 죽지 않는다.
+const CHARGE_FIRST_TICKS = secondsToTicks(6);
+const CHARGE_INTERVAL_TICKS = secondsToTicks(10);
+export const CHARGE_WINDUP_TICKS = secondsToTicks(2);
+const CHARGE_LENGTH = 8;
+const CHARGE_DAMAGE = 300;
+
 // 방향은 문자열로 들고, 움직일 때만 이 표에서 칸 차이를 찾는다. 상태에 객체를
 // 넣으면 { dx: 1, dy: 0 } === { dx: 1, dy: 0 }이 false라 "오른쪽을 보고 있나"를
 // ===로 물을 수 없다. y는 아래로 갈수록 커진다 — 화면 좌표와 같은 방향이다.
@@ -186,6 +198,26 @@ export function secondsToTicks(seconds) {
 }
 
 
+// 템플릿으로 몬스터 한 마리의 처음 값을 만든다. 자리와 id는 세우는 쪽이 붙인다.
+function createBody(template) {
+  return {
+    monsterTemplateId: template.monsterTemplateId,
+    hp: template.hp,
+    armor: template.armor,
+    // 어그로가 붙었는가. 한 번 붙으면 풀리지 않는다(leash 없음, 2026-11-17).
+    aggro: false,
+    // 템플릿의 자동공격 값을 개체에 복사해 둔다(hp와 같은 방식). 간격은 초를 틱으로
+    // 바꿔 든다. nextAttackTick 0은 "처음부터 칠 수 있다"는 뜻이라 사거리에 닿는
+    // 즉시 첫 공격이 나간다(2026-11-17).
+    attackDamage: template.autoAttack,
+    attackTicks: secondsToTicks(template.autoAttackSeconds),
+    nextAttackTick: 0,
+    // 걸려 있는 출혈. 없으면 null, 있으면 { endTick, nextTickTick }: 만료 시각과 다음 틱 시각.
+    bleed: null,
+  };
+}
+
+
 // templates의 monsters·packs로 복도에 22마리를 세운 첫 상태를 만든다.
 // useReducer의 세 번째 인자(init)로 넘긴다.
 //
@@ -208,37 +240,33 @@ export function createInitialState(monsters, packs, gateOpen = true) {
       filled[row.packNumber] = slot + 1;
 
       placed.push({
+        ...createBody(template),
         // 개체 id. 같은 Field Rat 두 마리를 구분하는 번호라 배열 순서를 쓴다.
         id: placed.length,
-        monsterTemplateId: row.monsterTemplateId,
         packNumber: row.packNumber,
         x: row.packNumber * PACK_SPACING + FORMATION[slot].dx,
         y: Math.floor(CORRIDOR_HEIGHT / 2) + FORMATION[slot].dy,
-        hp: template.hp,
-        armor: template.armor,
-        // 어그로가 붙었는가. 한 번 붙으면 풀리지 않는다(leash 없음, 2026-11-17).
-        aggro: false,
-        // 템플릿의 자동공격 값을 개체에 복사해 둔다(hp와 같은 방식). 간격은 초를 틱으로
-        // 바꿔 든다. nextAttackTick 0은 "처음부터 칠 수 있다"는 뜻이라 사거리에 닿는
-        // 즉시 첫 공격이 나간다(2026-11-17).
-        attackDamage: template.autoAttack,
-        attackTicks: secondsToTicks(template.autoAttackSeconds),
-        nextAttackTick: 0,
-        // 걸려 있는 출혈. 없으면 null, 있으면 { endTick, nextTickTick }: 만료 시각과 다음 틱 시각.
-        bleed: null,
       });
     }
   }
 
+  // 보스는 팩에 없다. 정의만 있고, 마지막 몬스터가 죽을 때 그 자리에 선다(settleKills).
+  const bossTemplate = monsters.find((m) => m.isBoss);
+  const boss = bossTemplate
+    ? { ...createBody(bossTemplate), id: placed.length, packNumber: null, reach: BOSS_REACH }
+    : null;
+
   return {
     tick: 0,
+    // 아직 나오지 않은 보스의 몸(자리만 없다). 나온 뒤나 보스가 없는 던전이면 null이다.
+    boss,
     gateOpen,
     // 플레이어 체력. player 객체는 위치 전용으로 두었다.
     playerHp: PLAYER_MAX_HP,
     playerMaxHp: PLAYER_MAX_HP,
     // 체력이 0이 되면 true. 그 뒤로는 전투가 멈춘다(백로그: 죽으면 "try again"만).
     defeated: false,
-    // 마지막 몬스터가 죽으면 true. defeated와 같이 그 뒤로는 전투가 멈추고, 화면은 이걸 보고 서버에
+    // 마지막 몬스터(보스가 있으면 보스)가 죽으면 true. defeated와 같이 그 뒤로는 전투가 멈추고, 화면은 이걸 보고 서버에
     // 클리어를 알린다. 몬스터가 0마리인 빈 복도로 시작해도 false다 — 이동 테스트가 빈 복도를 쓴다.
     cleared: false,
     // 자동공격 대상(몬스터 id). 없으면 null. 플레이어가 클릭으로 고르고, 대상이 죽으면 규칙이
@@ -326,9 +354,29 @@ function stepIfReady(state) {
 }
 
 
-// 두 칸의 거리: 가로·세로 칸 차이 중 큰 쪽(정사각형 거리).
+// 두 자리의 거리: 가로·세로 칸 차이 중 큰 쪽(정사각형 거리). 몸이 여러 칸인 몬스터(reach가 있는 보스)는 가장
+// 가까운 가장자리까지 잰다. 몸 안에 들어가 있으면 0보다 작을 수도 있는데, 쓰는 곳이 모두 "이하인가"나 "더 가까운가"만
+// 물어서 문제가 없다. WoW가 큰 몬스터의 근접 사거리를 몸집만큼 늘려 주는 것과 같은 생각이다.
 export function distanceBetween(a, b) {
-  return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
+  return Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y)) - (a.reach ?? 0) - (b.reach ?? 0);
+}
+
+
+// from에서 to를 볼 때의 방향. 칸 차이가 큰 축으로, 같으면 가로다.
+function directionTo(from, to) {
+  const dx = to.x - from.x;
+  const dy = to.y - from.y;
+  if (Math.abs(dx) >= Math.abs(dy)) return dx > 0 ? 'right' : 'left';
+  return dy > 0 ? 'down' : 'up';
+}
+
+
+// 자리를 몸(reach)이 복도 안에 다 들어가는 곳으로 당긴다.
+function clampInside({ x, y }, reach) {
+  return {
+    x: Math.min(Math.max(x, reach), CORRIDOR_LENGTH - 1 - reach),
+    y: Math.min(Math.max(y, reach), CORRIDOR_HEIGHT - 1 - reach),
+  };
 }
 
 
@@ -367,7 +415,8 @@ function chaseStep(state) {
   return {
     ...state,
     monsters: state.monsters.map((m) => {
-      if (!m.aggro || distanceBetween(m, player) <= MELEE_RANGE) return m;
+      // 예고 중인 보스는 서 있는다. 쫓아오면 칠해 둔 칸과 실제로 맞는 칸이 어긋난다.
+      if (!m.aggro || m.charge || distanceBetween(m, player) <= MELEE_RANGE) return m;
 
       const dx = player.x - m.x;
       const dy = player.y - m.y;
@@ -414,38 +463,98 @@ function spreadStep(state) {
 }
 
 
-// 사거리 안에 있고 공격 시각이 된 몬스터가 플레이어를 때린다.
+// 칸 (x, y)가 예고 중인 보스의 돌진 범위 안인가. 보스의 가운데 줄부터 앞 가장자리에서 여덟 칸까지, 폭은 몸과
+// 같은 3칸이다. 등 뒤는 빠져서, 보스를 통과해 뒤로 가는 것도 피하는 길이 된다. 화면이 예고를 칠할 때도 이 함수를
+// 써서, 칠한 칸과 실제로 맞는 칸이 어긋나지 않게 한다(inSwingArea와 같다).
+export function inChargeLane(boss, x, y) {
+  if (!boss.charge) return false;
+  const fwd = DIRECTIONS[boss.charge.direction];
+  const rx = x - boss.x;
+  const ry = y - boss.y;
+  const depth = rx * fwd.dx + ry * fwd.dy;
+  const side = Math.abs(rx * fwd.dy - ry * fwd.dx);
+  return depth >= 0 && depth <= boss.reach + CHARGE_LENGTH && side <= boss.reach;
+}
+
+
+// 보스의 돌진. 예고할 때가 되면 방향을 정해 서고, 예고가 끝난 틱에 범위를 한 번 때리면서 여덟 칸을 나아간다.
+//
+// 방향을 예고 시작에 고정하는 이유: 끝까지 따라 돌면 걸어서는 피할 수 없다. 피해는 이동과 한 틱에 끝난다 — 달리는
+// 동안을 따로 재면 "지금 몸이 어디인가"가 상태에 하나 더 생기는데, 예고가 이미 피할 시간을 준다.
+function chargeStep(state) {
+  const boss = state.monsters.find((m) => m.nextChargeTick !== undefined);
+  if (!boss) return state;
+
+  if (!boss.charge) {
+    if (state.tick < boss.nextChargeTick) return state;
+    const charge = {
+      direction: directionTo(boss, state.player),
+      releaseTick: state.tick + CHARGE_WINDUP_TICKS,
+    };
+    return changeMonster(
+      record(state, { type: 'cast', source: boss.id, ability: 'charge' }),
+      boss.id,
+      { charge, nextChargeTick: state.tick + CHARGE_INTERVAL_TICKS },
+    );
+  }
+
+  if (state.tick < boss.charge.releaseTick) return state;
+
+  const { dx, dy } = DIRECTIONS[boss.charge.direction];
+  const end = clampInside(
+    { x: boss.x + dx * CHARGE_LENGTH, y: boss.y + dy * CHARGE_LENGTH },
+    boss.reach,
+  );
+  const moved = changeMonster(state, boss.id, { ...end, charge: null });
+  if (!inChargeLane(boss, state.player.x, state.player.y)) return moved;
+  return damagePlayer(moved, [{ source: boss.id, ability: 'charge', amount: CHARGE_DAMAGE }]);
+}
+
+
+// 몬스터 하나의 값만 바꾼 상태.
+function changeMonster(state, id, changes) {
+  return { ...state, monsters: state.monsters.map((m) => (m.id === id ? { ...m, ...changes } : m)) };
+}
+
+
+// 플레이어가 맞는다. 체력은 합쳐서 한 번에 깎고 0 아래로 내려가지 않지만, 사건은 누가 무엇으로 때렸는지 보이게
+// 하나씩 남긴다.
+function damagePlayer(state, hits) {
+  const playerHp = Math.max(0, state.playerHp - hits.reduce((sum, hit) => sum + hit.amount, 0));
+
+  let next = state;
+  for (const hit of hits) next = record(next, { type: 'damage', target: 'player', ...hit });
+  if (playerHp === 0) next = record(next, { type: 'death', target: 'player' });
+
+  return { ...next, playerHp, defeated: playerHp === 0 };
+}
+
+
+// 사거리 안에 있고 공격 시각이 된 몬스터가 플레이어를 때린다. 돌진으로 이미 죽었으면 더 때리지 않는다.
 //
 // 스윙 타이머(nextAttackTick)는 사거리와 상관없이 흐른다: 사거리 밖에 있으면 그냥
 // 못 칠 뿐이고, 방금 친 몬스터가 쫓아와 다시 붙어도 간격이 지나기 전에는 못 친다.
-// 한 틱에 여러 마리가 칠 수 있고, 피해는 합쳐서 한 번에 깎는다. 체력은 0 아래로
-// 내려가지 않는다.
+// 한 틱에 여러 마리가 칠 수 있다.
 //
 // 어그로를 따로 묻지 않는다 — 사거리 1 안의 몬스터는 어그로 반경 5 안에 있고, 같은 틱에
 // 공격 직전에 어그로가 붙으므로 사거리 안이면 이미 어그로가 붙어 있다.
 function attackStep(state) {
+  if (state.defeated) return state;
+
   const swinging = state.monsters.filter(
-    (m) => distanceBetween(m, state.player) <= MELEE_RANGE && state.tick >= m.nextAttackTick,
+    (m) =>
+      !m.charge && distanceBetween(m, state.player) <= MELEE_RANGE && state.tick >= m.nextAttackTick,
   );
   if (swinging.length === 0) return state;
 
-  const damage = swinging.reduce((sum, m) => sum + m.attackDamage, 0);
-  const playerHp = Math.max(0, state.playerHp - damage);
   const swingingIds = new Set(swinging.map((m) => m.id));
-
-  // 체력은 합쳐서 한 번에 깎지만, 사건은 누가 때렸는지 보이게 한 마리씩 남긴다.
-  let next = state;
-  for (const m of swinging) {
-    next = record(next, {
-      type: 'damage', source: m.id, target: 'player', ability: 'autoAttack', amount: m.attackDamage,
-    });
-  }
-  if (playerHp === 0) next = record(next, { type: 'death', target: 'player' });
+  const hit = damagePlayer(
+    state,
+    swinging.map((m) => ({ source: m.id, ability: 'autoAttack', amount: m.attackDamage })),
+  );
 
   return {
-    ...next,
-    playerHp,
-    defeated: playerHp === 0,
+    ...hit,
     monsters: state.monsters.map((m) =>
       swingingIds.has(m.id) ? { ...m, nextAttackTick: state.tick + m.attackTicks } : m,
     ),
@@ -508,13 +617,39 @@ function damageMonster(state, monster, rawDamage, ability) {
   if (hp > 0) {
     return { ...hit, monsters: state.monsters.map((m) => (m.id === monster.id ? { ...m, hp } : m)) };
   }
-  // 몬스터를 지우는 곳이 여기와 bleedStep 둘이라 클리어 판정도 두 곳에 있다(defeated가 체력이 0이
-  // 되는 자리에서 정해지는 것과 같은 방식). 키 입력으로 죽여도 틱을 기다리지 않고 바로 켜진다.
-  const monsters = state.monsters.filter((m) => m.id !== monster.id);
+  return settleKills(
+    {
+      ...record(hit, { type: 'death', target: monster.id }),
+      monsters: state.monsters.filter((m) => m.id !== monster.id),
+    },
+    monster,
+  );
+}
+
+// 몬스터를 지운 뒤의 판정. 남은 몬스터가 있으면 그대로, 없으면 spot(마지막에 죽은 자리)에 보스를 세우고, 세울
+// 보스도 없으면 클리어다. 몬스터를 지우는 곳이 damageMonster와 bleedStep 둘이라 여기 모아 둔다. 키 입력으로
+// 죽여도 틱을 기다리지 않고 바로 정해진다.
+function settleKills(state, spot) {
+  if (state.monsters.length > 0) return state;
+  if (state.boss) return spawnBoss(state, spot);
+  return { ...state, cleared: true };
+}
+
+// 기다리던 보스를 spot에 세운다. 벽에 걸리면 안쪽으로 당긴다. 어그로가 붙은 채로 나와서 그 틱부터 휴식 회복이
+// 멈추고, 첫 평타는 한 간격 뒤다 — 화면에 나타난 순간에 맞으면 막을 방법이 없다.
+function spawnBoss(state, spot) {
   return {
-    ...record(hit, { type: 'death', target: monster.id }),
-    monsters,
-    cleared: monsters.length === 0,
+    ...state,
+    boss: null,
+    monsters: [{
+      ...state.boss,
+      ...clampInside(spot, state.boss.reach),
+      aggro: true,
+      nextAttackTick: state.tick + state.boss.attackTicks,
+      // 예고 중이면 { direction, releaseTick }: 고정된 방향과 돌진이 나가는 틱. 아니면 null.
+      charge: null,
+      nextChargeTick: state.tick + CHARGE_FIRST_TICKS,
+    }],
   };
 }
 
@@ -523,13 +658,14 @@ function damageMonster(state, monster, rawDamage, ability) {
 function damageMultiplier(state, monster) {
   let multiplier = 1;
   if (state.tick < state.marketPriceRage.endTick) multiplier *= MARKET_PRICE_RAGE_MULTIPLIER;
-  if (inRift(state, monster.x, monster.y)) multiplier *= TILLING_MULTIPLIER;
+  if (inRift(state, monster)) multiplier *= TILLING_MULTIPLIER;
   return multiplier;
 }
 
-// (x, y)가 지금 켜진 균열 안인가. 균열이 꺼져 있으면 언제나 false다. 화면도 이걸로 균열 칸을 칠한다.
-export function inRift(state, x, y) {
-  return state.tick < state.tilling.endTick && distanceBetween({ x, y }, state.tilling) <= RIFT_RADIUS;
+// spot(칸이나 몬스터)이 지금 켜진 균열 안인가. 균열이 꺼져 있으면 언제나 false다. 화면도 이걸로 균열 칸을 칠한다.
+// 몸이 여러 칸인 보스는 한 칸만 걸쳐도 안이다(distanceBetween이 가장자리까지 잰다).
+export function inRift(state, spot) {
+  return state.tick < state.tilling.endTick && distanceBetween(spot, state.tilling) <= RIFT_RADIUS;
 }
 
 
@@ -616,11 +752,19 @@ export function inSwingArea(player, x, y) {
 // 대상이 이미 범위 안이면(내 칸 포함) 돌지 않는다 — 일부러 맞춘 방향을 스킬이 바꾸지 않게 하려는
 // 것이다. 아니면 칸 차이가 큰 축으로, 같으면 가로로 돈다.
 function facingToward(player, target) {
-  if (inSwingArea(player, target.x, target.y)) return player.facing;
-  const dx = target.x - player.x;
-  const dy = target.y - player.y;
-  if (Math.abs(dx) >= Math.abs(dy)) return dx > 0 ? 'right' : 'left';
-  return dy > 0 ? 'down' : 'up';
+  return swingReaches(player, target) ? player.facing : directionTo(player, target);
+}
+
+
+// 몬스터의 몸이 한 칸이라도 Brutal Swing 범위에 걸리는가.
+function swingReaches(player, monster) {
+  const reach = monster.reach ?? 0;
+  for (let y = monster.y - reach; y <= monster.y + reach; y++) {
+    for (let x = monster.x - reach; x <= monster.x + reach; x++) {
+      if (inSwingArea(player, x, y)) return true;
+    }
+  }
+  return false;
 }
 
 
@@ -628,7 +772,7 @@ function facingToward(player, target) {
 // 대상을 먼저(범위 안일 때), 다음은 플레이어에게 가까운 순이다. 거리가 같으면 id가 낮은 쪽이 먼저인데,
 // 몬스터 배열이 항상 id 순이고 sort가 동률의 순서를 바꾸지 않아서 따로 id를 비교할 필요가 없다.
 function swingTargets(state) {
-  const inArea = state.monsters.filter((m) => inSwingArea(state.player, m.x, m.y));
+  const inArea = state.monsters.filter((m) => swingReaches(state.player, m));
 
   const isTarget = (m) => (m.id === state.targetId ? 0 : 1);
   inArea.sort(
@@ -717,6 +861,7 @@ function bleedStep(state) {
   // 출혈은 방어력을 무시해서 damageMonster를 쓰지 않는다. 그래서 사건도 여기서 직접 적는다.
   let next = state;
   const monsters = [];
+  let lastDead = null;
   for (const m of state.monsters) {
     if (!m.bleed) {
       monsters.push(m);
@@ -736,6 +881,7 @@ function bleedStep(state) {
     }
     if (hp <= 0) {
       next = record(next, { type: 'death', target: m.id });
+      lastDead = m;
       continue;
     }
 
@@ -746,8 +892,9 @@ function bleedStep(state) {
     monsters.push({ ...m, hp, bleed });
   }
 
-  // 출혈로 마지막 몬스터가 죽어도 클리어다. damageMonster를 거치지 않으니 여기서도 판정한다.
-  return retargetIfLost({ ...next, monsters, cleared: monsters.length === 0 });
+  // 출혈로 죽은 것도 damageMonster와 같은 판정을 거친다.
+  const bled = { ...next, monsters };
+  return retargetIfLost(lastDead ? settleKills(bled, lastDead) : bled);
 }
 
 
@@ -822,7 +969,7 @@ function queuedSkillStep(state) {
 
 
 // 시간이 한 틱 흐른 뒤 전투 쪽에서 일어나는 일: 어그로를 붙이고, MOVE_TICKS 박자에는 걷고,
-// 몬스터가 때리고, 채널이 한 틱 돌고, 출혈이 틱하고, 기억해 둔 스킬이 나가고, 마지막에 플레이어의
+// 보스가 돌진하고, 몬스터가 때리고, 채널이 한 틱 돌고, 출혈이 틱하고, 기억해 둔 스킬이 나가고, 마지막에 플레이어의
 // 자동공격이 나간다(이 순서). 채널이 기억해 둔 스킬보다 먼저라서, 채널의 마지막 틱이 끝난 뒤에야 입력이
 // 나간다. 출혈은 채널 뒤라서 같은 틱에 채널이 죽인 몬스터에게는 틱하지 않고, 출혈로 죽은 몬스터는 기억해
 // 둔 스킬의 대상 계산에서 이미 빠져 있다.
@@ -834,7 +981,7 @@ function queuedSkillStep(state) {
 function advanceCombat(state) {
   const pulled = regenStep(pullPacks(state));
   const chased = pulled.tick % MOVE_TICKS === 0 ? spreadStep(chaseStep(pulled)) : pulled;
-  return playerAttackStep(queuedSkillStep(bleedStep(channelStep(attackStep(chased)))));
+  return playerAttackStep(queuedSkillStep(bleedStep(channelStep(attackStep(chargeStep(chased))))));
 }
 
 

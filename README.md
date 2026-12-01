@@ -224,7 +224,7 @@ The finish line is fixed in the Definition of Done at the end of
 - 🎨 A pixel UI kit across every screen, and icons that match the pack
 - 🧪 A playtest of the public URL
 
-Deliberately not planned: dungeon tiers 2–10, the talent tree, the boss, and
+Deliberately not planned: dungeon tiers 2–10, the talent tree, and
 the Crossbow and Watering Can specializations — all designed, none built.
 
 ## 🤖 Working with Claude Code
@@ -240,7 +240,7 @@ The repo has no hooks and no custom commands.
 
 ## 🎨 Credits
 
-The dungeon's hero and monsters, the wooden frames, the skill icons, the HP bars,
+The dungeon's hero, monsters and boss, the wooden frames, the skill icons, the HP bars,
 the sound effects and the music come from
 [Ninja Adventure](https://pixel-boy.itch.io/ninja-adventure-asset-pack) by
 **Pixel-boy** and **AAA**, released under
