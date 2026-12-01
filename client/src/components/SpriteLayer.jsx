@@ -17,6 +17,8 @@ import {
   spinDirection,
   walkSource,
   FRAME_SIZE,
+  HERO_FRAME_HEIGHT,
+  HERO_RISE,
   MONSTER_SHEETS,
 } from '../sprites.js'
 
@@ -39,7 +41,7 @@ const SICKLE_POSES = {
 }
 
 const SHEET_NAMES = [
-  'Villager3Walk', 'Villager3Attack', 'Villager3Dead', 'SickleInHand',
+  'Villager3WalkLegs', 'Villager3AttackLegs', 'Villager3Dead', 'SickleInHand',
   ...Object.values(MONSTER_SHEETS),
 ]
 
@@ -92,6 +94,7 @@ function SpriteLayer({ player, monsters, events, channel, defeated, nameOf, moti
   const positionsRef = useRef(new Map())
 
   const width = columns * tile
+  // 맨 윗줄에 서면 주인공의 머리가 격자 밖으로 나가므로, canvas를 그만큼 위로 늘린다. height는 격자의 높이다.
   const height = CORRIDOR_HEIGHT * tile
 
   // 격자와 같은 프레임에 바뀌어야 해서 useLayoutEffect다(useMotions와 같은 이유).
@@ -133,16 +136,16 @@ function SpriteLayer({ player, monsters, events, channel, defeated, nameOf, moti
     // 레티나 대응은 EffectLayer와 같다. 속 크기를 배율만큼 키우고 그릴 때는 CSS 픽셀 단위로 그린다.
     const dpr = window.devicePixelRatio || 1
     canvas.width = Math.round(width * dpr)
-    canvas.height = Math.round(height * dpr)
+    canvas.height = Math.round((height + HERO_RISE) * dpr)
 
     const scale = tile / FRAME_SIZE
 
     // 시트에서 한 프레임을 오려 (left, top)에 그린다. 번쩍이는 중이면 흰 사본을 쓴다.
-    function drawFrame(name, { sx, sy }, left, top, flashing) {
+    function drawFrame(name, { sx, sy }, left, top, flashing, frameHeight = FRAME_SIZE) {
       const sheet = sheets.get(name)
       if (!sheet.image) return
       const source = flashing ? sheet.white : sheet.image
-      ctx.drawImage(source, sx, sy, FRAME_SIZE, FRAME_SIZE, left, top, tile, tile)
+      ctx.drawImage(source, sx, sy, FRAME_SIZE, frameHeight, left, top, tile, frameHeight * scale)
     }
 
     function drawSickle(direction, left, top) {
@@ -167,19 +170,26 @@ function SpriteLayer({ player, monsters, events, channel, defeated, nameOf, moti
 
     function drawHero(scene, attacking, now, left, top) {
       const flashing = now - (flashesRef.current.get('player') ?? -Infinity) < FLASH_MS
+      // 쓰러진 그림은 앞으로 엎어져 다리가 몸 뒤에 가린 모양이라 다리 없이 칸에 꼭 맞는다.
       if (scene.defeated) {
         drawFrame('Villager3Dead', { sx: 0, sy: 0 }, left, top, false)
         return
       }
+      // 발이 칸 바닥에 닿게 머리만큼 올린다.
+      const headTop = top - HERO_RISE
       if (attacking) {
         const direction = scene.channel ? spinDirection(now) : swingRef.current.direction
         // 낫을 먼저 그려야 손이 자루 끝을 덮어서 쥔 것처럼 보인다.
-        drawSickle(direction, left, top)
-        drawFrame('Villager3Attack', attackSource(direction), left, top, flashing)
+        drawSickle(direction, left, headTop)
+        drawFrame('Villager3AttackLegs', attackSource(direction), left, headTop, flashing, HERO_FRAME_HEIGHT)
         return
       }
       const { movedAt } = motionsRef.current.get('player')
-      drawFrame('Villager3Walk', walkSource(scene.player.facing, now, movedAt), left, top, flashing)
+      drawFrame(
+        'Villager3WalkLegs',
+        walkSource(scene.player.facing, now, movedAt, HERO_FRAME_HEIGHT),
+        left, headTop, flashing, HERO_FRAME_HEIGHT,
+      )
     }
 
     function drawMonster(monster, scene, now, left, top) {
@@ -197,9 +207,10 @@ function SpriteLayer({ player, monsters, events, channel, defeated, nameOf, moti
     let frameId
     function draw(now) {
       frameId = requestAnimationFrame(draw)
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0)
+      // 원점을 격자의 왼쪽 위로 옮겨서, 아래 계산은 늘린 만큼을 몰라도 된다.
+      ctx.setTransform(dpr, 0, 0, dpr, 0, HERO_RISE * dpr)
       ctx.imageSmoothingEnabled = false
-      ctx.clearRect(0, 0, width, height)
+      ctx.clearRect(0, -HERO_RISE, width, height + HERO_RISE)
 
       const scene = sceneRef.current
       const motions = motionsRef.current
@@ -250,7 +261,7 @@ function SpriteLayer({ player, monsters, events, channel, defeated, nameOf, moti
     <canvas
       ref={canvasRef}
       className="sprite-layer"
-      style={{ width: `${width}px`, height: `${height}px` }}
+      style={{ top: `${-HERO_RISE}px`, width: `${width}px`, height: `${height + HERO_RISE}px` }}
     />
   )
 }
