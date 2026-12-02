@@ -27,6 +27,8 @@ const NOW_LEFT = 124
 const NEXT_LEFT = 203
 const ITEM_TOP = 110
 
+const NO_OUTCOME = { count: 0, upgraded: false }
+
 // 이 장비가 주는 것만 적는다. 0인 능력치까지 적으면 모자가 "Attack power 0"이 된다.
 function statsOf(template) {
   return [
@@ -46,8 +48,10 @@ function Smithy({ templates, player, onPlayerChange, onLeave }) {
   const [selectedSlot, setSelectedSlot] = useState('weapon')
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState(null)
-  // 이 화면에서 성공한 횟수. 성공 이펙트의 key라서, 잇달아 성공해도 처음부터 다시 돈다. 0이면 이펙트가 없다.
-  const [burst, setBurst] = useState(0)
+  // 이 화면에서 받은 강화 결과. count는 이펙트의 key라서, 같은 결과가 잇달아 나와도 처음부터 다시 돈다. 0이면
+  // 이펙트가 없다. 두 값은 늘 같이 바뀌므로 state 하나로 묶었다 — 따로 두면 한쪽만 바뀐 어긋난 순간이 생길 수 있다.
+  // upgraded는 서버 응답의 data.upgraded와 같은 뜻이다.
+  const [outcome, setOutcome] = useState(NO_OUTCOME)
 
   const gearIn = (slot) => player.gear.find((g) => g.gearInstanceId === player.equipped[slot])
   const templateOf = (g) => templates.gear.find((t) => t.gearTemplateId === g.gearTemplateId)
@@ -106,7 +110,7 @@ function Smithy({ templates, player, onPlayerChange, onLeave }) {
       }))
 
       playSound(data.upgraded ? 'upOk' : 'upFail')
-      if (data.upgraded) setBurst((n) => n + 1)
+      setOutcome((prev) => ({ count: prev.count + 1, upgraded: data.upgraded }))
       setMessage(
         data.upgraded ? 'Upgrade succeeded' : 'Upgrade failed',
       )
@@ -122,7 +126,7 @@ function Smithy({ templates, player, onPlayerChange, onLeave }) {
   function handleSelect(slot) {
     setSelectedSlot(slot)
     setMessage(null)
-    setBurst(0)
+    setOutcome(NO_OUTCOME)
   }
 
   const { scale, width, height } = useScale(FIT_ART)
@@ -133,6 +137,9 @@ function Smithy({ templates, player, onPlayerChange, onLeave }) {
   const top = Math.floor((stageHeight - FIT_ART.height * scale) / 2) - FIT_TOP * scale
 
   const nowLeft = cost ? NOW_LEFT : NEXT_LEFT
+
+  const succeeded = outcome.count > 0 && outcome.upgraded
+  const failed = outcome.count > 0 && !outcome.upgraded
 
   // 아트 px 사각형 → 화면 px.
   const place = (x, y, w, h) => ({
@@ -205,9 +212,11 @@ function Smithy({ templates, player, onPlayerChange, onLeave }) {
             </>
           )}
           {gear && (
-            <div key={`now-${burst}`} className={burst > 0 ? 'smithy-upgraded' : undefined}>
+            <div key={`now-${outcome.count}`} className={succeeded ? 'smithy-upgraded' : undefined}>
               <ItemIcon of={selectedSlot} big className="smithy-icon" style={place(nowLeft, ITEM_TOP, 32, 32)} />
-              {burst > 0 && <div className="smithy-success" style={place(nowLeft - 8, 99, 48, 52)} />}
+              {/* 실패 띠는 성공 빛기둥과 같은 상자에 놓는다. 장비는 흔들지 않는다 — 금이 고정된 자리에 그려져 있어 따로 논다. */}
+              {succeeded && <div className="smithy-success" style={place(nowLeft - 8, 99, 48, 52)} />}
+              {failed && <div className="smithy-fail" style={place(nowLeft - 8, 99, 48, 52)} />}
               <span
                 className={`smithy-level${cost ? '' : ' smithy-level-next'}`}
                 style={place(nowLeft + 7, 141, 18, 10)}
@@ -261,6 +270,8 @@ function Smithy({ templates, player, onPlayerChange, onLeave }) {
           >
             Upgrade
           </button>
+          {/* 결과가 오면 버튼이 회색에서 돌아오므로 그때 반짝인다. 성공·실패 모두. 버튼(80×24)보다 3px씩 넓다. */}
+          {outcome.count > 0 && <div key={outcome.count} className="smithy-glint" style={place(261, 145, 86, 31)} />}
         </div>
       </div>
     </div>
