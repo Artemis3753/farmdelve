@@ -1,6 +1,6 @@
 // 픽셀로 그린 물건 그림. 다시 그린 화면만 쓰고, 나머지 화면은 아직 Icon.jsx(SVG)를 쓴다.
 //
-// 장비는 칸 이름, 재료는 DB의 name이 열쇠다. 표에 없는 재료(작물·씨앗)는 그 화면을 다시 그릴 때 늘린다.
+// 장비는 칸 이름, 재료는 DB의 name이 열쇠다. 거처를 다시 그리면서 재료 12종이 다 들어왔다.
 const FILES = {
   weapon: 'weapon',
   head: 'head',
@@ -11,6 +11,14 @@ const FILES = {
   'Sprout Crest': 'sproutCrest',
   'Harvest Crest': 'harvestCrest',
   'Refined Ironroot': 'refined',
+  Ironroot: 'ironroot',
+  'Wheat Seed': 'wheatSeed',
+  'Potato Seed': 'potatoSeed',
+  'Chili Pepper Seed': 'chiliSeed',
+  'Ironroot Seed': 'ironrootSeed',
+  Wheat: 'wheat',
+  Potato: 'potato',
+  'Chili Pepper': 'chili',
 }
 
 /**

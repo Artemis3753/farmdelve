@@ -1,16 +1,50 @@
 import { useState } from 'react'
 import { playSound } from '../audio.js'
-import Icon from '../components/Icon.jsx'
-import './buildings.css'
+import ItemIcon from '../components/ItemIcon.jsx'
+import { useScale } from '../useScale.js'
+// 러그 위의 주인공은 홈 화면의 .avatar를 그대로 쓴다(그림자·숨쉬기 박자가 같아야 해서).
+import './home.css'
+import './shelter.css'
 
-const SLOTS = ['head', 'chest', 'legs', 'feet', 'weapon']
+// 좌표는 전부 시안의 360×200 창을 기준으로 한 아트 px이다. 방 그림(art/shelter/Room.png)은 그보다 크고, margin은
+// 창의 왼쪽·위로 나간 폭이다.
+const PICTURE = { width: 544, height: 352, marginLeft: 92, marginTop: 76 }
 
-// 은신처. 손그림에서는 창고·인벤토리·장비창을 한 화면에 합쳐뒀다 —
-// 좌우에 장비 슬롯과 스탯, 가운데 캐릭터, 아래에 가방.
+// 배율을 정할 때 재는 영역. 중요한 것(간판부터 궤짝 바닥까지)이 x 16..343, y 13..187에 다 들어 있다.
+const FIT_ART = { width: 344, height: 176 }
+const FIT_LEFT = 8
+const FIT_TOP = 12
+
+// 옷장 칸(22×19)의 왼쪽 위. 무기·모자·신발이 거울 왼쪽, 상의·하의가 오른쪽이다.
+const WARDROBE = {
+  weapon: [27, 40],
+  head: [27, 62],
+  feet: [27, 84],
+  chest: [99, 40],
+  legs: [99, 62],
+}
+
+// 궤짝 속 가방 칸(18×18), 10×3.
+const bagCell = (i) => [141 + 20 * (i % 10), 119 + 19 * Math.floor(i / 10)]
+
+// 선반의 재료 칸(18×23), 6×2. 가로 간격이 18.4라서 칸 사이가 0px 또는 1px이다(시안 그대로).
+const materialCell = (i) => [227 + Math.floor(18.4 * (i % 6)), 39 + 25 * Math.floor(i / 6)]
+
+// 선반에 놓는 순서. DB 순서(문장이 먼저)를 따르지 않고 시안대로 씨앗 → 문장 → 작물 → 정제 철뿌리로 놓는다.
+const MATERIALS = [
+  'Wheat Seed', 'Potato Seed', 'Chili Pepper Seed', 'Ironroot Seed', 'Seed Crest', 'Sprout Crest',
+  'Harvest Crest', 'Wheat', 'Potato', 'Chili Pepper', 'Ironroot', 'Refined Ironroot',
+]
+
+// 거처. 옷장(장착한 다섯 개)·선반(재료)·궤짝(가방)이 한 방에 있다. 장비 이름은 칸에 쓰지 않고, 가리킨 장비 하나만
+// 선반 밑 명판에 나온다. 거절 메시지도 같은 명판에 나온다.
 //
 // 장착은 왼쪽 클릭이다(J 결정 2026-12-01). 우클릭은 화면에 설명 문장이 있어야 알 수 있었다.
 function Shelter({ templates, player, onPlayerChange, onLeave }) {
   const [message, setMessage] = useState(null)
+  // 가리키고 있는 칸. 장비가 아니라 칸을 기억한다 — 장착하면 그 칸에 다른 장비가 밀려 들어오는데,
+  // 명판은 지금 그 칸에 있는 것을 보여야 하기 때문이다. { slot: 'head' } 또는 { bag: 3 }.
+  const [pointed, setPointed] = useState(null)
 
   const templateOf = (gear) =>
     templates.gear.find((t) => t.gearTemplateId === gear.gearTemplateId)
@@ -20,6 +54,8 @@ function Shelter({ templates, player, onPlayerChange, onLeave }) {
     return `${t.name}${gear.upgradeLevel > 0 ? ` +${gear.upgradeLevel}` : ''}`
   }
 
+  const gearIn = (slot) => player.gear.find((g) => g.gearInstanceId === player.equipped[slot])
+
   // 다섯 칸 어디에도 들어 있지 않은 장비가 곧 가방에 있는 것이다. 가방 테이블이
   // 따로 없는 설계가 화면에서는 이 한 줄로 나타난다.
   //
@@ -27,6 +63,15 @@ function Shelter({ templates, player, onPlayerChange, onLeave }) {
   // 써도 되지만, 장비가 늘어나면 매번 훑게 된다.
   const equippedIds = new Set(Object.values(player.equipped))
   const bagGear = player.gear.filter((g) => !equippedIds.has(g.gearInstanceId))
+
+  const pointedGear = pointed && (pointed.slot ? gearIn(pointed.slot) : bagGear[pointed.bag])
+  const plateText = message ?? (pointedGear ? label(pointedGear) : null)
+
+  // 다른 칸을 가리키면 지난 거절 메시지는 치운다. 그 메시지는 이전 장비의 것이다.
+  function point(where) {
+    setPointed(where)
+    setMessage(null)
+  }
 
   async function handleEquip(gearInstanceId) {
     setMessage(null)
@@ -61,79 +106,127 @@ function Shelter({ templates, player, onPlayerChange, onLeave }) {
     }
   }
 
+  const { scale, width, height } = useScale(FIT_ART)
+  const stageWidth = Math.max(width, FIT_ART.width * scale)
+  const stageHeight = Math.max(height, FIT_ART.height * scale)
+  // 내림은 픽셀 그림이 반 픽셀에 걸리지 않게 하려는 것이다.
+  const left = Math.floor((stageWidth - FIT_ART.width * scale) / 2) - FIT_LEFT * scale
+  const top = Math.floor((stageHeight - FIT_ART.height * scale) / 2) - FIT_TOP * scale
+
+  // 아트 px 사각형 → 화면 px.
+  const place = (x, y, w, h) => ({
+    left: x * scale,
+    top: y * scale,
+    width: w * scale,
+    height: h * scale,
+  })
+
+  // 강화 단계 꼬리표. +10은 넓은 판(13px), +1..+9는 좁은 판(11px, 그림 안에서 이미 오른쪽에 붙어 있다).
+  const levelTag = (key, level, x, y) =>
+    level > 0 && (
+      <span key={key} className={`shelter-tag${level > 9 ? ' shelter-tag-wide' : ''}`} style={place(x, y, 13, 7)}>
+        +{level}
+      </span>
+    )
+
   return (
-    <div className="building building-shelter">
-      <div className="building-header">
-        <h1>Shelter</h1>
-        {/* 아래 Materials가 스택을 보여주지만 골드는 스택이 아니다. 같은 화면에
-            있어도 다른 자리에 두는 이유가 그것이다. */}
-        <span className="wood building-gold">🪙 {player.gold}</span>
-        <button type="button" className="wood-button" onClick={onLeave}>Leave</button>
-      </div>
+    <div className="shelter">
+      <div
+        className="shelter-stage"
+        style={{
+          '--scale': scale,
+          width: stageWidth,
+          height: stageHeight,
+          // 12px의 배수에서만 글꼴의 픽셀이 또렷하다. 두 크기 모두 대장간과 같다.
+          fontSize: 12 * Math.max(2, Math.floor(scale / 2)),
+          '--small-font': `${12 * Math.max(1, Math.floor(scale / 2))}px`,
+          backgroundSize: `${PICTURE.width * scale}px ${PICTURE.height * scale}px`,
+          backgroundPosition: `${left - PICTURE.marginLeft * scale}px ${top - PICTURE.marginTop * scale}px`,
+        }}
+      >
+        <div className="shelter-room" style={{ left, top }}>
+          {/* 거울 속 주인공. 러그 위의 주인공과 같은 1.2초 박자로 숨쉰다. */}
+          <div className="shelter-mirror" style={place(58, 54, 32, 40)} />
 
-      <div className="building-body">
-        <section className="wood shelter-gear">
-          {SLOTS.map((slot) => {
-            const gear = player.gear.find(
-              (g) => g.gearInstanceId === player.equipped[slot],
-            )
-
+          {/* 옷장은 장착된 것을 보여 주기만 한다. 벗기는 기능이 아직 없어서 누를 것이 없다. */}
+          {Object.entries(WARDROBE).map(([slot, [x, y]]) => {
+            const g = gearIn(slot)
             return (
-              // 칸의 자리는 이름으로 정한다(buildings.css의 grid-template-areas).
-              <div key={slot} className={`shelter-slot shelter-slot-${slot}`} style={{ gridArea: slot }}>
-                <div className="cell">
-                  <Icon of={slot} className={`gear-icon size-46${gear ? '' : ' dim'}`} />
-                </div>
-                <span className="shelter-name">{gear ? label(gear) : '—'}</span>
+              <div
+                key={slot}
+                className="shelter-slot"
+                style={place(x, y, 22, 19)}
+                onMouseEnter={() => point({ slot })}
+                onMouseLeave={() => setPointed(null)}
+              >
+                <ItemIcon of={slot} className={g ? undefined : 'shelter-dim'} style={place(3, 1, 16, 16)} />
               </div>
             )
           })}
-          <div className="shelter-hero" />
-        </section>
 
-        <div className="building-column">
-          <section className="wood">
-            <h2>Bag</h2>
-            {/* 10×3 = 30칸. 앞쪽부터 가방 속 장비로 채우고 나머지는 빈 칸이다.
-                재료는 여기 안 들어간다 — 아래 목록으로 따로 센다. */}
-            <div className="bag">
-              {Array.from({ length: 30 }, (_, i) => {
-                const gear = bagGear[i]
+          {Array.from({ length: 30 }, (_, i) => {
+            const g = bagGear[i]
+            const [x, y] = bagCell(i)
 
-                if (!gear) return <div key={i} className="cell" />
+            if (!g) return <div key={i} className="shelter-cell" style={place(x, y, 18, 18)} />
 
-                return (
-                  <button
-                    key={i}
-                    type="button"
-                    className="cell"
-                    onClick={() => handleEquip(gear.gearInstanceId)}
-                    title={label(gear)}
-                  >
-                    <Icon of={templateOf(gear).slot} className="gear-icon size-46" />
-                  </button>
-                )
-              })}
+            return (
+              <button
+                key={i}
+                type="button"
+                className="shelter-cell"
+                style={place(x, y, 18, 18)}
+                onClick={() => handleEquip(g.gearInstanceId)}
+                onMouseEnter={() => point({ bag: i })}
+                onMouseLeave={() => setPointed(null)}
+                onFocus={() => point({ bag: i })}
+                onBlur={() => setPointed(null)}
+                aria-label={label(g)}
+              >
+                <ItemIcon of={templateOf(g).slot} style={place(1, 1, 16, 16)} />
+              </button>
+            )
+          })}
+
+          {MATERIALS.map((name, i) => {
+            const stack = templates.stacks.find((s) => s.name === name)
+            const amount = player.stacks.find((s) => s.stackTemplateId === stack?.stackTemplateId)?.amount ?? 0
+            const [x, y] = materialCell(i)
+            return (
+              <div key={name} className="shelter-material" style={place(x, y, 18, 23)} title={name}>
+                <ItemIcon of={name} className={amount > 0 ? undefined : 'shelter-dim'} style={place(1, 0, 16, 16)} />
+                <span className={`shelter-count${amount > 0 ? '' : ' shelter-zero'}`} style={place(1, 15, 16, 7)}>
+                  {amount}
+                </span>
+              </div>
+            )
+          })}
+
+          {/* 꼬리표는 칸과 테두리보다 뒤에 그린다. 아래 칸의 테두리를 2px 덮는 것이 맞는 모양이다. */}
+          {Object.entries(WARDROBE).map(([slot, [x, y]]) => levelTag(slot, gearIn(slot)?.upgradeLevel, x + 8, y + 14))}
+          {bagGear.slice(0, 30).map((g, i) => {
+            const [x, y] = bagCell(i)
+            return levelTag(g.gearInstanceId, g.upgradeLevel, x + 5, y + 13)
+          })}
+
+          <div className="avatar" data-facing="up" style={place(66, 110, 16, 20)} />
+
+          {plateText && (
+            <div className="shelter-plate" style={place(195, 91, 149, 17)}>
+              <span className="shelter-plate-text" style={place(5, 4, 138, 10)} role="status">
+                {plateText}
+              </span>
             </div>
-            {message && <p>{message}</p>}
-          </section>
+          )}
 
-          <section className="wood">
-            <h2>Materials</h2>
-            <ul className="shelter-materials">
-              {templates.stacks.map((s) => {
-                const held = player.stacks.find(
-                  (x) => x.stackTemplateId === s.stackTemplateId,
-                )
-                return (
-                  <li key={s.stackTemplateId} className="cell" title={s.name}>
-                    <Icon of={s.name} className={`size-38${held ? '' : ' dim'}`} />
-                    <span className="cell-count">{held?.amount ?? 0}</span>
-                  </li>
-                )
-              })}
-            </ul>
-          </section>
+          <button type="button" className="shelter-leave" style={place(67, 172, 40, 18)} onClick={onLeave}>
+            Leave
+          </button>
+
+          <h1 className="shelter-sign" style={place(18, 13, 64, 15)}>Shelter</h1>
+          <span className="shelter-sign" style={place(315, 13, 26, 15)}>{player.gold}</span>
+          <span className="shelter-label" style={place(225, 29, 39, 8)}>Materials</span>
+          <span className="shelter-label" style={place(174, 178, 40, 9)}>Bag</span>
         </div>
       </div>
     </div>

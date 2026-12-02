@@ -1278,8 +1278,8 @@ Chosen by the author from two mockups (late afternoon; the other was dusk).
   1440×800 window drew at ×5 with no margin: the title covered the monument and the stream was gone.
   Some windows are one step smaller because of it (1440×800: ×5 to ×4, 2560×1300: ×8 to ×7).
 - **No smoke in the picture.** It moves, so it is drawn on top (see *The village effects*).
-- The Shelter and the Greenhouse still use the picture, darkened, as their background until they are redrawn.
-  The Smithy was redrawn on 2026-12-02.
+- The Greenhouse still uses the picture, darkened, as its background until it is redrawn. The Smithy and the
+  Shelter were redrawn on 2026-12-02.
 - Headless Chrome on an M1 (production build, fake API): about 60 fps standing, and no console errors. Not
   checked: other browsers, a Retina display, and walking frame rate.
 
@@ -1319,12 +1319,36 @@ Chosen by the author from two mockups (a counter facing the hearth; the other wa
   the piece flashes and its level hops. The light is added to what is under it; drawn normally, it looked
   like fog. A failure has no effect yet.
 - **At +10 the piece moves to the glowing spot** and the meter reads `Max`; the cost trays are empty.
-- **The gear and the four upgrade materials have pixel icons** (`ItemIcon.jsx`). The other screens keep the
+- **The gear and the four upgrade materials have pixel icons** (`ItemIcon.jsx`). The Shelter added the other
+  eight. The other screens keep the
   SVG icons until they are redrawn.
 - Button text is dark: cream on the orange was below 4.5:1.
 - Headless Chrome on an M1 (production build, fake API): about 60 fps, seven window sizes from 1280×650 to
   2560×1300. Not checked: other browsers, a Retina display, and a real server. In a window taller than about
   1060 px at ×3, flat color shows above and below the room.
+
+### The shelter (2026-12-02)
+
+Chosen by the author from mockups: a bedroom with a wardrobe on both sides of a mirror, a shelf of
+materials and a chest that holds the bag.
+
+- **Built like the Smithy:** one picture of the room (544×352), separate pictures for what changes, all text
+  in Galmuri. The scale counts the middle 344×176, where everything that matters is.
+- **Cells show only `+n`** (the author's choice). The name of the piece under the pointer
+  appears on one paper plate under the shelf, and a rejection appears on the same plate. The plate is hidden
+  when there is nothing to show.
+- **The plate follows the cell, not the piece.** After equipping, a different piece slides into the cell
+  under the pointer, and the plate shows that one.
+- **Wardrobe cells and bag cells both get a gold border on hover**, so they behave the same. The wardrobe
+  cannot unequip yet, so its cells do nothing when clicked.
+- **Materials sit in the mockup's order** (seeds, crests, crops, refined ironroot), not the database's.
+- **The reflection in the mirror is a baked two-frame picture**, breathing with the hero on the rug.
+- **Leave reuses the Smithy's button picture.**
+- Seed packets share one shape and are told apart by color first. Potato and ironroot packets are the
+  closest pair.
+- Checked by the author on a local server: hover borders and plate on both kinds of cell, equipping,
+  the two heroes breathing together, and no text leaving its box. Not checked: other browsers, a Retina
+  display, frame rate.
 
 ### The boss (2026-12-02)
 
@@ -1382,7 +1406,8 @@ A body that was not walking was one frozen frame.
 - **The hero wears a blue scarf**, the author's color, inside the 16-pixel frame. A longer one would have
   needed a wider frame and new offsets. From the front its 2-pixel tail reads more like a knot.
 - The village and the tier-door room repeat the hero's beat in CSS, because the hero there is a DOM element.
-  The two must be changed together. The Shelter's hero stands still.
+  The two must be changed together. The Shelter's hero on the rug uses the village's CSS, and its reflection
+  (`shelter.css`) flips between the same two rows on the same 1.2 s beat, so it changes with them too.
 - Headless Chrome on an M1 (dev server, throwaway database): 60 fps waiting and in a fight with rats, no
   errors from the page. The other three monsters were checked in a preview page and by unit tests only. Not
   checked: other browsers.
