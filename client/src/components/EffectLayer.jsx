@@ -22,6 +22,7 @@ import * as poof from '../pixelfx/fx/spawn/poof.js'
 import * as bleeding from '../pixelfx/fx/status/bleeding.js'
 import { soundsFor } from '../sounds.js'
 import { effectsFor, spinCue, spinEffect, EFFECT_SCALE } from '../skillEffects.js'
+import { slowedNow } from '../slowMotion.js'
 import { FRAME_SIZE } from '../sprites.js'
 
 // skillEffects.js의 이름 → 원본. 묶음(import *)을 통째로 넘기지 않고 쓰는 것만 꺼내 담으면, 안 쓰는 원본의 캐릭터
@@ -140,7 +141,7 @@ function spreadNumbers(effects) {
   return effects
 }
 
-function EffectLayer({ events, player, channel, tick, motionsRef, width, heroLeft, tile }) {
+function EffectLayer({ events, player, channel, tick, motionsRef, slowFromRef, width, heroLeft, tile }) {
   const canvasRef = useRef(null)
   // 지금 도는 이펙트 목록. 그리기는 React 렌더가 아니라 requestAnimationFrame이 하므로, 바뀌어도
   // 화면을 다시 렌더할 필요가 없는 ref에 둔다.
@@ -160,7 +161,7 @@ function EffectLayer({ events, player, channel, tick, motionsRef, width, heroLef
   // 새 사건 → 새 이펙트. ref를 고치는 일이라 렌더 중이 아니라 effect에서 한다(렌더는 몇 번이고 다시
   // 불릴 수 있어서, 렌더 중에 고치면 같은 일이 여러 번 일어날 수 있다).
   useEffect(() => {
-    const now = performance.now()
+    const now = slowedNow(performance.now(), slowFromRef.current)
     // 규칙의 칸이 아니라 그려진 자리에 띄운다 — 걷는 중에 맞으면 칸은 몸보다 한 칸 앞일 수 있다. 움직임
     // 표에는 방금 죽어 상태에서 지워진 몬스터도 남아 있어서 터질 자리도 여기서 나온다.
     const positionOf = (id) => {
@@ -194,7 +195,7 @@ function EffectLayer({ events, player, channel, tick, motionsRef, width, heroLef
       const options = { x: spec.x, y: spec.y, scale: EFFECT_SCALE, actor: BLEED_BODY, ...spec.options }
       skillsRef.current.push({ spec, fx: createFx(EFFECTS[spec.effect], options), wait: spec.delay })
     }
-  }, [events, player, channel, tick, motionsRef, tile])
+  }, [events, player, channel, tick, motionsRef, slowFromRef, tile])
 
   // canvas 크기와 그리기 루프.
   useEffect(() => {
@@ -244,8 +245,10 @@ function EffectLayer({ events, player, channel, tick, motionsRef, width, heroLef
     }
 
     let frameId
-    let last = performance.now()
-    function draw(now) {
+    // 시각은 모두 slowedNow를 거친다. 보스를 잡은 뒤 느려지는 동안 진행도와 dt가 같이 줄어 이펙트가 느리게 돈다.
+    let last = slowedNow(performance.now(), slowFromRef.current)
+    function draw(realNow) {
+      const now = slowedNow(realNow, slowFromRef.current)
       // canvas 크기를 바꾸면 변환과 설정이 초기화되므로, 매 프레임 처음에 다시 건다.
       // 원점을 복도의 왼쪽 위로 옮겨서, 아래 계산은 늘린 길이를 몰라도 된다.
       ctx.setTransform(dpr, 0, 0, dpr, 0, margin * dpr)
@@ -260,7 +263,7 @@ function EffectLayer({ events, player, channel, tick, motionsRef, width, heroLef
       effectsRef.current = effectsRef.current.filter((e) => now - e.start < e.duration)
 
       for (const e of effectsRef.current) {
-        // 0 → 1로 가는 진행도. performance.now()로 기록한 시작 시각과 rAF가 주는 now는 같은 시계다.
+        // 0 → 1로 가는 진행도. 시작 시각과 now는 둘 다 slowedNow를 거친 같은 시계다.
         const t = Math.max(0, (now - e.start) / e.duration)
         const left = e.x * tile - camera
         const top = e.y * tile
@@ -297,7 +300,7 @@ function EffectLayer({ events, player, channel, tick, motionsRef, width, heroLef
     // 화면을 떠나면 루프를 끈다. 안 끄면 사라진 canvas에 계속 그리고, StrictMode의 "등록 → 정리 →
     // 다시 등록"에서 루프가 두 개가 된다.
     return () => cancelAnimationFrame(frameId)
-  }, [width, height, margin, heroLeft, tile, motionsRef])
+  }, [width, height, margin, heroLeft, tile, motionsRef, slowFromRef])
 
   return (
     <canvas

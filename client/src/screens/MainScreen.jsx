@@ -74,6 +74,9 @@ function MainScreen({ lastDoor, onEnter }) {
   // 내림은 픽셀 그림이 반 픽셀에 걸리지 않게 하려는 것이다.
   const villageLeft = Math.floor((stageWidth - VILLAGE_ART.width * scale) / 2)
   const villageTop = Math.floor((stageHeight - VILLAGE_ART.height * scale) / 2)
+  // 그림에 박힌 간판처럼 배율을 따라 커진다. 12px의 배수에서만 픽셀이 또렷하다. 이름표와 순위판이 같이 쓴다 —
+  // 순위판만 12px로 두면 그 위의 이름표보다 글자가 작아 읽기 어렵다.
+  const labelSize = 12 * Math.max(2, Math.floor(scale / 2))
 
   const canOpenBoard = atMonument && !boardOpen
 
@@ -109,8 +112,7 @@ function MainScreen({ lastDoor, onEnter }) {
             style={{
               left: (MONUMENT.x + MONUMENT.width / 2) * tile,
               top: (MONUMENT.y + MONUMENT.height) * tile - 5 * scale,
-              // 그림에 박힌 간판처럼 배율을 따라 커진다. 12px의 배수에서만 픽셀이 또렷하다.
-              fontSize: 12 * Math.max(2, Math.floor(scale / 2)),
+              fontSize: labelSize,
             }}
           >
             {canOpenBoard && <kbd className="main-key">E</kbd>}
@@ -119,7 +121,7 @@ function MainScreen({ lastDoor, onEnter }) {
 
           {boardOpen && (
             // onNicknameSaved를 넘기지 않으므로 여기서는 보기만 한다.
-            <aside className="panel main-board">
+            <aside className="panel main-board" style={{ fontSize: labelSize }}>
               <Leaderboard />
             </aside>
           )}

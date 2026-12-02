@@ -16,6 +16,7 @@ import SpriteLayer from '../components/SpriteLayer.jsx'
 import { WALL_HEIGHT } from '../barn.js'
 import { KEY_DIRECTIONS } from '../moveKeys.js'
 import { FRAME_SIZE } from '../sprites.js'
+import { SLOW_MS } from '../slowMotion.js'
 import { mergeStack } from '../stacks.js'
 import { useMotions } from '../useMotions.js'
 import { useScale } from '../useScale.js'
@@ -329,10 +330,19 @@ function DungeonRun({ templates, run, tier, waits, nickname, onStart, onBack, on
     playMusic(state.cleared || state.defeated ? null : 'dungeon')
   }, [state.cleared, state.defeated])
 
+  // 마지막 몬스터(보스)가 죽은 순간부터 그림이 SLOW_MS 동안 느려지고, 결과창과 승리 소리는 그 뒤에 나온다
+  // (J 결정, 2026-12-02). 시작 시각을 state가 아니라 ref에 두는 이유: 그림 레이어들은 렌더가 아니라 매 프레임
+  // 이 값을 읽고, effect에서 state를 고치면 렌더가 한 번 더 일어난다(lint가 막는 모양). Try again은 이
+  // 컴포넌트를 새로 만들므로(아래 key) ref는 판마다 null에서 다시 시작한다.
+  //
   // 클리어는 사건 목록에 없는 상태라 soundsFor가 모른다. 아래 저장 effect와 나눈 이유: 저장은 Retry로 다시
-  // 돌지만 이 소리는 한 번만 나야 한다.
+  // 돌지만 이 소리는 한 번만 나야 한다. 창이 뜨기 전에 화면을 떠나면 정리 함수가 소리를 취소한다.
+  const slowFromRef = useRef(null)
   useEffect(() => {
-    if (state.cleared) playSound('win')
+    if (!state.cleared) return
+    slowFromRef.current = performance.now()
+    const id = setTimeout(() => playSound('win'), SLOW_MS)
+    return () => clearTimeout(id)
   }, [state.cleared])
 
   // 마지막 몬스터가 죽으면(state.cleared) 서버에 클리어를 알리고 보상을 받는다.
@@ -479,6 +489,7 @@ function DungeonRun({ templates, run, tier, waits, nickname, onStart, onBack, on
     heroLeft,
     leftColumns,
     step: tileSize,
+    slowFromRef,
   })
 
   // 격자의 칸을 위에서 아래로, 왼쪽에서 오른쪽으로 만든다.
@@ -571,6 +582,7 @@ function DungeonRun({ templates, run, tier, waits, nickname, onStart, onBack, on
         <BarnLayer barnRef={barnRef} scale={scale} top={mapTop} />
         <LightLayer
           motionsRef={motionsRef}
+          slowFromRef={slowFromRef}
           width={stageWidth}
           height={stageHeight}
           mapTop={mapTop}
@@ -601,6 +613,7 @@ function DungeonRun({ templates, run, tier, waits, nickname, onStart, onBack, on
             defeated={state.defeated}
             nameOf={nameOf}
             motionsRef={motionsRef}
+            slowFromRef={slowFromRef}
             width={stageWidth}
             heroLeft={heroLeft}
             tile={tileSize}
@@ -612,6 +625,7 @@ function DungeonRun({ templates, run, tier, waits, nickname, onStart, onBack, on
             channel={state.channel}
             tick={state.tick}
             motionsRef={motionsRef}
+            slowFromRef={slowFromRef}
             width={stageWidth}
             heroLeft={heroLeft}
             tile={tileSize}
@@ -789,7 +803,12 @@ function DungeonRun({ templates, run, tier, waits, nickname, onStart, onBack, on
 
         {/* 결과창. 런이 끝난 뒤라 칸을 덮어도 된다(J 결정, 2026-12-01). 죽었든 깼든 같은 자리에 뜬다. */}
         {(state.defeated || state.cleared) && (
-          <div className="run-result-place" style={{ top: mapTop, height: mapHeight }}>
+          // 클리어 창만 느려지는 동안 기다렸다 나타난다(game.css의 result-in). 기다리는 시간을 CSS에 따로 적지
+          // 않고 SLOW_MS를 넘긴다. 죽었을 때는 바로 뜬다.
+          <div
+            className={state.cleared ? 'run-result-place result-in' : 'run-result-place'}
+            style={{ top: mapTop, height: mapHeight, '--slow-ms': `${SLOW_MS}ms` }}
+          >
             <section className="run-result">
               {/* 백로그: 죽으면 "Try again"만 보여 주고 페널티는 없다. 나가기는 Abandon run이다. */}
               {state.defeated && (
