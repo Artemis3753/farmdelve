@@ -1452,6 +1452,31 @@ corners whenever a result comes back.
 - Checked by the author on the local dev server: a fail, two fails in a row, a success, the glint, and
   the effects clearing when another item is picked.
 
+### Harvest and plant effects (2026-12-02)
+
+Harvesting lifts the grown crop out of the soil with a puff and a few stars. Planting drops seeds and
+raises the stake into the first stage.
+
+- **One effect per plot, not one for the screen.** `plotEffects` is `{ [plot number]: { kind, cropName } }`.
+  Harvesting a row of grown plots in quick succession is the normal way to play, and the harvest strip
+  runs 0.63 s; remembering only the last event would cut the previous plot's strip short.
+- **Each entry is removed when its strip ends** (`onAnimationEnd`). The plant strip has to be cleared
+  because the crop picture is hidden while it plays; otherwise the stake would rise over a stage 0 crop
+  that is already there.
+- **The key is the plot number plus the kind, with no counter.** The same event cannot reach one plot
+  twice in a row: a harvested plot must be planted again, and a planted plot must grow before it can be
+  harvested.
+- **The strips draw in their own layer after the 25 plots**, before the result plate. They are bigger
+  than a plot (the harvest strip is 43×42), and the plots drawn later would otherwise cover the part that
+  sticks out. The cost: a harvest in a lower row covers the timer of the plot above for 0.6 s.
+- **The last frame is held** (`steps(n, jump-none)`). The plant strip ends on the stage 0 picture, so
+  nothing flickers between the end of the strip and React removing it.
+- **Two sheets, one row per crop**, in the same row order as `Crops.png`, so the screen picks the row
+  the same way it does for the crops. The effects generator stacks the per-crop strips byte for byte to
+  keep the harvest shadow's partial alpha.
+- Checked by the author on the local dev server: all four crops harvested, a fast run along a row,
+  planting, and the top row.
+
 ### The boss (2026-12-02)
 
 **Rootmaw.** The boss was cut on 2026-11-22 and came back with a limit: one
