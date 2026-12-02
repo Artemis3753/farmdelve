@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   isHallExit,
+  nearTalentStand,
   spotInFront,
   stepInHall,
   tierDoorAt,
@@ -8,6 +9,7 @@ import {
   HALL_START,
   HALL_WIDTH,
   OPEN_TIERS,
+  TALENT_STAND,
   TIER_DOORS,
 } from './hall.js'
 
@@ -76,5 +78,30 @@ describe('dungeon hall', () => {
   it('DH5: opening three tiers lets the player into doors 1 to 3 and no further', () => {
     expect(tiersReached(3)).toEqual([1, 2, 3])
     expect(tiersReached(10)).toHaveLength(10)
+  })
+
+  it('DH6: the talent stand tile cannot be stepped on, the body only turns', () => {
+    const { x, y } = TALENT_STAND
+    const sides = [
+      [{ x: x - 1, y, facing: 'up' }, 'right'],
+      [{ x: x + 1, y, facing: 'up' }, 'left'],
+      [{ x, y: y - 1, facing: 'left' }, 'down'],
+    ]
+    for (const [from, direction] of sides) {
+      expect(stepInHall(from, direction)).toEqual({ ...from, facing: direction })
+    }
+  })
+
+  it('DH7: nearTalentStand is true on the four tiles beside the stand and false elsewhere', () => {
+    const { x, y } = TALENT_STAND
+    expect(nearTalentStand(x - 1, y)).toBe(true)
+    expect(nearTalentStand(x + 1, y)).toBe(true)
+    expect(nearTalentStand(x, y - 1)).toBe(true)
+    expect(nearTalentStand(x, y + 1)).toBe(true)
+    // 받침대 칸 자체, 대각선, 두 칸 떨어진 곳.
+    expect(nearTalentStand(x, y)).toBe(false)
+    expect(nearTalentStand(x + 1, y + 1)).toBe(false)
+    expect(nearTalentStand(x - 1, y - 1)).toBe(false)
+    expect(nearTalentStand(x + 2, y)).toBe(false)
   })
 })

@@ -742,7 +742,7 @@ covered by tests H1–H15 and was checked by hand in the browser. The monster st
 
 ### Cooldowns in code (2026-11-27)
 
-Market Price Rage (key 5) and Tilling (key 6) from `spec-note.txt`, with its numbers:
+Market Price Rage (key Q, slot 5) and Tilling (key E, slot 6) from `spec-note.txt`, with its numbers:
 +20% for 15 s on a 60 s cooldown, and a rift for 15 s on a 30 s cooldown that makes
 enemies inside take 10% more. The rules and their reasons are in `docs/test-plan.md`
 (Cooldown rules); in short:
@@ -1021,6 +1021,10 @@ what was written on 2026-08-25.
   Sound and brightness options were cut —
   neither exists to configure. Fourteen bindings: 6 rotation, 1 mobility,
   2 consumables, 4 movement, ESC.
+- **The two cooldowns sit on Q and E (2026-12-02),** not 5 and 6. Both keys
+  are next to WASD, so the left hand presses them while it is still walking;
+  5 and 6 meant reaching across the number row mid-fight. The four rotation
+  skills stay on 1–4. The slot shows the key, not the slot number.
 
 ### Art and sound assets (2026-11-22, revised 2026-11-26)
 
@@ -1527,6 +1531,13 @@ On screen:
 
 - The art is the pack's `GiantBamboo`, which faces the camera only. The feet
   sit on the bottom edge of the 3×3 tiles, so the body covers what can be hit.
+- **Drawn one step larger since 2026-12-02:** each art pixel is one screen
+  pixel wider than everyone else's (5 px on a ×4 screen, so 1.25×). At the
+  pack's size it read as one more monster rather than the end of the run.
+  The step is a whole pixel, so the pixels stay even; the cost is that the
+  boss's pixels are coarser than the hero's. The hit area stays 3×3, so the
+  body now spills a little past it. Redrawing the sheets at the same pixel
+  size was the alternative — about 25 frames — and was not worth it.
 - The lane is a red fill that darkens as the charge gets closer. It is drawn
   with the rules' own `inChargeLane`, like the rift. It uses the background
   colour only, so hatching and outlines stay visible on top of it.
@@ -1594,6 +1605,14 @@ Stepping on the dungeon's door used to open the run at once, so the clock was al
 - **The fence (`barn/gate.png`) is one image cut per row**, so it scrolls with the grid.
 - **Known weak points:** every locked door is the same sprite, so doors 8–10 are as bright as door 2
   while the wall around them darkens; the hero's dark hair and legs blend into the open door.
+- **A lectern opens a placeholder for the talent tree (2026-12-02)** (`TALENT_STAND`, beside the
+  starting tile). The tree is outside the DoD, but a player should see that it exists before the
+  playtest. It sits in this room because talents are chosen before a run, like the tier. It opens like
+  the village monument: stand on a tile next to it and press E; E, Esc or Close shuts it. The lectern
+  blocks its tile. The window shows the five tiers from `spec-note.txt` as rows of locked slots
+  (2, 2, 3, 3, 3) and "Coming soon". The slots are empty because the thirteen talents have no names
+  yet, and talent points are not shown because nothing can spend them. A button in the shelter was
+  built first and dropped the same day for this.
 
 ### Skill effects (2026-12-01)
 
@@ -2210,7 +2229,8 @@ Table list is settled — see `data-model.md`. What is left:
 - **Cut from the Definition of Done on 2026-11-22** (see §5 for why):
   - **Dungeon tiers 2 through 10.** The tier rules in §1 stay as designed;
     only tier 1 gets built.
-  - **The Scythe talent tree.** Its thirteen talents stay designed in §1.
+  - **The Scythe talent tree.** Its thirteen talents stay designed in §1. Since 2026-12-02 a lectern
+    in the tier-door room shows a "Coming soon" placeholder for it.
   - **The boss's second mechanic.** The boss was cut here too, and came back
     with one mechanic on 2026-12-02.
   - **Key rebinding.** It was added for fourteen bindings; four skills and

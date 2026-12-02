@@ -73,6 +73,17 @@ const SLOT_SKILLS = {
   5: 'marketPriceRage',
   6: 'tilling',
 }
+
+// 칸 번호 → 칸 구석에 적는 키 글자. 쿨기 둘은 숫자 5·6 대신 Q·E다(2026-12-02 J 결정). WASD에 손을 둔 채
+// 왼손이 닿는 자리라, 걸으면서 누르려고 손을 숫자 줄까지 뻗지 않아도 된다. KEY_SKILLS와 같이 바꿔야 한다.
+const SLOT_KEY_LABELS = {
+  1: '1',
+  2: '2',
+  3: '3',
+  4: '4',
+  5: 'Q',
+  6: 'E',
+}
 const SKILL_LABELS = {
   furiousThrust: 'Furious Thrust',
   brutalSwing: 'Brutal Swing',
@@ -114,8 +125,8 @@ const KEY_SKILLS = {
   Digit2: 'brutalSwing',
   Digit3: 'overheadSlam',
   Digit4: 'whirlingSlash',
-  Digit5: 'marketPriceRage',
-  Digit6: 'tilling',
+  KeyQ: 'marketPriceRage',
+  KeyE: 'tilling',
 }
 
 // 남은 초 → 타이머 문구. 남아 있으면 "4:37", 제한 시간을 넘기면 넘긴 만큼 "+0:12".
@@ -748,8 +759,8 @@ function DungeonRun({ templates, run, tier, waits, nickname, onStart, onBack, on
                       <span className="skill-key-sweep" style={{ '--swept': `${swept * 100}%` }} />
                     )}
                     {timer !== null && <span className="skill-key-timer">{timer}</span>}
-                    {/* 칸 번호 = 누를 키. 아이콘이 칸을 다 차지해서 구석에 작게 얹는다. */}
-                    <span className="skill-key-number">{n}</span>
+                    {/* 누를 키. 아이콘이 칸을 다 차지해서 구석에 작게 얹는다. */}
+                    <span className="skill-key-number">{SLOT_KEY_LABELS[n]}</span>
                   </li>
                 )
               })}

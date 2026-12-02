@@ -13,6 +13,7 @@ import { cameraLeft, slideAt, snap, SLIDE_MS } from '../motion.js'
 import { slowedNow } from '../slowMotion.js'
 import {
   attackSource,
+  bossPlacement,
   bossPose,
   bossSource,
   directionToward,
@@ -21,11 +22,8 @@ import {
   monsterFacing,
   spinDirection,
   walkSource,
-  BOSS_FRAME_LEFT,
   BOSS_FRAME_SIZE,
-  BOSS_FRAME_TOP,
   BOSS_POSES,
-  BOSS_RISE,
   FRAME_SIZE,
   HERO_FRAME_HEIGHT,
   HERO_RISE,
@@ -166,7 +164,7 @@ function SpriteLayer({ player, monsters, events, channel, glowing, defeated, nam
   const height = CORRIDOR_HEIGHT * tile
   const scale = tile / FRAME_SIZE
   const rise = HERO_RISE * scale
-  const headroom = Math.max(HERO_RISE, BOSS_RISE) * scale
+  const headroom = Math.max(HERO_RISE * scale, bossPlacement(scale).rise)
 
   // 격자와 같은 프레임에 바뀌어야 해서 useLayoutEffect다(useMotions와 같은 이유).
   useLayoutEffect(() => {
@@ -208,6 +206,7 @@ function SpriteLayer({ player, monsters, events, channel, glowing, defeated, nam
     const dpr = window.devicePixelRatio || 1
     canvas.width = Math.round(width * dpr)
     canvas.height = Math.round((height + headroom) * dpr)
+    const bossSpot = bossPlacement(scale)
 
     // 시트에서 한 프레임을 오려 (left, top)에 그린다. 번쩍이는 중이면 흰 사본을 쓴다.
     function drawFrame(name, { sx, sy }, left, top, flashing, frameHeight = FRAME_SIZE, variant = 'image') {
@@ -341,8 +340,8 @@ function SpriteLayer({ player, monsters, events, channel, glowing, defeated, nam
       const { dx, dy } = pose === 'charge' ? { dx: 0, dy: 0 } : lungeOffset(direction, lungedFor, scale)
       ctx.drawImage(
         flashing ? sheet.white : sheet.image, sx, sy, BOSS_FRAME_SIZE, BOSS_FRAME_SIZE,
-        left + BOSS_FRAME_LEFT * scale + dx, top + BOSS_FRAME_TOP * scale + dy,
-        BOSS_FRAME_SIZE * scale, BOSS_FRAME_SIZE * scale,
+        left + bossSpot.left + dx, top + bossSpot.top + dy,
+        BOSS_FRAME_SIZE * bossSpot.pixel, BOSS_FRAME_SIZE * bossSpot.pixel,
       )
     }
 

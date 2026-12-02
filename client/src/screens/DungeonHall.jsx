@@ -3,9 +3,11 @@ import Avatar from '../components/Avatar.jsx'
 import FootDust from '../components/FootDust.jsx'
 import LoopEffects from '../components/LoopEffects.jsx'
 import StartPanel from '../components/StartPanel.jsx'
+import TalentPanel from '../components/TalentPanel.jsx'
 import { WALL_HEIGHT } from '../barn.js'
 import {
   isHallExit,
+  nearTalentStand,
   spotInFront,
   stepInHall,
   tierDoorAt,
@@ -13,6 +15,7 @@ import {
   HALL_START,
   HALL_WIDTH,
   OPEN_TIERS,
+  TALENT_STAND,
   TIER_DOORS,
 } from '../hall.js'
 import HALL_EFFECTS from '../hallEffects.json'
@@ -55,6 +58,18 @@ function DungeonHall({ templates, fromTier, error, onStart, onLeave }) {
       return true
     },
   })
+
+  // 특성 창(Coming soon)이 열려 있는가. 홈 기념비의 순위판처럼 받침대 옆에서 E로 열고 닫는다.
+  const [talentsOpen, setTalentsOpen] = useState(false)
+  const atStand = nearTalentStand(player.x, player.y)
+  useEffect(() => {
+    function handleKeyDown(event) {
+      if (event.metaKey || event.ctrlKey || event.altKey) return
+      if (event.code === 'KeyE' && !event.repeat && atStand) setTalentsOpen((open) => !open)
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [atStand])
 
   function handleCancel() {
     resume(spotInFront(askedTier))
@@ -106,10 +121,40 @@ function DungeonHall({ templates, fromTier, error, onStart, onLeave }) {
               </span>
             </div>
           ))}
+          {/* 받침대는 발을 칸 바닥에 맞추고 위로 솟는다(주인공과 같다). 앞줄에 있는 것이 앞에 보여야 하므로, 몸이
+              받침대 뒤 칸(위)에 서면 받침대를 몸(.avatar, z-index 1) 위로 올린다. 그 밖에는 몸 아래에 깔린다 — 아래
+              칸에 선 몸의 머리가 받침대 밑동에 걸친다. */}
+          <img
+            className="hall-stand"
+            src="/art/hall/Lectern.png"
+            alt=""
+            style={{
+              left: TALENT_STAND.x * tile,
+              top: (TALENT_STAND.y + 1) * tile,
+              zIndex: player.y < TALENT_STAND.y ? 2 : 0,
+            }}
+          />
+          <span
+            className="hall-stand-label"
+            style={{
+              left: (TALENT_STAND.x + 0.5) * tile,
+              top: (TALENT_STAND.y + 1) * tile + 6 * scale,
+              fontSize: 12 * Math.max(2, Math.floor(scale / 2)),
+            }}
+          >
+            {atStand && !talentsOpen && <kbd className="main-key">E</kbd>}
+            Talents
+          </span>
           <FootDust puffs={puffs} onDone={clearPuff} scale={scale} />
           <Avatar player={player} walking={walking} scale={scale} />
           {error && <p className="hall-error overtime">{error}</p>}
         </div>
+
+        {talentsOpen && (
+          <div className="run-result-place hall-talent-place">
+            <TalentPanel onClose={() => setTalentsOpen(false)} />
+          </div>
+        )}
 
         {askedTier !== null && (
           <div className="run-result-place hall-panel-place">
