@@ -17,6 +17,10 @@ export const HALL_EXIT = { x: 10, y: HALL_HEIGHT - 1 }
 // 들어왔을 때 서는 자리. 나가는 칸에 세우면 들어오자마자 나간다.
 export const HALL_START = { x: HALL_EXIT.x, y: HALL_EXIT.y - 1, facing: 'up' }
 
+// 특성 창을 여는 책 받침대(2026-12-02 J 결정). 들어오는 자리 두 칸 오른쪽이라 방에 들어서자마자 보인다. 문 줄과
+// 출구 줄에서 떨어져 있어서 어느 문으로 가는 길도 막지 않는다(DH1·DH5).
+export const TALENT_STAND = { x: HALL_START.x + 2, y: HALL_START.y }
+
 const STEPS = {
   up: { dx: 0, dy: -1 },
   down: { dx: 0, dy: 1 },
@@ -37,6 +41,7 @@ function canStand(x, y, openTiers) {
   if (x < 0 || x >= HALL_WIDTH || y < 0 || y >= HALL_HEIGHT) return false
   const tier = tierDoorAt(x, y)
   if (tier !== null) return tier <= openTiers
+  if (x === TALENT_STAND.x && y === TALENT_STAND.y) return false
   if (y === 0) return false
   if (y === HALL_EXIT.y) return isHallExit(x, y)
   return true
@@ -49,6 +54,12 @@ export function stepInHall(player, direction, openTiers = OPEN_TIERS) {
   const y = player.y + dy
   if (!canStand(x, y, openTiers)) return { ...player, facing: direction }
   return { x, y, facing: direction }
+}
+
+// 받침대의 상하좌우 칸에 서 있는가. 여기서만 E로 특성 창이 열린다. 대각선을 빼는 것은 홈 기념비(nearMonument)와
+// 같은 이유다 — 몸이 받침대를 향할 수 있는 자리여야 읽는 모습이 된다.
+export function nearTalentStand(x, y) {
+  return Math.abs(x - TALENT_STAND.x) + Math.abs(y - TALENT_STAND.y) === 1
 }
 
 // 그 단수의 문 바로 앞. 시작을 취소했을 때 여기로 물러난다 — 문 칸에 남으면 다시 걸어 들어갈 수 없다.
