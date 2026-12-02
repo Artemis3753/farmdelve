@@ -1277,11 +1277,28 @@ Chosen by the author from two mockups (late afternoon; the other was dusk).
 - **The scale counts the title's 8 pixels above the grid and as many below.** Counting the grid alone, a
   1440×800 window drew at ×5 with no margin: the title covered the monument and the stream was gone.
   Some windows are one step smaller because of it (1440×800: ×5 to ×4, 2560×1300: ×8 to ×7).
-- **No smoke yet.** It should move, so it waits for the effects.
+- **No smoke in the picture.** It moves, so it is drawn on top (see *The village effects*).
 - The Shelter and the Greenhouse still use the picture, darkened, as their background until they are redrawn.
   The Smithy was redrawn on 2026-12-02.
 - Headless Chrome on an M1 (production build, fake API): about 60 fps standing, and no console errors. Not
   checked: other browsers, a Retina display, and walking frame rate.
+
+### The village effects (2026-12-02)
+
+The stream flows, the forge fire and the four lamps flicker, both chimneys smoke and leaves fall from the
+orange trees.
+
+- **Each effect is a transparent strip laid over the picture**, stepped by CSS (`steps()`), with no JS loop.
+  They are decoration, not game state, so nothing needs to know which frame is showing.
+- **The strips and their positions come from the same generator as the picture.** It writes
+  `client/src/villageEffects.json` (size, frame count, loop time, spots), so moving something in the
+  picture moves its effect too. The stream's strip keeps only the pixels that differ from the picture, so
+  its first frame is empty and lies exactly on it.
+- **One strip can be placed at several spots.** The four lamps share one 4×4 strip and start at different
+  points of the loop (negative `animation-delay`), so they do not flicker together.
+- **Swaying trees were tried and removed.** The whole forest moving at once looked dizzy.
+- **With reduced motion turned on in the system, the effects stop** on their first frame.
+- Not measured: frame rate with the effects running.
 
 ### The smithy (2026-12-02)
 

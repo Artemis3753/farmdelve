@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import Avatar from '../components/Avatar.jsx'
 import Leaderboard from '../components/Leaderboard.jsx'
+import VillageEffects from '../components/VillageEffects.jsx'
 import { FRAME_SIZE } from '../sprites.js'
 import { useScale } from '../useScale.js'
 import { STEP_MS, useWalk } from '../useWalk.js'
@@ -74,6 +75,9 @@ function MainScreen({ lastDoor, onEnter }) {
   // 내림은 픽셀 그림이 반 픽셀에 걸리지 않게 하려는 것이다.
   const villageLeft = Math.floor((stageWidth - VILLAGE_ART.width * scale) / 2)
   const villageTop = Math.floor((stageHeight - VILLAGE_ART.height * scale) / 2)
+  // 그림(격자보다 큼)의 왼쪽 위. 배경과 그 위의 덮개가 같은 자리를 써야 어긋나지 않는다.
+  const pictureLeft = villageLeft - PICTURE.marginLeft * scale
+  const pictureTop = villageTop - PICTURE.marginTop * scale
   // 그림에 박힌 간판처럼 배율을 따라 커진다. 12px의 배수에서만 픽셀이 또렷하다. 이름표와 순위판이 같이 쓴다 —
   // 순위판만 12px로 두면 그 위의 이름표보다 글자가 작아 읽기 어렵다.
   const labelSize = 12 * Math.max(2, Math.floor(scale / 2))
@@ -89,9 +93,11 @@ function MainScreen({ lastDoor, onEnter }) {
           width: stageWidth,
           height: stageHeight,
           backgroundSize: `${PICTURE.width * scale}px ${PICTURE.height * scale}px`,
-          backgroundPosition: `${villageLeft - PICTURE.marginLeft * scale}px ${villageTop - PICTURE.marginTop * scale}px`,
+          backgroundPosition: `${pictureLeft}px ${pictureTop}px`,
         }}
       >
+        <VillageEffects left={pictureLeft} top={pictureTop} scale={scale} />
+
         <h1
           className="main-title"
           style={{

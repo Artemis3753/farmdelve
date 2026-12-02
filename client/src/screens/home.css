@@ -20,6 +20,33 @@
   image-rendering: pixelated;
 }
 
+/* 마을 그림 위의 움직이는 덮개들. 자리와 크기는 VillageEffects가 준다. 캐릭터·이름표보다 뒤에 깔린다 —
+   z-index 없이 DOM에서 그것들보다 먼저 나오기 때문이다. */
+.village-effects {
+  position: absolute;
+  pointer-events: none;
+}
+
+.village-effect {
+  position: absolute;
+  background-repeat: no-repeat;
+  image-rendering: pixelated;
+  animation-name: village-effect;
+  animation-iteration-count: infinite;
+}
+
+@keyframes village-effect {
+  to { background-position-x: calc(-1 * var(--sheet-width)); }
+}
+
+/* 움직임을 줄이라고 설정한 사람에게는 첫 칸에서 멈춘다. 물·불은 첫 칸이 바탕과 같아서 그림이 그대로이고, 연기와
+   낙엽은 한 장면에 멈춘 채 남는다. */
+@media (prefers-reduced-motion: reduce) {
+  .village-effect {
+    animation: none;
+  }
+}
+
 /* 걷는 격자. 아트 px로 18×10칸, 칸 16px. */
 .main-grid {
   position: absolute;
