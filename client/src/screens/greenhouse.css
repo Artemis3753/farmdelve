@@ -1,0 +1,214 @@
+/* 온실. 자리와 크기는 배율에서 나오므로 Greenhouse.jsx가 style로 주고, 여기는 그림과 글자색만 있다(거처와 같은 틀). */
+
+.greenhouse {
+  position: fixed;
+  inset: 0;
+  overflow: auto;
+  background: #130c1e;
+}
+
+.greenhouse-stage {
+  position: relative;
+  overflow: clip;
+  background: #130c1e url(/art/greenhouse/Room.png) no-repeat;
+  image-rendering: pixelated;
+  color: #4f2c30;
+  font-family: 'Galmuri11', monospace;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0;
+  -webkit-font-smoothing: none;
+}
+
+.greenhouse-room,
+.greenhouse-room > *,
+.greenhouse-room > * > * {
+  position: absolute;
+}
+
+.greenhouse-room img {
+  max-width: none;
+  image-rendering: pixelated;
+}
+
+.greenhouse-sign,
+.greenhouse-time,
+.greenhouse-card-name,
+.greenhouse-card-count,
+.greenhouse-plate-line {
+  display: grid;
+  place-items: center;
+  margin: 0;
+  white-space: nowrap;
+}
+
+.greenhouse-room .greenhouse-sign {
+  color: #fff3d6;
+  font: inherit;
+  letter-spacing: 0;
+}
+
+.greenhouse-dim { opacity: 0.35; }
+
+/* ── 밭 ── */
+
+/* 작물 한 장은 칸과 같은 27×16. 시트가 4×4라 크기는 400%다. 위치는 JSX가 단계·작물로 정한다. */
+.greenhouse-crop {
+  background: url(/art/greenhouse/Crops.png) 0 0 / 400% 400%;
+  pointer-events: none;
+}
+
+.greenhouse-sparkle {
+  background: url(/art/greenhouse/Sparkle.png) 0 0 / 100% 100%;
+  pointer-events: none;
+}
+
+/* 남은 시간. 꼬리표 그림이 불투명해서 어느 흙·작물 위에서도 같은 대비가 나온다. */
+.greenhouse-time {
+  color: #fff3d6;
+  background: url(/art/greenhouse/TimeTag.png) 0 0 / 100% 100%;
+  pointer-events: none;
+}
+
+/* 씨앗을 든 채 빈 칸을 가리키면 점선 테두리. 그림이 칸보다 사방 1px 크다(29×18). */
+.greenhouse-plot-empty:enabled:hover::after,
+.greenhouse-plot-empty:enabled:focus-visible::after {
+  content: '';
+  position: absolute;
+  inset: calc(-1px * var(--scale));
+  background: url(/art/greenhouse/PlotHover.png) 0 0 / 100% 100%;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+/* 손에 든 씨앗이 없으면 빈 칸은 누를 것이 없다. 커서도 그렇게 말한다. */
+.greenhouse .greenhouse-plot:disabled { cursor: default; }
+
+/* ── 잭팟 반짝이 ── */
+
+/* 반짝이들이 퍼져 나가는 원의 중심. 칸 한가운데에 둔다.
+   pointer-events: none이 없으면 사라지는 중인 반짝이가 밑의 밭 칸 클릭을 가로챈다. */
+.greenhouse-room .greenhouse-stars {
+  left: 50%;
+  top: 50%;
+  pointer-events: none;
+}
+
+/* 반짝이 하나. --angle은 JSX가 별마다 다르게 넣어준다.
+   rotate로 방향을 잡고 translate로 그 방향으로 밀어내는 것이 방사형을 만드는
+   가장 짧은 방법이다 — 별마다 x,y를 계산할 필요가 없다. 7×7 그림의 가운데가 원의 중심에 오도록 반 칸 당긴다.
+   끝에서 같은 각도만큼 되돌려 그림을 똑바로 세운다. 안 그러면 +가 ×로 기울고 픽셀이 뭉개진다. */
+.greenhouse-room .greenhouse-star {
+  position: absolute;
+  left: calc(-3.5px * var(--scale));
+  top: calc(-3.5px * var(--scale));
+  width: calc(7px * var(--scale));
+  height: calc(7px * var(--scale));
+  background: url(/art/greenhouse/Sparkle.png) 0 0 / 100% 100%;
+  image-rendering: pixelated;
+  animation: greenhouse-star-burst 0.85s ease-out forwards;
+}
+
+/* 씨앗 4개는 두 주사위가 다 터진 1%다. 더 멀리, 더 오래 간다. 거리가 keyframes 안에 들어 있어서 규칙이 아니라 이름을 갈아끼운다. */
+.greenhouse-room .greenhouse-stars-big .greenhouse-star {
+  animation-name: greenhouse-star-burst-big;
+  animation-duration: 1.25s;
+}
+
+/* 거리는 칸(27×17)을 기준으로 잡는다. 칸 밖으로 넘치는 것이 의도다 —
+   칸 안에 갇히면 폭죽이 아니라 무늬로 보인다. 배율을 곱해야 어느 창에서도 같은 칸 수만큼 날아간다. */
+@keyframes greenhouse-star-burst {
+  0% { transform: rotate(var(--angle)) translateY(0) rotate(calc(-1 * var(--angle))) scale(0.3); opacity: 0; }
+  25% { opacity: 1; }
+  100% { transform: rotate(var(--angle)) translateY(calc(-18px * var(--scale))) rotate(calc(-1 * var(--angle))) scale(1); opacity: 0; }
+}
+
+@keyframes greenhouse-star-burst-big {
+  0% { transform: rotate(var(--angle)) translateY(0) rotate(calc(-1 * var(--angle))) scale(0.3); opacity: 0; }
+  25% { opacity: 1; }
+  100% { transform: rotate(var(--angle)) translateY(calc(-30px * var(--scale))) rotate(calc(-1 * var(--angle))) scale(1.4); opacity: 0; }
+}
+
+/* ── 명판 ── */
+
+.greenhouse-plate { background: url(/art/greenhouse/Plate.png) 0 0 / 100% 100%; }
+
+/* 결과 줄은 아이콘과 글자가 섞여 있어서 grid가 아니라 한 줄로 흘린다. 아이콘의 위치는 흐름이 정한다. */
+.greenhouse-room .greenhouse-plate-line {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+}
+
+.greenhouse-room .greenhouse-plate-line { gap: calc(6px * var(--scale)); }
+
+/* 아이콘 + 숫자 한 묶음. 안쪽은 1px만 띄운다. */
+.greenhouse-plate-part {
+  display: flex;
+  align-items: center;
+  gap: calc(1px * var(--scale));
+}
+
+.greenhouse-plate-part > img,
+.greenhouse-plate-part > span {
+  position: static;
+  flex: none;
+}
+
+.greenhouse-coin { background: url(/art/greenhouse/Coin.png) 0 0 / 100% 100%; }
+
+/* 잭팟일 때만 글자가 붉어지고 한 번 부푼다. 4개는 더 오래. */
+.greenhouse-jackpot {
+  color: #b5351a;
+  animation: greenhouse-jackpot-pop 0.5s ease-out;
+}
+
+.greenhouse-jackpot-big { animation-duration: 0.9s; }
+
+@keyframes greenhouse-jackpot-pop {
+  0% { transform: scale(1); }
+  35% { transform: scale(1.18); }
+  100% { transform: scale(1); }
+}
+
+/* ── 씨앗 카드 ── */
+
+/* Cards.png(68×99)는 보통 / 고름 / 0개 세 장이 위아래로 쌓여 있다. */
+.greenhouse .greenhouse-card { background: url(/art/greenhouse/Cards.png) 0 0 / 100% 300%; }
+.greenhouse .greenhouse-card-on { background-position-y: 50%; }
+.greenhouse .greenhouse-card:disabled { background-position-y: 100%; cursor: default; }
+.greenhouse .greenhouse-card:enabled:not(.greenhouse-card-on):hover { filter: brightness(1.08); }
+
+.greenhouse-card-name { justify-items: start; }
+.greenhouse-card-count { justify-items: end; }
+
+/* ── 버튼 공통 ── */
+
+.greenhouse button {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background-color: transparent;
+  color: inherit;
+  font: inherit;
+  letter-spacing: 0;
+  cursor: pointer;
+}
+
+.greenhouse button:focus-visible { outline: calc(1px * var(--scale)) solid #fff3c0; }
+
+/* 대장간의 Leave 그림을 같이 쓴다(보통 / 눌림이 세로로 쌓여 있다). 누르면 글자도 그림처럼 2px 내려간다. */
+.greenhouse .greenhouse-leave {
+  display: grid;
+  place-items: center;
+  padding-bottom: calc(6px * var(--scale));
+  color: #3a1020;
+  background: url(/art/smithy/Leave.png) 0 0 / 100% 200%;
+}
+
+.greenhouse .greenhouse-leave:hover { filter: brightness(1.1); }
+
+.greenhouse .greenhouse-leave:active {
+  background-position-y: 100%;
+  padding-bottom: calc(2px * var(--scale));
+}

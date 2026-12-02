@@ -1,32 +1,55 @@
 import { useState, useEffect } from 'react'
 import { playSound } from '../audio.js'
-import Icon from '../components/Icon.jsx'
-import './buildings.css'
+import ItemIcon from '../components/ItemIcon.jsx'
+import { cropStage } from '../crops.js'
 import { mergeStack } from '../stacks.js'
+import { useScale } from '../useScale.js'
+// 밭 옆의 주인공은 홈 화면의 .avatar를 그대로 쓴다(거처와 같은 이유 — 그림자·숨쉬기 박자가 같아야 한다).
+import './home.css'
+import './greenhouse.css'
 
 // 온실. 심고 거두는 일이 전부 여기서 일어난다 — 메인 화면에 보이는 밭은
 // 들어오는 문이고, 실제 작업대는 이 화면이다(백로그 2026-08-26에 갈라짐).
 
-// 잭팟이 터진 칸에서 퍼지는 별들. 밭 칸 안에 놓이며, 칸이 position: relative라
+// 좌표는 전부 시안의 360×200 창을 기준으로 한 아트 px이다(정본은 mockups/gfx/greenhouse/REPORT.md).
+// 방 그림(art/greenhouse/Room.png)은 그보다 크고, margin은 창의 왼쪽·위로 나간 폭이다.
+const PICTURE = { width: 544, height: 352, marginLeft: 92, marginTop: 76 }
+
+// 배율을 정할 때 재는 영역. 중요한 것(간판부터 작업대 바닥까지)이 x 14..345, y 13..187에 다 들어 있다.
+const FIT_ART = { width: 344, height: 176 }
+const FIT_LEFT = 8
+const FIT_TOP = 12
+
+// 밭 칸(흙 27×16), 5×5. 칸 사이 1px은 그림 속 나무 줄이다.
+const plotCell = (i) => [110 + 28 * (i % 5), 39 + 17 * Math.floor(i / 5)]
+
+// 씨앗 카드 그림(68×33)의 왼쪽 위. 카드 몸통은 그 안의 (2,2)부터 64×29다.
+// 카드 사이에 바닥이 22px 보이고, 가운데 두 장의 바깥 끝이 밭·명판의 양 끝(105..254)과 맞는다.
+const cardCell = (i) => [17 + 86 * i, 155]
+
+// Crops.png의 줄 순서. 작물 이름(DB의 name)이 열쇠다 — ItemIcon의 FILES와 같은 방식.
+const CROP_ROWS = ['Wheat', 'Potato', 'Chili Pepper', 'Ironroot']
+
+// 잭팟이 터진 칸에서 퍼지는 반짝이들. 밭 칸 안에 놓이며, 칸이 position: absolute라
 // 여기의 절대 위치가 그 칸을 기준으로 잡힌다.
 //
 // at을 key로 받는 이유는 이 컴포넌트를 매번 새로 만들기 위해서다. 같은 요소에
 // 같은 애니메이션을 다시 걸면 브라우저가 다시 돌리지 않는다.
+//
+// 처음에는 ⭐ 이모지였다. 픽셀 그림 위에서 매끈한 이모지가 튀어서, 다 자란 칸의 반짝이 그림을 같이 쓴다(J 결정 2026-12-02).
 function Stars({ count, at }) {
   return (
     // 별이 열둘이면 씨앗이 4개 나온 1%다. 크기와 거리를 CSS가 알아야 해서
     // 개수를 클래스로 한 번 더 옮긴다 — CSS는 count를 볼 수 없다.
-    <span className={`stars${count >= 12 ? ' stars-big' : ''}`} key={at}>
+    <span className={`greenhouse-stars${count >= 12 ? ' greenhouse-stars-big' : ''}`} key={at}>
       {Array.from({ length: count }, (_, i) => (
         // 별을 원 둘레에 고르게 나눠 세운다. CSS가 이 각도로 회전한 뒤 바깥으로
         // 밀어내므로, 별마다 x와 y를 따로 계산할 필요가 없다.
         <span
           key={i}
-          className="star"
+          className="greenhouse-star"
           style={{ '--angle': `${(360 / count) * i}deg` }}
-        >
-          ⭐
-        </span>
+        />
       ))}
     </span>
   )
@@ -234,22 +257,41 @@ function Greenhouse({ templates, player, onPlayerChange, onLeave }) {
   // 그대로 마지막 갈래로 떨어진다.
   const starCount = message?.seeds >= 4 ? 12 : message?.seeds === 3 ? 6 : 0
 
-  return (
-    <div className="building building-greenhouse">
-      <div className="building-header">
-        <h1>Greenhouse</h1>
-        {/* 골드는 재료가 아니라 player의 컬럼 하나다. 그래서 가방에 섞지 않고
-            화면마다 같은 자리에 따로 세운다 — 재화가 드나드는 화면 어디서든
-            눈이 같은 곳을 보게 된다. */}
-        <span className="wood building-gold">🪙 {player.gold}</span>
-        <button type="button" className="wood-button" onClick={onLeave}>Leave</button>
-      </div>
+  const { scale, width, height } = useScale(FIT_ART)
+  const stageWidth = Math.max(width, FIT_ART.width * scale)
+  const stageHeight = Math.max(height, FIT_ART.height * scale)
+  // 내림은 픽셀 그림이 반 픽셀에 걸리지 않게 하려는 것이다.
+  const left = Math.floor((stageWidth - FIT_ART.width * scale) / 2) - FIT_LEFT * scale
+  const top = Math.floor((stageHeight - FIT_ART.height * scale) / 2) - FIT_TOP * scale
 
-      <div className="building-body">
-        {/* 25칸은 서버가 항상 25행으로 보내준다. 빈 칸도 행으로 오기 때문에
-            화면은 이 배열만 훑으면 격자가 다 채워진다. */}
-        <div className="field">
-          {player.plots.map((plot) => {
+  // 아트 px 사각형 → 화면 px.
+  const place = (x, y, w, h) => ({
+    left: x * scale,
+    top: y * scale,
+    width: w * scale,
+    height: h * scale,
+  })
+
+  return (
+    <div className="greenhouse">
+      <div
+        className="greenhouse-stage"
+        style={{
+          '--scale': scale,
+          width: stageWidth,
+          height: stageHeight,
+          // 12px의 배수에서만 글꼴의 픽셀이 또렷하다. 대장간·거처와 같은 크기다.
+          fontSize: 12 * Math.max(2, Math.floor(scale / 2)),
+          backgroundSize: `${PICTURE.width * scale}px ${PICTURE.height * scale}px`,
+          backgroundPosition: `${left - PICTURE.marginLeft * scale}px ${top - PICTURE.marginTop * scale}px`,
+        }}
+      >
+        <div className="greenhouse-room" style={{ left, top }}>
+          {/* 25칸은 서버가 항상 25행으로 보내준다. 빈 칸도 행으로 오기 때문에
+              화면은 이 배열만 훑으면 격자가 다 채워진다. */}
+          {player.plots.map((plot, i) => {
+            const [x, y] = plotCell(i)
+
             // 이 칸에서 방금 잭팟이 터졌는가. 칸 번호까지 맞춰야 한다 — 빼먹으면
             // 25칸이 한꺼번에 터진다.
             const burst = message?.seeds >= 3 && message?.plotNumber === plot.plotNumber
@@ -264,114 +306,143 @@ function Greenhouse({ templates, player, onPlayerChange, onLeave }) {
                 <button
                   key={plot.plotNumber}
                   type="button"
-                  className="plot"
+                  className="greenhouse-plot greenhouse-plot-empty"
+                  style={place(x, y, 27, 16)}
                   // 씨앗을 안 고르면 심을 수 없다. 서버도 막지만 이쪽은 편의다 —
                   // 누를 수 있게 해놓고 거절하는 것보다 못 누르게 하는 편이 낫다.
                   disabled={selectedCropId === null}
                   onClick={() => handlePlant(plot.plotNumber)}
+                  aria-label="Plant"
                 >
                   {burst && <Stars count={starCount} at={harvestCount} />}
                 </button>
               )
             }
 
-            const cropName = stackOf(cropOf(plot.cropTemplateId).cropStackTemplateId).name
+            const crop = cropOf(plot.cropTemplateId)
+            const cropName = stackOf(crop.cropStackTemplateId).name
             const remaining = (new Date(plot.readyAt).getTime() - now) / 1000
-            const ready = remaining <= 0
+            const stage = cropStage(plot.readyAt, crop.growthSeconds, now)
 
             // 안 자란 칸도 누를 수 있게 둔다. 씨앗 0개를 disabled로 막은 것과
             // 반대 선택인데, 여기서는 서버의 not_ready 거절이 화면에서 확인되는
             // 값어치가 더 크다고 봤다 (2026-09-07).
+            //
+            // 다 자란 칸에는 글자 대신 반짝이를 단다(J 결정 2026-12-02). 예전엔 "Ready"와 초록 테두리였다.
             return (
               <button
                 key={plot.plotNumber}
                 type="button"
-                // 다 큰 칸에만 초록을 얹는다. "Ready" 글자는 11px이라 25칸을
-                // 훑어야 보이는데, 색은 훑지 않아도 눈에 들어온다.
-                className={`plot${ready ? ' plot-ready' : ''}`}
+                className="greenhouse-plot"
+                style={place(x, y, 27, 16)}
                 onClick={() => handleHarvest(plot.plotNumber)}
+                aria-label={cropName}
               >
-                <Icon of={cropName} className="plot-icon" />
-                <span className="plot-time">
-                  {ready ? 'Ready' : formatTime(remaining)}
-                </span>
+                {/* Crops.png는 줄 = 작물, 칸 = 단계. 칸 하나가 흙과 같은 27×16이라 어긋남 없이 그대로 덮는다. */}
+                <span
+                  className="greenhouse-crop"
+                  style={{
+                    ...place(0, 0, 27, 16),
+                    backgroundPosition: `${-27 * stage * scale}px ${-16 * CROP_ROWS.indexOf(cropName) * scale}px`,
+                  }}
+                />
+                {stage === 3 ? (
+                  <span className="greenhouse-sparkle" style={place(20, -1, 7, 7)} />
+                ) : (
+                  <span className="greenhouse-time" style={place(2, 7, 23, 9)}>
+                    {formatTime(remaining)}
+                  </span>
+                )}
               </button>
             )
           })}
-        </div>
 
-        <div className="building-column">
-          <section className="wood">
-            <h2>Seeds</h2>
-            <ul className="building-list">
-              {templates.crops.map((crop) => {
-                const seed = stackOf(crop.seedStackTemplateId)
+          <div className="avatar" data-facing="right" style={place(84, 100, 16, 20)} />
 
-                // 카드에 적는 이름은 씨앗이 아니라 작물이다. "Seed"는 섹션 제목과 봉지 모양 아이콘이 이미 말한다.
-                //
-                // 문자열에서 잘라내지 않는다. 그러면 이름에 "Seed"가 들어있다는
-                // 가정에 기대게 되고, 규칙이 바뀌는 날 조용히 깨진다. 아래 값은
-                // 밭 칸이 작물 이름을 꺼낼 때 쓰는 것과 같은 필드다.
-                const cropStack = stackOf(crop.cropStackTemplateId)
-
-                const held = heldOf(crop.seedStackTemplateId)
-                const selected = crop.cropTemplateId === selectedCropId
-
-                return (
-                  <li key={crop.cropTemplateId}>
-                    <button
-                      type="button"
-                      className={`cell cell-row${selected ? ' cell-on' : ''}`}
-                      // 0개인 씨앗은 고를 수 없다. 서버가 409로 막는 것과 같은 규칙을
-                      // 화면에서 한 번 더 세우는 것인데, 중복이 아니라 다른 일이다 —
-                      // 서버는 규칙을 지키고 이쪽은 헛걸음을 줄인다.
-                      disabled={held === 0}
-                      onClick={() => setSelectedCropId(crop.cropTemplateId)}
-                    >
-                      {/* 아이콘은 씨앗 쪽 그대로다. 봉지 배경이 "이건 심는 것"을
-                          말하는 자리라, 글자에서 뺀 정보를 여기가 대신 든다. */}
-                      <Icon of={seed.name} className="size-56" />
-                      <span>{cropStack.name}</span>
-                      <span>{held}</span>
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
-          </section>
-
-          {/* 거둔 결과와 거절. 알릴 것이 없으면 판도 없다. */}
+          {/* 거둔 결과와 거절. 알릴 것이 없으면 명판도 없다. */}
           {message && (
-            // 3개 이상이면 잭팟이다. 확률은 4%(3개) + 1%(4개) = 5%라 밭 한 바퀴에
-            // 평균 한 번쯤 나온다. 4개는 두 주사위가 다 터진 경우라 더 크게 알린다.
-            //
-            // key가 harvestCount라 거둘 때마다 새 요소가 되고, 그래서 잭팟이 연달아
-            // 나와도 매번 처음부터 터진다. 밭 25칸의 key={plot.plotNumber}와 정확히
-            // 반대 방향의 쓰임이다 — 거기서는 "같은 칸이니 재사용해"였고, 여기서는
-            // "다른 것이니 새로 만들어"다.
-            <section className="wood">
+            <div className="greenhouse-plate" style={place(105, 133, 149, 22)}>
+              {/* 3개 이상이면 잭팟이다. 확률은 4%(3개) + 1%(4개) = 5%라 밭 한 바퀴에
+                  평균 한 번쯤 나온다. 4개는 두 주사위가 다 터진 경우라 더 크게 알린다.
+
+                  key가 harvestCount라 거둘 때마다 새 요소가 되고, 그래서 잭팟이 연달아
+                  나와도 매번 처음부터 터진다. 밭 25칸의 key={plot.plotNumber}와 정확히
+                  반대 방향의 쓰임이다 — 거기서는 "같은 칸이니 재사용해"였고, 여기서는
+                  "다른 것이니 새로 만들어"다. */}
               <p
                 key={harvestCount}
-                className={`harvest-line${message.seeds >= 3 ? ' jackpot' : ''}${
-                  message.seeds >= 4 ? ' jackpot-big' : ''
+                className={`greenhouse-plate-line${message.seeds >= 3 ? ' greenhouse-jackpot' : ''}${
+                  message.seeds >= 4 ? ' greenhouse-jackpot-big' : ''
                 }`}
+                // 아이콘이 들어가는 줄은 16줄 높이, 글자만 있는 줄은 10줄이다(REPORT의 PLATE_LINE·PLATE_TEXT).
+                style={message.crop ? place(5, 4, 138, 16) : place(5, 7, 138, 10)}
+                role="status"
               >
                 {/* 수확 성공에만 조각이 들어 있다. 거절과 요청 실패는 text 하나뿐이다.
-                    {' '}가 붙은 자리는 JSX가 줄바꿈에 걸린 공백을 지우기 때문이다 —
-                    눈에는 떨어져 보여도 그대로 두면 아이콘과 글자가 붙어서 나온다. */}
+                    아이콘과 숫자를 한 묶음(span)으로 싸는 이유는 묶음 사이만 띄우기 위해서다 —
+                    공백 문자로 띄우면 글꼴 크기만큼만 벌어져서 큰 아이콘 옆에서는 붙어 보였다. */}
                 {message.crop ? (
                   <>
-                    <Icon of={message.crop.name} className="stack-icon" />{' '}
-                    ×{message.crop.amount}
-                    {' '}🪙 +{message.gold}{' '}
-                    <Icon of={message.seed.name} className="stack-icon" /> ×{message.seeds}
+                    <span className="greenhouse-plate-part">
+                      <ItemIcon of={message.crop.name} style={place(0, 0, 16, 16)} />×{message.crop.amount}
+                    </span>
+                    <span className="greenhouse-plate-part">
+                      <span className="greenhouse-coin" style={place(0, 0, 9, 9)} />+{message.gold}
+                    </span>
+                    <span className="greenhouse-plate-part">
+                      <ItemIcon of={message.seed.name} style={place(0, 0, 16, 16)} />×{message.seeds}
+                    </span>
                   </>
                 ) : (
                   message.text
                 )}
               </p>
-            </section>
+            </div>
           )}
+
+          {templates.crops.map((crop, i) => {
+            const [x, y] = cardCell(i)
+            const seed = stackOf(crop.seedStackTemplateId)
+
+            // 카드에 적는 이름은 씨앗이 아니라 작물이다. "Seed"는 봉지 모양 아이콘이 이미 말한다.
+            //
+            // 문자열에서 잘라내지 않는다. 그러면 이름에 "Seed"가 들어있다는
+            // 가정에 기대게 되고, 규칙이 바뀌는 날 조용히 깨진다. 아래 값은
+            // 밭 칸이 작물 이름을 꺼낼 때 쓰는 것과 같은 필드다.
+            const cropStack = stackOf(crop.cropStackTemplateId)
+
+            const held = heldOf(crop.seedStackTemplateId)
+            const selected = crop.cropTemplateId === selectedCropId
+
+            return (
+              <button
+                key={crop.cropTemplateId}
+                type="button"
+                // Cards.png는 보통 / 고름 / 0개 세 장이 위아래로 쌓여 있다.
+                className={`greenhouse-card${selected ? ' greenhouse-card-on' : ''}`}
+                style={place(x, y, 68, 33)}
+                // 0개인 씨앗은 고를 수 없다. 서버가 409로 막는 것과 같은 규칙을
+                // 화면에서 한 번 더 세우는 것인데, 중복이 아니라 다른 일이다 —
+                // 서버는 규칙을 지키고 이쪽은 헛걸음을 줄인다.
+                disabled={held === 0}
+                onClick={() => setSelectedCropId(crop.cropTemplateId)}
+              >
+                {/* 아이콘은 씨앗 쪽 그대로다. 봉지 그림이 "이건 심는 것"을
+                    말하는 자리라, 글자에서 뺀 정보를 여기가 대신 든다. */}
+                <ItemIcon of={seed.name} className={held === 0 ? 'greenhouse-dim' : undefined} style={place(4, 13, 16, 16)} />
+                <span className="greenhouse-card-name" style={place(5, 4, 58, 9)}>{cropStack.name}</span>
+                <span className="greenhouse-card-count" style={place(36, 19, 27, 9)}>×{held}</span>
+              </button>
+            )
+          })}
+
+          <button type="button" className="greenhouse-leave" style={place(301, 13, 40, 18)} onClick={onLeave}>
+            Leave
+          </button>
+
+          <h1 className="greenhouse-sign" style={place(22, 16, 64, 9)}>Greenhouse</h1>
+          {/* 골드는 재료가 아니라 player의 컬럼 하나다. 동전 그림은 방에 구워져 있고 숫자만 얹는다. */}
+          <span className="greenhouse-sign" style={place(245, 16, 25, 9)}>{player.gold}</span>
         </div>
       </div>
     </div>
