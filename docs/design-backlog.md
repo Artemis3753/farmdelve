@@ -1477,6 +1477,29 @@ raises the stake into the first stage.
 - Checked by the author on the local dev server: all four crops harvested, a fast run along a row,
   planting, and the top row.
 
+### Footstep dust (2026-12-02)
+
+Every step in the village and the dungeon hall kicks up a small puff on the tile the hero leaves.
+
+- **The walk hook makes the puffs, not the screens.** `useWalk` returns `puffs`
+  (`{ id, x, y, direction }`) and `clearPuff(id)`; each screen only draws `<FootDust>`. Both walking
+  screens use the hook, so neither can forget the dust, and the loop inside the hook is the only place
+  that knows which tile was left. The cost: the walk hook now holds a list that exists only for drawing.
+- **A list, not one value.** A puff runs 0.48 s and a step takes 0.18 s, so up to three are on screen at
+  once (four for a frame or two, measured).
+- **The key is a counter.** Walking back and forth puts a new puff on the same tile in the same
+  direction before the last one has ended, so the tile and direction cannot tell them apart.
+- **Drawn before the avatar**, so the body and its shadow cover the dust.
+- **Reduced motion makes no puffs at all.** Turning the animation off in CSS would stop
+  `onAnimationEnd` from firing, and the list would never shrink.
+- **One sheet, one row per direction**, in the same order as the hero sheet's columns
+  (down, up, left, right). It lives in `art/sprites/` because both screens use it.
+- Checked in headless Chrome at 1440×800: walking right, left and back and forth in the village, left
+  and up in the hall, the list empty again after stopping, no console errors, and no puffs with reduced
+  motion.
+- Checked by the author on the local dev server: a long walk in the village, walking down (the body
+  covers the puff), and cancelling at a hall door (no puff on the way back).
+
 ### The boss (2026-12-02)
 
 **Rootmaw.** The boss was cut on 2026-11-22 and came back with a limit: one

@@ -9,9 +9,20 @@ export const STEP_MS = 180
 //
 // onStep(player)은 한 칸 옮겨 갈 때마다 불린다. true를 돌려주면 거기서 멈추고, resume(자리)을 부를 때까지 키를
 // 받지 않는다 — 문을 밟은 뒤 더 걷거나 두 번 들어가지 않게 하려는 것이다.
+//
+// puffs는 걸음마다 떠난 칸에 이는 발먼지 목록이다({ id, x, y, direction }). 걷는 화면이 모두 이 훅을 쓰므로
+// 여기서 만들면 화면마다 따로 챙길 필요가 없다. 떠난 칸을 아는 곳도 아래 걷기 루프뿐이다.
 export function useWalk({ start, step, onStep }) {
   const [player, setPlayer] = useState(start)
   const [walking, setWalking] = useState(false)
+  // 먼지 한 번(480ms)이 걸음 간격(STEP_MS)보다 길어서 여러 개가 동시에 떠 있다. 그래서 하나가 아니라 목록이다.
+  const [puffs, setPuffs] = useState([])
+  // 왔다 갔다 하면 같은 칸·같은 방향 먼지가 앞의 것이 끝나기 전에 또 생긴다. 자리로는 구별이 안 돼 순번을 붙인다.
+  const nextPuffIdRef = useRef(0)
+
+  const clearPuff = useCallback((id) => {
+    setPuffs((prev) => prev.filter((puff) => puff.id !== id))
+  }, [])
 
   // 걷기 루프가 읽을 최신 값들. 루프는 한 번 만든 함수가 계속 도는 것이라 state를 직접 보면 처음 값에 머문다.
   const playerRef = useRef(player)
@@ -52,6 +63,13 @@ export function useWalk({ start, step, onStep }) {
       playerRef.current = next
       setPlayer(next)
       if (!moved) return
+
+      // 움직임을 줄이라고 설정했으면 먼지를 아예 만들지 않는다. CSS로 애니메이션만 끄면 끝났다는 알림
+      // (onAnimationEnd)이 오지 않아 목록에서 지워지지 않고 쌓인다.
+      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        const puff = { id: nextPuffIdRef.current++, x: before.x, y: before.y, direction }
+        setPuffs((prev) => [...prev, puff])
+      }
 
       nextStepAt = now + STEP_MS
       if (callbacksRef.current.onStep(next)) {
@@ -94,5 +112,5 @@ export function useWalk({ start, step, onStep }) {
     }
   }, [])
 
-  return { player, walking, resume }
+  return { player, walking, resume, puffs, clearPuff }
 }

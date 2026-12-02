@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import Avatar from '../components/Avatar.jsx'
+import FootDust from '../components/FootDust.jsx'
 import Leaderboard from '../components/Leaderboard.jsx'
 import LoopEffects from '../components/LoopEffects.jsx'
 import { FRAME_SIZE } from '../sprites.js'
@@ -43,7 +44,7 @@ function MainScreen({ lastDoor, onEnter }) {
   const timerRef = useRef(null)
   useEffect(() => () => clearTimeout(timerRef.current), [])
 
-  const { player, walking } = useWalk({
+  const { player, walking, puffs, clearPuff } = useWalk({
     start: () => spotOutside(lastDoor),
     step: stepInVillage,
     onStep: ({ x, y }) => {
@@ -110,6 +111,7 @@ function MainScreen({ lastDoor, onEnter }) {
         </h1>
 
         <div className="main-grid" style={{ left: villageLeft, top: villageTop }}>
+          <FootDust puffs={puffs} onDone={clearPuff} scale={scale} />
           <Avatar player={player} walking={walking} scale={scale} />
 
           {/* 건물 이름은 그림에 있지만 이것은 E가 붙었다 떨어지므로 글자로 둔다. 받침돌 위에 놓는다 — 더 아래면
