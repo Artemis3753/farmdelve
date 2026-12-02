@@ -520,6 +520,23 @@ button.plot:enabled:hover {
   pointer-events: none;
 }
 
+/* 보스가 느리게 쓰러지는 동안(--slow-ms, Dungeon.jsx가 SLOW_MS로 넣는다) 기다렸다가 서서히 나타난다.
+   visibility도 같이 바꾸는 이유: opacity만 0이면 보이지 않는 버튼이 그 자리에서 눌린다. */
+.run-result-place.result-in {
+  animation: result-in 600ms ease-out var(--slow-ms) both;
+}
+
+@keyframes result-in {
+  from {
+    opacity: 0;
+    visibility: hidden;
+  }
+  to {
+    opacity: 1;
+    visibility: visible;
+  }
+}
+
 .run-result {
   box-sizing: border-box;
   min-width: 320px;

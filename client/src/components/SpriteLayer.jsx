@@ -10,6 +10,7 @@ import { useEffect, useLayoutEffect, useRef } from 'react'
 import { CORRIDOR_HEIGHT, distanceBetween } from '../combat/rules.js'
 import { darknessAt } from '../light.js'
 import { cameraLeft, slideAt, snap, SLIDE_MS } from '../motion.js'
+import { slowedNow } from '../slowMotion.js'
 import {
   attackSource,
   bossPose,
@@ -145,7 +146,7 @@ function poolImage() {
   return pool
 }
 
-function SpriteLayer({ player, monsters, events, channel, glowing, defeated, nameOf, motionsRef, width, heroLeft, tile }) {
+function SpriteLayer({ player, monsters, events, channel, glowing, defeated, nameOf, motionsRef, slowFromRef, width, heroLeft, tile }) {
   const canvasRef = useRef(null)
 
   // 그리기 루프가 읽을 최신 장면. 루프는 한 번 만든 함수가 계속 도는 것이라 props를 직접 보면 처음 값에 머문다.
@@ -169,7 +170,7 @@ function SpriteLayer({ player, monsters, events, channel, glowing, defeated, nam
 
   // 격자와 같은 프레임에 바뀌어야 해서 useLayoutEffect다(useMotions와 같은 이유).
   useLayoutEffect(() => {
-    const now = performance.now()
+    const now = slowedNow(performance.now(), slowFromRef.current)
     const positions = new Map(monsters.map((m) => [m.id, m]))
 
     for (const event of events) {
@@ -346,7 +347,9 @@ function SpriteLayer({ player, monsters, events, channel, glowing, defeated, nam
     }
 
     let frameId
-    function draw(now) {
+    // 보스를 잡은 뒤 느려지는 동안 숨쉬기·돌진·번쩍임도 같이 느려진다(slowMotion.js).
+    function draw(realNow) {
+      const now = slowedNow(realNow, slowFromRef.current)
       frameId = requestAnimationFrame(draw)
       // 원점을 격자의 왼쪽 위로 옮겨서, 아래 계산은 늘린 만큼을 몰라도 된다.
       ctx.setTransform(dpr, 0, 0, dpr, 0, headroom * dpr)
@@ -427,7 +430,7 @@ function SpriteLayer({ player, monsters, events, channel, glowing, defeated, nam
     }
     frameId = requestAnimationFrame(draw)
     return () => cancelAnimationFrame(frameId)
-  }, [width, height, scale, rise, headroom, heroLeft, tile, motionsRef])
+  }, [width, height, scale, rise, headroom, heroLeft, tile, motionsRef, slowFromRef])
 
   return (
     <canvas

@@ -1,12 +1,14 @@
 import { useLayoutEffect, useRef } from 'react'
 import { cameraLeft, followAll, slideAt, snap } from './motion.js'
+import { slowedNow } from './slowMotion.js'
 
 // 몸들의 움직임 표를 상태에 맞춰 두고, DOM으로 그린 것(바닥 격자, 체력 막대, 클릭 영역)을 매 프레임 같은
 // 자리로 민다. canvas 두 장은 돌려받은 motionsRef를 직접 읽는다.
 //
 // corridorRef는 격자, barnRef는 헛간 그림이다. heroLeft는 화면에서 주인공 칸의 왼쪽 끝(px), leftColumns는
-// 격자가 주인공 왼쪽에 그려 둔 칸 수다.
-export function useMotions({ player, monsters, corridorRef, barnRef, heroLeft, leftColumns, step }) {
+// 격자가 주인공 왼쪽에 그려 둔 칸 수다. slowFromRef는 보스를 잡은 시각이다 — 시각은 모두 slowedNow를
+// 거쳐서, 그 뒤 잠깐 느려지는 동안 미끄러짐도 같이 느려진다(slowMotion.js).
+export function useMotions({ player, monsters, corridorRef, barnRef, heroLeft, leftColumns, step, slowFromRef }) {
   const motionsRef = useRef(new Map())
   // 격자의 맨 왼쪽 칸은 지금 상태의 player.x에 맞춰 그려져 있다. 그 값을 루프가 읽게 건넨다.
   const gridLeftRef = useRef(0)
@@ -21,15 +23,16 @@ export function useMotions({ player, monsters, corridorRef, barnRef, heroLeft, l
       motionsRef.current = new Map()
       stepRef.current = step
     }
-    motionsRef.current = followAll(motionsRef.current, player, monsters, step, performance.now())
+    motionsRef.current = followAll(motionsRef.current, player, monsters, step, slowedNow(performance.now(), slowFromRef.current))
     gridLeftRef.current = player.x - leftColumns
-  }, [player, monsters, step, leftColumns])
+  }, [player, monsters, step, leftColumns, slowFromRef])
 
   useLayoutEffect(() => {
     const corridor = corridorRef.current
     const barn = barnRef.current
 
-    function place(now) {
+    function place(realNow) {
+      const now = slowedNow(realNow, slowFromRef.current)
       const dpr = window.devicePixelRatio || 1
       const motions = motionsRef.current
       const camera = cameraLeft(motions, heroLeft, now, dpr)
@@ -60,7 +63,7 @@ export function useMotions({ player, monsters, corridorRef, barnRef, heroLeft, l
       frameId = requestAnimationFrame(loop)
     })
     return () => cancelAnimationFrame(frameId)
-  }, [corridorRef, barnRef, heroLeft, step])
+  }, [corridorRef, barnRef, heroLeft, step, slowFromRef])
 
   return motionsRef
 }
