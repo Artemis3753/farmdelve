@@ -1387,6 +1387,27 @@ bench along the bottom) with the light of the sunny one.
   rejection, and no text leaving its box. Not checked: the jackpot burst in motion, other browsers, a
   Retina display, frame rate.
 
+### The door transition (2026-12-02)
+
+Every change of screen closes a round hole in a black sheet and opens it again on the new screen (the
+author's pick from two mockups; the other was a sideways wipe).
+
+- **All changes of screen, one rule:** entering a door, Leave, the hall to the corridor and back, and a
+  failed retry. They all go through one function in `App.jsx`, so no screen can skip it.
+- **The hole closes on the middle of the screen**, not on the hero. The building screens have no hero,
+  and the middle needs nothing passed up to `App.jsx`.
+- **0.2 s to close, 0.25 s to open.** The mockup took 0.7 s; it was cut because the change is seen at
+  every door. The dungeon's run timer starts after the corridor countdown, so the transition costs no run time.
+- **The hole is a transparent circle with a very wide black shadow**, and it shrinks by width and height.
+  Scaling it would shrink the shadow too and uncover the edges of the screen.
+- **The sheet covers the whole page while it turns**, so a second click cannot start another change. A
+  second call during a transition is ignored.
+- **With reduced motion turned on in the system, the screen changes at once.**
+- The edge of the hole is smooth, not pixelated; at this speed it is hard to see.
+- Checked by Claude Code in headless Chrome at 1440×800: the hole closing on the Smithy, the village
+  under the opening hole, about 60 fps during the change, and an instant change with reduced motion.
+  Not checked: other browsers, a Retina display.
+
 ### The boss (2026-12-02)
 
 **Rootmaw.** The boss was cut on 2026-11-22 and came back with a limit: one
