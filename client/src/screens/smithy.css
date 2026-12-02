@@ -171,6 +171,28 @@
   to { background-position-x: calc(-480px * var(--scale)); }
 }
 
+/* 실패는 재가 어두워서 더해 밝히면 사라진다. 그래서 그냥 얹는다. */
+.smithy-fail {
+  background: url(/art/smithy/UpgradeFail.png) 0 0 / 1000% 100% no-repeat;
+  animation: smithy-fail 900ms steps(10) forwards;
+  pointer-events: none;
+}
+
+@keyframes smithy-fail {
+  to { background-position-x: calc(-480px * var(--scale)); }
+}
+
+.smithy-glint {
+  background: url(/art/smithy/ButtonGlint.png) 0 0 / 200% 100% no-repeat;
+  animation: smithy-glint 140ms steps(2) forwards;
+  pointer-events: none;
+}
+
+/* 시트 폭만큼 밀고 멈추면 그림 밖이라 비어 있다. 성공 빛기둥과 같다. */
+@keyframes smithy-glint {
+  to { background-position-x: calc(-172px * var(--scale)); }
+}
+
 /* 빛기둥이 반투명이라 장비가 먼저 하얗게 번쩍이고, 올라간 숫자가 한 번 튄다. */
 .smithy-upgraded .smithy-icon { animation: smithy-flash 600ms steps(6); }
 .smithy-upgraded .smithy-level { animation: smithy-hop 500ms steps(5); }

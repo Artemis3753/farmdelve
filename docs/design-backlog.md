@@ -1430,6 +1430,28 @@ float in the greenhouse sunbeams.
   the dark arch under the tags, the sunbeams behind the field and cards), and no console errors. Not
   checked: the motion itself, other window sizes, frame rate.
 
+### Upgrade fail and button glint (2026-12-02)
+
+A failed upgrade plays cracks, smoke and falling ash over the item. The Upgrade button glints at its
+corners whenever a result comes back.
+
+- **One state for the result**: `outcome` is `{ count, upgraded }`. `count` is the effect's `key`, so
+  the same result twice in a row still replays from the first frame. The two values always change
+  together, so they live in one state; two separate states could disagree for a moment.
+  `upgraded` means the same as `data.upgraded` in the server response.
+- **The fail strip uses the same 48×52 box as the success pillar**, with a normal blend. The ash is
+  dark and would vanish under the `plus-lighter` blend the pillar uses.
+- **The item does not shake on a fail.** The cracks are drawn at fixed spots in the strip, so a
+  shaking item would drift away from them.
+- **The glint plays when the response arrives, on success and on fail.** The button turns grey while
+  the request is in flight, so this is the moment it comes back. If the materials run out, it glints
+  over the grey button.
+- **No JSON for these effects.** They are tied to a game event, so the screen decides when and where;
+  the positions are written in `Smithy.jsx`, like the success pillar's. The effects generator copies
+  only the strips.
+- Checked by the author on the local dev server: a fail, two fails in a row, a success, the glint, and
+  the effects clearing when another item is picked.
+
 ### The boss (2026-12-02)
 
 **Rootmaw.** The boss was cut on 2026-11-22 and came back with a limit: one
