@@ -1,0 +1,147 @@
+{
+  "water": {
+    "sheet": "Water.png",
+    "width": 528,
+    "height": 33,
+    "frames": 6,
+    "seconds": 1.8,
+    "spots": [
+      {
+        "x": 4,
+        "y": 265,
+        "delay": 0
+      }
+    ]
+  },
+  "forge": {
+    "sheet": "Forge.png",
+    "width": 22,
+    "height": 18,
+    "frames": 4,
+    "seconds": 0.8,
+    "spots": [
+      {
+        "x": 215,
+        "y": 214,
+        "delay": 0
+      }
+    ]
+  },
+  "flame": {
+    "sheet": "Flame.png",
+    "width": 4,
+    "height": 4,
+    "frames": 4,
+    "seconds": 0.9,
+    "spots": [
+      {
+        "x": 214,
+        "y": 136,
+        "delay": 0
+      },
+      {
+        "x": 308,
+        "y": 136,
+        "delay": -0.37
+      },
+      {
+        "x": 346,
+        "y": 140,
+        "delay": -0.71
+      },
+      {
+        "x": 371,
+        "y": 140,
+        "delay": -0.18
+      }
+    ]
+  },
+  "smoke": {
+    "sheet": "Smoke.png",
+    "width": 23,
+    "height": 44,
+    "frames": 8,
+    "seconds": 2.4,
+    "spots": [
+      {
+        "x": 222,
+        "y": 148,
+        "delay": 0
+      },
+      {
+        "x": 361,
+        "y": 132,
+        "delay": -1.3
+      }
+    ]
+  },
+  "leaves": {
+    "sheet": "Leaves.png",
+    "width": 18,
+    "height": 25,
+    "frames": 20,
+    "seconds": 6,
+    "spots": [
+      {
+        "x": 84,
+        "y": 146,
+        "delay": 0
+      },
+      {
+        "x": 108,
+        "y": 146,
+        "delay": -3.71
+      },
+      {
+        "x": 430,
+        "y": 147,
+        "delay": -1.42
+      },
+      {
+        "x": 454,
+        "y": 146,
+        "delay": -5.12
+      },
+      {
+        "x": 204,
+        "y": 114,
+        "delay": -2.83
+      },
+      {
+        "x": 242,
+        "y": 89,
+        "delay": -0.54
+      },
+      {
+        "x": 119,
+        "y": 81,
+        "delay": -4.25
+      },
+      {
+        "x": 81,
+        "y": 60,
+        "delay": -1.96
+      },
+      {
+        "x": 72,
+        "y": 124,
+        "delay": -5.67
+      },
+      {
+        "x": 85,
+        "y": 242,
+        "delay": -3.37
+      },
+      {
+        "x": 458,
+        "y": 167,
+        "delay": -1.08
+      },
+      {
+        "x": 469,
+        "y": 198,
+        "delay": -4.79
+      }
+    ]
+  }
+}
