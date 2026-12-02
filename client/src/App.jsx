@@ -1,6 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { playMusic, playSound } from './audio.js'
 import './game.css'
+import DoorIris, { IRIS_CLOSE_MS, IRIS_OPEN_MS } from './components/DoorIris.jsx'
 import MainScreen from './screens/MainScreen.jsx'
 import Smithy from './screens/Smithy.jsx'
 import Shelter from './screens/Shelter.jsx'
@@ -74,6 +75,13 @@ function App() {
   // 런을 열지 못한 이유(서버의 reason이나 네트워크 에러). 단수 방에 한 줄로 보여 준다.
   const [enterError, setEnterError] = useState(null)
 
+  // 화면 전환 효과의 단계(null / 'closing' / 'opening'). DoorIris가 이것만 보고 그린다.
+  const [iris, setIris] = useState(null)
+
+  // 전환이 도는 중인가. state가 아니라 ref인 이유: 같은 순간에 go가 두 번 불리면 두 번째 호출은 아직 다시
+  // 그려지기 전이라 state로는 '도는 중'을 볼 수 없다. ref는 바꾸는 즉시 읽힌다.
+  const turning = useRef(false)
+
   // 개발 모드(vite)에서는 main.jsx의 StrictMode가 이 effect를 일부러 두 번 실행한다.
   // 쿠키 없이 처음 열면 fetchPlayer 두 개가 동시에 401을 받고 게스트를 둘 만든다 —
   // 서버는 동시 요청을 구분하지 못한다. 쿠키는 나중 것이 남고, 앞 게스트는 주인 없이
@@ -100,7 +108,36 @@ function App() {
   if (error) return <div className="screen"><p>Could not load: {error}</p></div>
   if (!templates || !player) return <div className="screen"><p>Loading...</p></div>
 
-  const goHome = () => setScreen('main')
+  // 화면을 바꾸는 유일한 길. 구멍이 닫힌 뒤에 화면을 바꾸고, 새 화면에서 다시 연다.
+  //
+  // 이미 도는 중이면 무시한다 — 닫히는 사이에 다른 화면을 또 고르면 두 전환이 겹쳐 엉뚱한 화면에 멈춘다.
+  // 움직임을 줄이라고 설정한 사람에게는 효과 없이 바로 바꾼다(마을 효과와 같은 규칙).
+  //
+  // setTimeout을 정리하지 않는 이유: App은 페이지가 살아 있는 동안 내려가지 않으므로, 타이머가 사라진
+  // 컴포넌트를 건드릴 일이 없다.
+  function go(next) {
+    if (turning.current) return
+
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setScreen(next)
+      return
+    }
+
+    turning.current = true
+    setIris('closing')
+
+    setTimeout(() => {
+      setScreen(next)
+      setIris('opening')
+
+      setTimeout(() => {
+        setIris(null)
+        turning.current = false
+      }, IRIS_OPEN_MS)
+    }, IRIS_CLOSE_MS)
+  }
+
+  const goHome = () => go('main')
 
   // 서버에 새 런을 연다. 카운트다운이 끝났을 때와 다시 하기를 눌렀을 때 쓴다. 성공하면 enter 응답, 실패하면 null.
   //
@@ -123,7 +160,7 @@ function App() {
     }
 
     playSound('reject')
-    setScreen('hall')
+    go('hall')
     return null
   }
 
@@ -143,98 +180,108 @@ function App() {
     setAttempt((n) => n + 1)
   }
 
-  if (screen === 'smithy') {
-    return (
-      <Smithy
-        templates={templates}
-        player={player}
-        // setPlayer를 그대로 넘긴다. 대장간은 "player가 이렇게 바뀐다"만 말하고,
-        // 그 상태를 어디에 보관하는지는 계속 App의 일로 남는다.
-        onPlayerChange={setPlayer}
-        onLeave={goHome}
-      />
-    )
-  }
+  // 지금 화면 하나를 고른다. 화면마다 return하던 것을 함수 안으로 옮긴 이유는 DoorIris 때문이다 — 화면이
+  // 바뀌는 순간에도 같은 자리에 남아 있어야 해서, 화면 분기 바깥(아래 return)에 함께 그린다.
+  function renderScreen() {
+    if (screen === 'smithy') {
+      return (
+        <Smithy
+          templates={templates}
+          player={player}
+          // setPlayer를 그대로 넘긴다. 대장간은 "player가 이렇게 바뀐다"만 말하고,
+          // 그 상태를 어디에 보관하는지는 계속 App의 일로 남는다.
+          onPlayerChange={setPlayer}
+          onLeave={goHome}
+        />
+      )
+    }
 
-  if (screen === 'shelter') {
-    return (
-      <Shelter
-        templates={templates}
-        player={player}
-        onPlayerChange={setPlayer}
-        onLeave={goHome}
-      />
-    )
-  }
+    if (screen === 'shelter') {
+      return (
+        <Shelter
+          templates={templates}
+          player={player}
+          onPlayerChange={setPlayer}
+          onLeave={goHome}
+        />
+      )
+    }
 
-  if (screen === 'greenhouse') {
-    return (
-      <Greenhouse
-        templates={templates}
-        player={player}
-        onPlayerChange={setPlayer}
-        onLeave={goHome}
-      />
-    )
-  }
+    if (screen === 'greenhouse') {
+      return (
+        <Greenhouse
+          templates={templates}
+          player={player}
+          onPlayerChange={setPlayer}
+          onLeave={goHome}
+        />
+      )
+    }
 
-  if (screen === 'hall') {
+    if (screen === 'hall') {
+      return (
+        <DungeonHall
+          templates={templates}
+          fromTier={tier}
+          error={enterError}
+          onStart={(chosen) => {
+            setEnterError(null)
+            setTier(chosen)
+            setRun(null)
+            setAttempt(0)
+            playSound('door')
+            go('dungeon')
+          }}
+          onLeave={() => {
+            playSound('door')
+            goHome()
+          }}
+        />
+      )
+    }
+
+    // 클리어 보상(골드·Seed Crest)이 플레이어 상태를 바꾸므로 던전도 onPlayerChange를 받는다.
+    if (screen === 'dungeon') {
+      return (
+        <Dungeon
+          templates={templates}
+          run={run}
+          tier={templates.tiers.find((t) => t.tier === tier)}
+          attempt={attempt}
+          nickname={player.nickname}
+          onPlayerChange={setPlayer}
+          onStart={handleStartRun}
+          onBack={() => go('hall')}
+          onLeave={goHome}
+          onRetry={handleRetry}
+        />
+      )
+    }
+
+    // MainScreen은 밟은 문의 id를 그대로 넘겨준다. 그 id가 곧 화면 이름이고, 던전만 단수 방을 먼저 거친다.
     return (
-      <DungeonHall
-        templates={templates}
-        fromTier={tier}
-        error={enterError}
-        onStart={(chosen) => {
+      <MainScreen
+        lastDoor={lastDoor}
+        onEnter={(id) => {
+          setLastDoor(id)
+          playSound('door')
+          if (id !== 'dungeon') {
+            go(id)
+            return
+          }
           setEnterError(null)
-          setTier(chosen)
-          setRun(null)
-          setAttempt(0)
-          playSound('door')
-          setScreen('dungeon')
-        }}
-        onLeave={() => {
-          playSound('door')
-          goHome()
+          setTier(null)
+          go('hall')
         }}
       />
     )
   }
 
-  // 클리어 보상(골드·Seed Crest)이 플레이어 상태를 바꾸므로 던전도 onPlayerChange를 받는다.
-  if (screen === 'dungeon') {
-    return (
-      <Dungeon
-        templates={templates}
-        run={run}
-        tier={templates.tiers.find((t) => t.tier === tier)}
-        attempt={attempt}
-        nickname={player.nickname}
-        onPlayerChange={setPlayer}
-        onStart={handleStartRun}
-        onBack={() => setScreen('hall')}
-        onLeave={goHome}
-        onRetry={handleRetry}
-      />
-    )
-  }
-
-
-  // MainScreen은 밟은 문의 id를 그대로 넘겨준다. 그 id가 곧 화면 이름이고, 던전만 단수 방을 먼저 거친다.
   return (
-    <MainScreen
-      lastDoor={lastDoor}
-      onEnter={(id) => {
-        setLastDoor(id)
-        playSound('door')
-        if (id !== 'dungeon') {
-          setScreen(id)
-          return
-        }
-        setEnterError(null)
-        setTier(null)
-        setScreen('hall')
-      }}
-    />
+    <>
+      {renderScreen()}
+      <DoorIris phase={iris} />
+    </>
   )
 }
 
