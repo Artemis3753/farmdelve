@@ -133,13 +133,26 @@ export function bodyOffset(i, count, scale) {
 // 쉬는 그림이 시트에 이미 있어서 idleRow를 쓰지 않는다.
 export const BOSS_FRAME_SIZE = 62
 
-// 프레임 왼쪽 위를 보스의 가운데 칸 왼쪽 위에서 얼마나 옮기는가(아트 픽셀). 그림을 3×3칸의 가로 가운데에, 발을 그
-// 아래 끝에 맞춘다 — 판정(reach 1)이 보이는 몸과 같아진다.
-export const BOSS_FRAME_LEFT = -23
-export const BOSS_FRAME_TOP = -26
+// 프레임에서 3×3칸의 아래 가운데(두 발 사이)에 오는 점(아트 픽셀). 그림을 키워도 이 점을 그 자리에 둬야 발이
+// 판정 칸 바닥에 붙어 있고, 몸이 3×3칸의 가로 가운데에 선다.
+const BOSS_FOOT_X = 31
+const BOSS_FOOT_Y = 50
 
-// 보스의 머리가 3×3칸 위로 나가는 길이. canvas를 이만큼 위로 늘려야 맨 윗줄에서 잘리지 않는다.
-export const BOSS_RISE = 10
+// 보스를 그릴 자리와 크기(화면 px). 그림 픽셀 하나를 다른 몸보다 한 단계 굵게 그린다 — ×4 화면이면 5px라
+// 1.25배다(2026-12-02 J 결정). 소수 배율이 아니라 정수 px라서 픽셀 폭이 들쭉날쭉하지 않다. 판정(3×3, reach 1)은
+// 그대로라 몸이 판정 칸보다 조금 넘친다.
+//
+// left·top은 프레임 왼쪽 위를 보스의 가운데 칸 왼쪽 위에서 얼마나 옮기는가, rise는 머리가 3×3칸 위로 나가는
+// 길이다. canvas를 rise만큼 위로 늘려야 맨 윗줄에서 머리가 잘리지 않는다.
+export function bossPlacement(scale) {
+  const pixel = scale + 1
+  return {
+    pixel,
+    left: (FRAME_SIZE / 2) * scale - BOSS_FOOT_X * pixel,
+    top: FRAME_SIZE * 1.5 * scale - BOSS_FOOT_Y * pixel,
+    rise: BOSS_FOOT_Y * pixel - FRAME_SIZE * 2.5 * scale,
+  }
+}
 
 // 동작 → [시트 파일, 프레임 번호들, 프레임 하나의 길이(밀리초)].
 export const BOSS_POSES = {
