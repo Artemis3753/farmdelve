@@ -899,3 +899,44 @@
 .mute-button[aria-pressed='false'] svg {
   opacity: 0.55;
 }
+
+/* 화면 전환의 검은 종이(DoorIris.jsx). 음소거 버튼까지 덮는다 — 버튼만 구멍 밖에 떠 있으면 어색하다. */
+.door-iris {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  overflow: hidden;
+}
+
+/* 다 열린 구멍은 150vmax. 화면의 대각선은 아무리 길어도 √2 × vmax(약 141vmax)라 네 모서리까지 덮인다. 그림자
+   폭도 같은 이유로 150vmax다. */
+.door-iris-hole {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  box-shadow: 0 0 0 150vmax #0b0910;
+  animation-fill-mode: forwards;
+}
+
+/* 닫힐 때는 점점 빠르게, 열릴 때는 점점 느리게. 검은 화면에 머무는 시간이 짧아 보인다. */
+.door-iris-closing {
+  animation-name: door-iris-close;
+  animation-timing-function: ease-in;
+}
+
+.door-iris-opening {
+  animation-name: door-iris-open;
+  animation-timing-function: ease-out;
+}
+
+@keyframes door-iris-close {
+  from { width: 150vmax; height: 150vmax; }
+  to { width: 0; height: 0; }
+}
+
+@keyframes door-iris-open {
+  from { width: 0; height: 0; }
+  to { width: 150vmax; height: 150vmax; }
+}
