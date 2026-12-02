@@ -95,14 +95,6 @@
   color: #a02c12;
 }
 
-/* 가방 10×3. 지금은 빈 칸만 그린다. */
-.bag {
-  display: grid;
-  grid-template-columns: repeat(10, 1fr);
-  gap: 4px;
-  max-width: 520px;
-}
-
 .hint {
   font-size: 13px;
   opacity: 0.7;

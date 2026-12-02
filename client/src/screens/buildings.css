@@ -26,7 +26,6 @@
 }
 
 .building-greenhouse { --bg-x: -288px; --bg-y: -493px; }
-.building-shelter { --bg-x: -1548px; --bg-y: -943px; }
 
 .building-header {
   display: flex;
@@ -76,7 +75,6 @@
 }
 
 .building-greenhouse .building-body { grid-template-columns: auto minmax(0, 1fr); gap: 60px; }
-.building-shelter .building-body { grid-template-columns: 470px minmax(0, 1fr); }
 
 /* 좁은 창에서는 세로로 쌓는다. */
 @media (max-width: 1100px) {
@@ -152,25 +150,11 @@
   gap: 10px;
 }
 
-.building .cell-count {
-  position: absolute;
-  right: 3px;
-  bottom: 2px;
-  color: #fff;
-  font-size: 12px;
-  text-shadow: 1px 0 #000, -1px 0 #000, 0 1px #000, 0 -1px #000;
-}
-
 .building-sub { color: #7a5236; }
 .building-short { color: #a02c12; }
 
-/* 장비 아이콘은 기본 색이 밝아서 나무판 위에서는 짙은 갈색으로 칠한다. */
-.building .gear-icon path { fill: #3b2420; }
 .building .size-100 { width: 100px; height: 100px; }
 .building .size-56 { width: 56px; height: 56px; }
-.building .size-46 { width: 46px; height: 46px; }
-.building .size-38 { width: 38px; height: 38px; }
-.building .dim { opacity: 0.35; }
 
 /* ── 온실 ── */
 .building .field {
@@ -236,56 +220,3 @@
 
 .building .harvest-line .stack-icon { width: 36px; height: 36px; }
 .building .harvest-line.jackpot { color: #b5351a; font-size: 24px; }
-
-/* ── 은신처 ── */
-.shelter-gear {
-  display: grid;
-  grid-template-columns: 1fr 96px 1fr;
-  grid-template-areas: 'head hero legs' 'chest hero feet' '. weapon .';
-  align-content: center;
-  justify-items: center;
-  gap: 24px 0;
-}
-
-.shelter-slot {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  text-align: center;
-}
-
-.shelter-slot .cell { width: 72px; height: 72px; }
-
-/* 무기 이름은 가운데 칸(96px)보다 길 수 있어서 한 줄로 넘치게 둔다. */
-.shelter-slot-weapon .shelter-name { white-space: nowrap; }
-
-.shelter-hero {
-  grid-area: hero;
-  align-self: center;
-  width: 128px;
-  height: 160px;
-  background: url(/art/sprites/Villager3WalkLegs.png) 0 0 / 512px 800px;
-  image-rendering: pixelated;
-}
-
-.building .bag {
-  max-width: none;
-  grid-template-columns: repeat(10, minmax(0, 68px));
-  justify-content: center;
-  gap: 8px;
-}
-
-.building .bag .cell { aspect-ratio: 1; }
-
-.shelter-materials {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 6px;
-}
-
-.shelter-materials .cell { width: 58px; height: 58px; }

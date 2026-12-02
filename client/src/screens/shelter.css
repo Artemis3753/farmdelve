@@ -1,0 +1,133 @@
+/* 거처. 자리와 크기는 배율에서 나오므로 Shelter.jsx가 style로 주고, 여기는 그림과 글자색만 있다. */
+
+.shelter {
+  position: fixed;
+  inset: 0;
+  overflow: auto;
+  background: #130c1e;
+}
+
+.shelter-stage {
+  position: relative;
+  overflow: clip;
+  background: #130c1e url(/art/shelter/Room.png) no-repeat;
+  image-rendering: pixelated;
+  color: #4f2c30;
+  font-family: 'Galmuri11', monospace;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0;
+  -webkit-font-smoothing: none;
+}
+
+.shelter-room,
+.shelter-room > *,
+.shelter-room > * > * {
+  position: absolute;
+}
+
+.shelter-room img {
+  max-width: none;
+  image-rendering: pixelated;
+}
+
+.shelter-sign,
+.shelter-label,
+.shelter-count,
+.shelter-tag,
+.shelter-plate-text {
+  display: grid;
+  place-items: center;
+  margin: 0;
+  white-space: nowrap;
+}
+
+.shelter-room .shelter-sign {
+  color: #fff3d6;
+  font: inherit;
+  letter-spacing: 0;
+}
+
+.shelter-dim { opacity: 0.35; }
+
+/* 마우스를 올린 칸의 금테. 그림이 칸보다 사방 2px 크다(가방 22×22, 옷장 26×23). */
+.shelter-cell:hover::after,
+.shelter-cell:focus-visible::after,
+.shelter-slot:hover::after {
+  content: '';
+  position: absolute;
+  inset: calc(-2px * var(--scale));
+  background: url(/art/shelter/CellHover.png) 0 0 / 100% 100%;
+  image-rendering: pixelated;
+  pointer-events: none;
+}
+
+.shelter-slot:hover::after { background-image: url(/art/shelter/SlotHover.png); }
+
+/* 빈 칸은 가리켜도 테두리가 없다. 누를 것이 없기 때문이다. */
+div.shelter-cell:hover::after { content: none; }
+
+/* 어두운 칸 위의 숫자라 외곽선을 두른다. 0은 흐리게. */
+.shelter-count {
+  justify-items: end;
+  font-size: var(--small-font);
+  color: #fff3d6;
+  text-shadow: 2px 0 #1d1428, -2px 0 #1d1428, 0 2px #1d1428, 0 -2px #1d1428;
+}
+
+.shelter-zero { color: #bfb0bf; }
+
+/* 꼬리표 그림(13×14)은 넓은 판과 좁은 판이 위아래로 쌓여 있다. 글자 칸은 넓은 판 (1,0,12,7), 좁은 판 (3,0,10,7). */
+.shelter-tag {
+  padding-left: calc(3px * var(--scale));
+  font-size: var(--small-font);
+  background: url(/art/shelter/LevelTag.png) 0 100% / 100% 200%;
+}
+
+.shelter-tag-wide {
+  padding-left: calc(1px * var(--scale));
+  background-position-y: 0;
+}
+
+/* 2프레임(가로)을 홈의 avatar-idle과 같은 박자로 넘긴다. */
+.shelter-mirror {
+  background: url(/art/shelter/MirrorHero.png) 0 0 / 200% 100%;
+  animation: shelter-mirror 1.2s step-end infinite;
+}
+
+@keyframes shelter-mirror {
+  0% { background-position-x: 0; }
+  50% { background-position-x: calc(-32px * var(--scale)); }
+}
+
+.shelter-plate { background: url(/art/shelter/Plate.png) 0 0 / 100% 100%; }
+
+.shelter button {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  letter-spacing: 0;
+  cursor: pointer;
+}
+
+.shelter button:focus-visible { outline: none; }
+
+/* 대장간의 Leave 그림을 같이 쓴다(보통 / 눌림이 세로로 쌓여 있다). 누르면 글자도 그림처럼 2px 내려간다. */
+.shelter .shelter-leave {
+  display: grid;
+  place-items: center;
+  padding-bottom: calc(6px * var(--scale));
+  color: #3a1020;
+  background: url(/art/smithy/Leave.png) 0 0 / 100% 200%;
+}
+
+.shelter .shelter-leave:hover { filter: brightness(1.1); }
+.shelter .shelter-leave:focus-visible { outline: calc(1px * var(--scale)) solid #fff3c0; }
+
+.shelter .shelter-leave:active {
+  background-position-y: 100%;
+  padding-bottom: calc(2px * var(--scale));
+}
