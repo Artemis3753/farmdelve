@@ -1,0 +1,31 @@
+{
+  "lantern": {
+    "sheet": "Lantern.png",
+    "width": 5,
+    "height": 5,
+    "frames": 10,
+    "seconds": 1.1,
+    "spots": [
+      {
+        "x": 38,
+        "y": 51,
+        "delay": 0
+      },
+      {
+        "x": 70,
+        "y": 51,
+        "delay": -0.44
+      },
+      {
+        "x": 134,
+        "y": 51,
+        "delay": -0.22
+      },
+      {
+        "x": 230,
+        "y": 51,
+        "delay": -0.88
+      }
+    ]
+  }
+}

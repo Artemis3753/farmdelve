@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { playSound } from '../audio.js'
 import ItemIcon from '../components/ItemIcon.jsx'
+import LoopEffects from '../components/LoopEffects.jsx'
+import SMITHY_EFFECTS from '../smithyEffects.json'
 import { useScale } from '../useScale.js'
 import './smithy.css'
 
@@ -160,6 +162,8 @@ function Smithy({ templates, player, onPlayerChange, onLeave }) {
       >
         <div className="smithy-room" style={{ left, top }}>
           <div className="smithy-fire" />
+          {/* 불씨는 불 위, 표찰보다 아래. 좌표가 창 기준이라 smithy-room의 (0,0)에 놓는다. */}
+          <LoopEffects effects={SMITHY_EFFECTS} folder="smithy" left={0} top={0} scale={scale} />
 
           <h1 className="smithy-sign" style={place(14, 13, 64, 15)}>Smithy</h1>
           {/* 동전 바로 옆은 판자가 밝아 글자가 묻히므로 269부터 쓴다. 강화에 골드 비용을 붙이기로 이미 정해 뒀다(백로그 2026-09-03). 그때

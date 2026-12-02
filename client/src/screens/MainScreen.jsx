@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import Avatar from '../components/Avatar.jsx'
 import Leaderboard from '../components/Leaderboard.jsx'
-import VillageEffects from '../components/VillageEffects.jsx'
+import LoopEffects from '../components/LoopEffects.jsx'
 import { FRAME_SIZE } from '../sprites.js'
 import { useScale } from '../useScale.js'
 import { STEP_MS, useWalk } from '../useWalk.js'
+import VILLAGE_EFFECTS from '../villageEffects.json'
 import {
   doorAt,
   nearMonument,
@@ -96,7 +97,7 @@ function MainScreen({ lastDoor, onEnter }) {
           backgroundPosition: `${pictureLeft}px ${pictureTop}px`,
         }}
       >
-        <VillageEffects left={pictureLeft} top={pictureTop} scale={scale} />
+        <LoopEffects effects={VILLAGE_EFFECTS} folder="village" left={pictureLeft} top={pictureTop} scale={scale} />
 
         <h1
           className="main-title"

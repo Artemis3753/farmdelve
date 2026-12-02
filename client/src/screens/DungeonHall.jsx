@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import Avatar from '../components/Avatar.jsx'
+import LoopEffects from '../components/LoopEffects.jsx'
 import StartPanel from '../components/StartPanel.jsx'
 import { WALL_HEIGHT } from '../barn.js'
 import {
@@ -13,6 +14,7 @@ import {
   OPEN_TIERS,
   TIER_DOORS,
 } from '../hall.js'
+import HALL_EFFECTS from '../hallEffects.json'
 import { FRAME_SIZE } from '../sprites.js'
 import { useScale } from '../useScale.js'
 import { STEP_MS, useWalk } from '../useWalk.js'
@@ -82,6 +84,14 @@ function DungeonHall({ templates, fromTier, error, onStart, onLeave }) {
               width: PICTURE.width * scale,
               height: PICTURE.height * scale,
             }}
+          />
+          {/* 등불 좌표는 Hall.png 기준이라 방 그림과 같은 자리에 놓는다. 캐릭터보다 먼저 나와서 그 뒤에 깔린다. */}
+          <LoopEffects
+            effects={HALL_EFFECTS}
+            folder="hall"
+            left={-PICTURE.marginLeft * scale}
+            top={-PICTURE.marginTop * scale}
+            scale={scale}
           />
           {TIER_DOORS.map(({ tier, x, y }) => (
             <div

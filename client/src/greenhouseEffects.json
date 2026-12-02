@@ -1,0 +1,16 @@
+{
+  "motes": {
+    "sheet": "Motes.png",
+    "width": 360,
+    "height": 154,
+    "frames": 10,
+    "seconds": 2,
+    "spots": [
+      {
+        "x": 0,
+        "y": 46,
+        "delay": 0
+      }
+    ]
+  }
+}
