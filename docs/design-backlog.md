@@ -1408,6 +1408,28 @@ author's pick from two mockups; the other was a sideways wipe).
   under the opening hole, about 60 fps during the change, and an instant change with reduced motion.
   Not checked: other browsers, a Retina display.
 
+### Room loop effects (2026-12-02)
+
+The four lit lanterns in the hall flicker, embers drift at the edges of the smithy fire, and dust motes
+float in the greenhouse sunbeams.
+
+- **One component for every looping effect.** `VillageEffects` became `LoopEffects`, which takes the
+  effect list and the art folder as props. The village, the hall, the smithy and the greenhouse use it.
+  Four users is enough to justify sharing it; a copy per screen would mean four places to fix.
+- **One JSON per screen** (`hallEffects.json`, `smithyEffects.json`, `greenhouseEffects.json`), in the same
+  shape as `villageEffects.json`. The effects generator writes the strips and the JSON in the same run, so
+  moving an effect in the picture moves its position too.
+- **Positions use each screen's own picture**: Hall.png for the hall, the 360×200 window for the smithy and
+  the greenhouse. The screen passes where that picture's top-left sits.
+- **Drawn behind the hero and the text** by coming first in the DOM, the same rule as the village.
+- **The lanterns change only the 5×5 glass**, using its own colours. A wider sway would have to paint over
+  the light baked around each lantern.
+- **One-shot effects are not in this change** (upgrade fail, button glint, harvest, plant, footstep dust).
+  They are tied to game events, so they come in separate changes.
+- Checked by Claude Code in headless Chrome at 1440×800: each effect sits in its place (lantern glass,
+  the dark arch under the tags, the sunbeams behind the field and cards), and no console errors. Not
+  checked: the motion itself, other window sizes, frame rate.
+
 ### The boss (2026-12-02)
 
 **Rootmaw.** The boss was cut on 2026-11-22 and came back with a limit: one
