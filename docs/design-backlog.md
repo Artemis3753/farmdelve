@@ -1343,6 +1343,13 @@ On screen:
   body. The small bar over its head is left out because the big one replaces it.
 - A hero inside its body is drawn in front, or the player would lose track of
   where they stand.
+- **The kill slows down.** When the last monster dies (the boss, now), the
+  picture runs at 0.3× for 1.5 seconds, then the clear window fades in over
+  0.6 seconds and the win jingle plays. Only the drawing slows: the rules and
+  the clock stopped at the kill, and the server is told at once, so recorded
+  times do not change. The four drawing layers read one clock,
+  `slowedNow` in `slowMotion.js`, or the bodies and the effects would drift
+  apart. A defeat still shows its window at once.
 
 ### Standing still (2026-12-02)
 
