@@ -1297,6 +1297,10 @@ orange trees.
 - **One strip can be placed at several spots.** The four lamps share one 4×4 strip and start at different
   points of the loop (negative `animation-delay`), so they do not flicker together.
 - **Swaying trees were tried and removed.** The whole forest moving at once looked dizzy.
+- **71 falling leaves, up from 12** (the author asked for many more after playing). The generator now picks
+  the start points by rule instead of by hand: under the bottom of each orange canopy, never landing on a
+  path or a building, and never overlapping another leaf at any moment of the loop. Small trees drop
+  the same leaf two or three times a loop at different moments, so they get some too.
 - **With reduced motion turned on in the system, the effects stop** on their first frame.
 - Not measured: frame rate with the effects running.
 
