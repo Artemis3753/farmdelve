@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import Avatar from '../components/Avatar.jsx'
+import FootDust from '../components/FootDust.jsx'
 import LoopEffects from '../components/LoopEffects.jsx'
 import StartPanel from '../components/StartPanel.jsx'
 import { WALL_HEIGHT } from '../barn.js'
@@ -39,7 +40,7 @@ function DungeonHall({ templates, fromTier, error, onStart, onLeave }) {
   const timerRef = useRef(null)
   useEffect(() => () => clearTimeout(timerRef.current), [])
 
-  const { player, walking, resume } = useWalk({
+  const { player, walking, resume, puffs, clearPuff } = useWalk({
     start: () => (fromTier === null ? HALL_START : spotInFront(fromTier)),
     step: (from, direction) => stepInHall(from, direction),
     onStep: ({ x, y }) => {
@@ -105,6 +106,7 @@ function DungeonHall({ templates, fromTier, error, onStart, onLeave }) {
               </span>
             </div>
           ))}
+          <FootDust puffs={puffs} onDone={clearPuff} scale={scale} />
           <Avatar player={player} walking={walking} scale={scale} />
           {error && <p className="hall-error overtime">{error}</p>}
         </div>
