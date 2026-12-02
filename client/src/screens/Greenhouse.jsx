@@ -1,7 +1,9 @@
 import { useState, useEffect } from 'react'
 import { playSound } from '../audio.js'
 import ItemIcon from '../components/ItemIcon.jsx'
+import LoopEffects from '../components/LoopEffects.jsx'
 import { cropStage } from '../crops.js'
+import GREENHOUSE_EFFECTS from '../greenhouseEffects.json'
 import { mergeStack } from '../stacks.js'
 import { useScale } from '../useScale.js'
 // 밭 옆의 주인공은 홈 화면의 .avatar를 그대로 쓴다(거처와 같은 이유 — 그림자·숨쉬기 박자가 같아야 한다).
@@ -287,6 +289,8 @@ function Greenhouse({ templates, player, onPlayerChange, onLeave }) {
         }}
       >
         <div className="greenhouse-room" style={{ left, top }}>
+          {/* 먼지 빛줄기는 방 그림 바로 위, 밭·카드·캐릭터보다 아래. 맨 먼저 나와야 그것들 뒤에 깔린다. */}
+          <LoopEffects effects={GREENHOUSE_EFFECTS} folder="greenhouse" left={0} top={0} scale={scale} />
           {/* 25칸은 서버가 항상 25행으로 보내준다. 빈 칸도 행으로 오기 때문에
               화면은 이 배열만 훑으면 격자가 다 채워진다. */}
           {player.plots.map((plot, i) => {
