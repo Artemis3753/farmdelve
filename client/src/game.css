@@ -53,7 +53,8 @@
   font: inherit;
 }
 
-/* 기념비에서 연 순위판. 마을 가운데를 덮는다. */
+/* 기념비에서 연 순위판. 마을 가운데를 덮는다. 글자 크기는 MainScreen이 배율에 맞춰 넣으므로 폭과 줄 간격은
+   em으로 두어 글자와 같이 커지게 한다. */
 .main-board {
   position: absolute;
   z-index: 3;
@@ -61,7 +62,7 @@
   top: 72px;
   translate: -50% 0;
   box-sizing: border-box;
-  width: 300px;
+  width: 20em;
   padding: 8px 12px;
 }
 
@@ -72,8 +73,9 @@
 
 .main-board .leaderboard-list li {
   grid-template-columns: 2em minmax(0, 1fr) auto;
-  gap: 6px;
-  padding: 4px 2px;
+  gap: 0.5em;
+  /* 위아래가 좁은 이유: 24px 글자로 10줄 + 내 줄이 ×3 창(높이 700)에 다 들어가야 한다. */
+  padding: 0.1em 2px;
 }
 
 .main-board .leaderboard-name {
@@ -557,15 +559,32 @@ button.plot:enabled:hover {
   padding: 4px 16px;
 }
 
+/* 위 줄들(보상·버튼)과 같은 24px. Galmuri11은 12px의 배수에서만 픽셀이 또렷하다. 이름 칸과 Save도 font: inherit라
+   같이 커진다. */
 .run-result .leaderboard {
   margin: 0;
-  width: 320px;
+  width: 20em;
+  font-size: 24px;
 }
 
 .run-result .leaderboard h2 {
   color: inherit;
-  font: 700 12px/1 'Galmuri11', monospace;
+  font: 700 24px/1 'Galmuri11', monospace;
   letter-spacing: 0;
+}
+
+/* 홈 순위판과 같은 칸 나눔. minmax(0, …)이 있어야 긴 이름이 시간을 밀어내지 않고 말줄임표로 잘린다.
+   위아래 여백이 0인 이유: 10줄 + 내 줄이 차도 결과창이 1440×707 창의 지도 높이(약 650px) 안에 들어가야 한다. */
+.run-result .leaderboard-list li {
+  grid-template-columns: 2em minmax(0, 1fr) auto;
+  gap: 0.5em;
+  padding: 0 2px;
+}
+
+.run-result .leaderboard-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .run-result .leaderboard-rank,
