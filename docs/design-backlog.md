@@ -1350,6 +1350,39 @@ materials and a chest that holds the bag.
   the two heroes breathing together, and no text leaving its box. Not checked: other browsers, a Retina
   display, frame rate.
 
+### The greenhouse (2026-12-02)
+
+Chosen by the author from mockups: the layout of the rainy-evening version (field in the middle, seed
+bench along the bottom) with the light of the sunny one.
+
+- **Built like the Smithy and the Shelter:** one picture of the room (544×352), separate pictures for
+  what changes, all text in Galmuri, scale counted on the middle 344×176.
+- **No frame around the room** (the author's call after trying it): the dark side posts and the
+  bottom band were removed, so the glass wall and the floor run off the edges of the screen. With it
+  the bench under the seed cards went too: the four cards now stand apart on the floor, and the sign,
+  the gold board and Leave have space between them.
+- **Crops show four stages** (the author's choice): just planted, sprout, half grown, ripe. The stage
+  comes from the time left and the crop's growth time, both already sent by the server, so the server
+  did not change. Growth is split in thirds; ripe is the same moment the server allows a harvest.
+  The calculation is `cropStage` in `crops.js`, tested on its own.
+- **A planted cell gets a small stake in the crop's color** while it is a mound or a sprout. Without it,
+  the four kinds looked the same right after planting.
+- **Ripe cells show a sparkle instead of "Ready"** (the author's choice). Growing cells show the time
+  left on a dark tag, in the same font size as the rest of the screen. The tag takes the lower half of
+  the cell, so growing plants are drawn short.
+- **Harvest results and rejections share one paper plate** under the field (the author's choice), as
+  in the Shelter. A harvest shows crop ×n, coin +gold, seed ×n; a jackpot turns the text red.
+- **The jackpot burst uses the sparkle picture instead of the ⭐ emoji** (the author's choice). The
+  sparkles fly outward but stay upright, so the pixels do not blur.
+- **A seed card with 0 seeds is grey and cannot be picked.** The picked card has a gold frame.
+- Seed cards name the crop, not the seed: the packet icon already says it is a seed.
+- Leave reuses the Smithy's button picture. The old greenhouse styles and the soil picture were
+  removed, since nothing else used them.
+- Checked by Claude Code on a local server in headless Chrome at 1280×650, 1440×800 and 1920×950:
+  planting, the stages and stakes, the hover outline, ripe sparkles, a harvest line, a jackpot line, a
+  rejection, and no text leaving its box. Not checked: the jackpot burst in motion, other browsers, a
+  Retina display, frame rate.
+
 ### The boss (2026-12-02)
 
 **Rootmaw.** The boss was cut on 2026-11-22 and came back with a limit: one
