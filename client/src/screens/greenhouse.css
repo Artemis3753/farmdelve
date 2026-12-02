@@ -84,6 +84,42 @@
 /* 손에 든 씨앗이 없으면 빈 칸은 누를 것이 없다. 커서도 그렇게 말한다. */
 .greenhouse .greenhouse-plot:disabled { cursor: default; }
 
+/* ── 심기·거두기 띠 ── */
+
+/* 시트는 줄 = 작물, 칸 = 프레임이다. 줄(background-position-y)은 JSX가 고르고, 여기서는 칸만 넘긴다.
+   pointer-events: none이 없으면 위 칸으로 솟은 띠가 그 칸의 클릭을 가로챈다.
+
+   jump-none은 첫 칸과 마지막 칸을 둘 다 한 칸 길이만큼 보여 주고 마지막 칸에서 멈춘다. 그래서 끝 위치가
+   시트 폭이 아니라 마지막 칸의 왼쪽 끝이다. 심기의 마지막 칸이 단계 0 그림이라, 띠가 끝나고 React가 항목을
+   지우기 전까지 빈 칸이 한 순간도 비치지 않는다. 거두기의 마지막 칸은 빈 칸이다. */
+.greenhouse-room .greenhouse-harvest,
+.greenhouse-room .greenhouse-plant {
+  pointer-events: none;
+  animation-fill-mode: forwards;
+}
+
+.greenhouse-room .greenhouse-harvest {
+  background: url(/art/greenhouse/Harvest.png) 0 0 / 900% 400% no-repeat;
+  animation-name: greenhouse-harvest;
+  animation-duration: 630ms;
+  animation-timing-function: steps(9, jump-none);
+}
+
+@keyframes greenhouse-harvest {
+  to { background-position-x: calc(-344px * var(--scale)); }
+}
+
+.greenhouse-room .greenhouse-plant {
+  background: url(/art/greenhouse/Plant.png) 0 0 / 700% 400% no-repeat;
+  animation-name: greenhouse-plant;
+  animation-duration: 490ms;
+  animation-timing-function: steps(7, jump-none);
+}
+
+@keyframes greenhouse-plant {
+  to { background-position-x: calc(-210px * var(--scale)); }
+}
+
 /* ── 잭팟 반짝이 ── */
 
 /* 반짝이들이 퍼져 나가는 원의 중심. 칸 한가운데에 둔다.
