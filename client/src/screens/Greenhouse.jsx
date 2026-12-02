@@ -32,6 +32,14 @@ const cardCell = (i) => [17 + 86 * i, 155]
 // Crops.png의 줄 순서. 작물 이름(DB의 name)이 열쇠다 — ItemIcon의 FILES와 같은 방식.
 const CROP_ROWS = ['Wheat', 'Potato', 'Chili Pepper', 'Ironroot']
 
+// 심기·거두기 띠 한 칸의 크기와, 밭 칸 왼쪽 위에서 띠 칸 왼쪽 위까지의 거리(정본은 mockups/gfx/fx/REPORT.md).
+// 띠가 칸보다 큰 것은 작물이 위로 솟고 흙이 옆으로 튀기 때문이다. 시트(art/greenhouse/Harvest.png·Plant.png)는
+// 줄 = 작물(CROP_ROWS 순서), 칸 = 프레임이다.
+const PLOT_EFFECT_BOX = {
+  harvest: { dx: -8, dy: -26, width: 43, height: 42 },
+  plant: { dx: -4, dy: -10, width: 35, height: 26 },
+}
+
 // 잭팟이 터진 칸에서 퍼지는 반짝이들. 밭 칸 안에 놓이며, 칸이 position: absolute라
 // 여기의 절대 위치가 그 칸을 기준으로 잡힌다.
 //
@@ -91,6 +99,12 @@ function Greenhouse({ templates, player, onPlayerChange, onLeave }) {
   // 낫다고 판단했다 (2026-09-07).
   const [harvestCount, setHarvestCount] = useState(0)
 
+  // 지금 도는 심기·거두기 띠. { [칸 번호]: { kind: 'harvest' | 'plant', cropName } }.
+  //
+  // 대장간처럼 마지막 하나만 기억하지 않는다. 다 자란 칸을 잇달아 거두는 것이 기본 동작이라, 마지막 것만
+  // 기억하면 앞 칸의 띠가 도중에 끊긴다. 띠가 끝나면 그 칸 항목만 지운다(clearPlotEffect).
+  const [plotEffects, setPlotEffects] = useState({})
+
   useEffect(() => {
     // setInterval이 돌려주는 id를 받아둬야 한다. 없으면 멈출 방법이 사라진다.
     const id = setInterval(() => setNow(Date.now()), 1000)
@@ -110,6 +124,16 @@ function Greenhouse({ templates, player, onPlayerChange, onLeave }) {
   const stackOf = (id) => templates.stacks.find((s) => s.stackTemplateId === id)
   const heldOf = (id) =>
     player.stacks.find((s) => s.stackTemplateId === id)?.amount ?? 0
+
+  // 띠가 다 돌면 그 칸 항목을 지운다. 원본 객체를 고치지 않고 복사본에서 지운다 — state는 새 객체를 줘야
+  // React가 바뀐 줄 안다.
+  function clearPlotEffect(plotNumber) {
+    setPlotEffects((prev) => {
+      const next = { ...prev }
+      delete next[plotNumber]
+      return next
+    })
+  }
 
   // 남은 초를 "2:14" 모양으로 만든다. 초가 한 자리일 때 "2:4"가 되지 않도록
   // 두 자리를 0으로 채운다.
@@ -157,6 +181,9 @@ function Greenhouse({ templates, player, onPlayerChange, onLeave }) {
         ),
         stacks: mergeStack(prev.stacks, data.seedStack),
       }))
+      // 작물 이름은 손에 든 씨앗이 아니라 서버가 돌려준 칸에서 읽는다. 실제로 심긴 것이 그것이다.
+      const planted = stackOf(cropOf(data.plot.cropTemplateId).cropStackTemplateId).name
+      setPlotEffects((prev) => ({ ...prev, [data.plot.plotNumber]: { kind: 'plant', cropName: planted } }))
       playSound('plant')
     } catch (err) {
       playSound('reject')
@@ -211,6 +238,9 @@ function Greenhouse({ templates, player, onPlayerChange, onLeave }) {
       // 결정의 대가이자 목적이다.
       const cropStack = stackOf(data.stacks[0].stackTemplateId)
       const seedStack = stackOf(data.stacks[1].stackTemplateId)
+
+      // 칸은 이미 비었다(data.plot). 띠의 첫 칸이 다 자란 작물 그림과 같아서, 빈 칸 위에서 틀면 이어 보인다.
+      setPlotEffects((prev) => ({ ...prev, [plotNumber]: { kind: 'harvest', cropName: cropStack.name } }))
 
       // 완성된 문장이 아니라 조각으로 담는다. <Icon>은 글자가 아니라 "무엇을
       // 그릴지 적은 객체"라서 문자열 안에 못 들어간다 — 넣으면 [object Object]가
@@ -342,14 +372,18 @@ function Greenhouse({ templates, player, onPlayerChange, onLeave }) {
                 onClick={() => handleHarvest(plot.plotNumber)}
                 aria-label={cropName}
               >
-                {/* Crops.png는 줄 = 작물, 칸 = 단계. 칸 하나가 흙과 같은 27×16이라 어긋남 없이 그대로 덮는다. */}
-                <span
-                  className="greenhouse-crop"
-                  style={{
-                    ...place(0, 0, 27, 16),
-                    backgroundPosition: `${-27 * stage * scale}px ${-16 * CROP_ROWS.indexOf(cropName) * scale}px`,
-                  }}
-                />
+                {/* Crops.png는 줄 = 작물, 칸 = 단계. 칸 하나가 흙과 같은 27×16이라 어긋남 없이 그대로 덮는다.
+                    심기 띠가 도는 동안은 숨긴다 — 띠가 말뚝이 솟는 장면이라 단계 0 그림과 겹치면 안 된다. 띠의
+                    마지막 칸이 단계 0과 같아서, 띠가 끝나고 다시 보여도 튀지 않는다. */}
+                {plotEffects[plot.plotNumber]?.kind !== 'plant' && (
+                  <span
+                    className="greenhouse-crop"
+                    style={{
+                      ...place(0, 0, 27, 16),
+                      backgroundPosition: `${-27 * stage * scale}px ${-16 * CROP_ROWS.indexOf(cropName) * scale}px`,
+                    }}
+                  />
+                )}
                 {stage === 3 ? (
                   <span className="greenhouse-sparkle" style={place(20, -1, 7, 7)} />
                 ) : (
@@ -358,6 +392,29 @@ function Greenhouse({ templates, player, onPlayerChange, onLeave }) {
                   </span>
                 )}
               </button>
+            )
+          })}
+
+          {/* 심기·거두기 띠. 25칸 다음에 그려야 띠가 옆·위 칸으로 삐져나간 부분까지 작물 위에 온다. 명판보다는 앞이다.
+
+              key가 칸 번호 + kind라서 같은 칸에서도 사건마다 새 요소가 된다. 같은 사건이 한 칸에 잇달아 올 수는
+              없다 — 거둔 칸은 다시 심어야 하고, 심은 칸은 자라야 거둔다. 그래서 대장간의 count 같은 숫자가 필요 없다.
+
+              Object.entries의 열쇠는 언제나 문자열이라 칸 번호를 Number로 되돌린다. */}
+          {Object.entries(plotEffects).map(([key, effect]) => {
+            const plotNumber = Number(key)
+            const [x, y] = plotCell(player.plots.findIndex((p) => p.plotNumber === plotNumber))
+            const box = PLOT_EFFECT_BOX[effect.kind]
+            return (
+              <span
+                key={`${plotNumber}-${effect.kind}`}
+                className={`greenhouse-${effect.kind}`}
+                style={{
+                  ...place(x + box.dx, y + box.dy, box.width, box.height),
+                  backgroundPositionY: `${-box.height * CROP_ROWS.indexOf(effect.cropName) * scale}px`,
+                }}
+                onAnimationEnd={() => clearPlotEffect(plotNumber)}
+              />
             )
           })}
 
