@@ -1841,6 +1841,17 @@ Stepping on the dungeon's door used to open the run at once, so the clock was al
   remembered (`QUEUE_WINDOW_TICKS`), the moment the icon used to brighten.
 - **Market Price Rage draws a gold outline on the hero that pulses.** A glow around the
   body was tried first and hid the hero.
+  - **Since 2026-12-04 it also bursts and seethes** (the author's choice from three live
+    mockups, to make the cooldown feel switched on). On the cast, a gold and red burst
+    with a ring (pixelfx `arcane/mana-burst`, its 0.18 s gather skipped so it goes off on
+    the key press). For the 15 s, a rage aura stays under the hero (pixelfx `status/rage`,
+    recolored): cracks glowing at the feet, an anger mark at the head, orange steam and
+    stress lines on a heartbeat. The other mockups were a short sunburst and a ground
+    shock wave; the shock wave read as area damage, which this skill does not do.
+  - The aura's own body shake, flushed face and burning eyes were dropped: they redraw
+    the character's pixels, and the hero here is drawn on another canvas in four
+    directions and many poses. Its glow is doubled because the lit dungeon floor hid it.
+  - The cast sound changed from Fx to Fire, the author's pick from eleven pack sounds.
 - **The target outline is blue**, like the target's bar in a stack. Red sank into the soil.
 - **The village and the three buildings follow the same look:** the village at a whole
   multiple with forest around it (redrawn the same day, see *The village picture*), the buildings in wooden panels over a darkened village
