@@ -12,11 +12,13 @@ import Leaderboard from '../components/Leaderboard.jsx'
 import BarnLayer from '../components/BarnLayer.jsx'
 import LightLayer from '../components/LightLayer.jsx'
 import MonsterStack, { MiniHpBar } from '../components/MonsterStack.jsx'
+import SkillBar from '../components/SkillBar.jsx'
 import SpriteLayer from '../components/SpriteLayer.jsx'
 import { WALL_HEIGHT } from '../barn.js'
 import { KEY_DIRECTIONS } from '../moveKeys.js'
 import { FRAME_SIZE } from '../sprites.js'
 import { SLOW_MS } from '../slowMotion.js'
+import { SKILL_ICONS, secondsLeft } from '../skills.js'
 import { mergeStack } from '../stacks.js'
 import { useMotions } from '../useMotions.js'
 import { useScale } from '../useScale.js'
@@ -33,9 +35,7 @@ import {
   CORRIDOR_HEIGHT,
   CORRIDOR_LENGTH,
   GATE_X,
-  GCD_TICKS,
   MELEE_RANGE,
-  QUEUE_WINDOW_TICKS,
   RAGE_PER_POINT,
   TICKS_PER_SECOND,
 } from '../combat/rules.js'
@@ -55,71 +55,16 @@ const MAP_ART = {
   height: MIN_WALL + CORRIDOR_HEIGHT * FRAME_SIZE,
 }
 
-// 지도 아래 한 줄(체력·스킬·대상)의 높이(px). 아이콘이 고정 크기라 배율과 상관없다.
-const HUD_HEIGHT = 58
+// 지도 아래 띠(분노·체력·스킬·버프·대상)의 높이(px). 아이콘이 고정 크기라 배율과 상관없다. 시안 C의
+// 120px이다 — 58px였을 때보다 배율이 한 단계 낮아지는 창 높이가 생긴다(J가 알고 고름, 2026-12-03).
+const HUD_HEIGHT = 120
 
 // 화면 양옆 밖에 더 그려 두는 칸 수. 걷는 동안 격자가 한 칸 남짓 밀려 있어서, 없으면 가장자리가 빈다.
 const VIEW_MARGIN = 2
 
-const SKILL_SLOTS = [1, 2, 3, 4, 5, 6]
-
-// 칸 번호 → 그 칸에 놓인 스킬. 스펙의 스킬 번호를 그대로 쓴다.
-// 칸에 마우스를 올리면 이름이 보이게 title로 쓴다.
-const SLOT_SKILLS = {
-  1: 'furiousThrust',
-  2: 'brutalSwing',
-  3: 'overheadSlam',
-  4: 'whirlingSlash',
-  5: 'marketPriceRage',
-  6: 'tilling',
-}
-
-// 칸 번호 → 칸 구석에 적는 키 글자. 쿨기 둘은 숫자 5·6 대신 Q·E다(2026-12-02 J 결정). WASD에 손을 둔 채
-// 왼손이 닿는 자리라, 걸으면서 누르려고 손을 숫자 줄까지 뻗지 않아도 된다. KEY_SKILLS와 같이 바꿔야 한다.
-const SLOT_KEY_LABELS = {
-  1: '1',
-  2: '2',
-  3: '3',
-  4: '4',
-  5: 'Q',
-  6: 'E',
-}
-const SKILL_LABELS = {
-  furiousThrust: 'Furious Thrust',
-  brutalSwing: 'Brutal Swing',
-  overheadSlam: 'Overhead Slam',
-  whirlingSlash: 'Whirling Slash',
-  marketPriceRage: 'Market Price Rage',
-  tilling: 'Tilling',
-}
-
-// 스킬 id → 그림 팩(Ninja Adventure, CC0)의 아이콘 파일 이름. 확장자와 "Disabled"를 붙이지 않은
-// 이름만 적는다 — 팩이 회색판을 "<이름>Disabled.png"로 같은 폴더에 두어서, 쓸 수 없을 때는 이름 뒤에
-// 붙이기만 하면 된다. 파일은 client/public/art/에 원래 이름 그대로 복사해 두었고, Vite가 public/을
-// 사이트 맨 위(/)에 그대로 내주므로 "/art/<이름>.png"로 부른다.
-const SKILL_ICONS = {
-  furiousThrust: 'AttackUpgrade',
-  brutalSwing: 'Harvest',
-  overheadSlam: 'Mine',
-  whirlingSlash: 'Shuriken',
-  // 쿨기 둘(2026-11-27). 농사 게임이라 농사 쪽 그림에서 골랐다. Market Price Rage는 "작물값이 뛰어서
-  // 화가 난다"는 이름이라 금덩이(Money), Tilling은 "땅을 갈아엎어 균열을 낸다"라 땅이 솟는 그림(RockSpike)이다.
-  // RockSpike의 흙색은 복도의 균열 칸(.tile-rift) 색과도 이어진다.
-  marketPriceRage: 'Money',
-  tilling: 'RockSpike',
-}
-
-// 지금 틱에서 untilTick까지 남은 초. 스킬창의 쿨·지속 숫자에 쓴다. 올림이라 "0"은 나오지 않는다 —
-// 0.1초가 남아도 1로 보이고, 다 끝나는 틱에 숫자가 사라진다(WoW 액션바 숫자와 같은 방식).
-function secondsLeft(tick, untilTick) {
-  return Math.ceil((untilTick - tick) / TICKS_PER_SECOND)
-}
-
 // 키 → 스킬 id. 방향 키와 같은 이유로 event.code(Digit1)를 쓴다. 키 재설정은 이 표를 바꾸는
-// 방식으로 붙일 수 있다(칸 번호와 키를 하나로 묶지 않은 까닭이다).
-// 분노를 쓰는 스킬. 1c도 없으면 눌러도 나가지 않아서 슬롯을 어둡게 한다.
-const SPENDER_SKILLS = ['overheadSlam', 'whirlingSlash']
-
+// 방식으로 붙일 수 있다(칸 번호와 키를 하나로 묶지 않은 까닭이다). 칸 글자는 SkillBar.jsx의
+// SLOT_KEY_LABELS다 — 키를 바꾸면 그 표도 같이 바꿔야 한다.
 const KEY_SKILLS = {
   Digit1: 'furiousThrust',
   Digit2: 'brutalSwing',
@@ -159,6 +104,19 @@ function HudBar({ className, ratio, extraRatio = 0, left, right }) {
       )}
       <span>{left}</span>
       <span>{right}</span>
+    </div>
+  )
+}
+
+// 버프·디버프 아이콘 하나(WoW의 aura). seconds는 남은 초, ratio는 남은 비율(0~1)이다. ratio가 없으면
+// 부채꼴을 그리지 않는다 — 출혈은 걸 때마다 길이가 달라서(포인트 수·이월) 전투 상태에 전체 길이가 없다.
+function AuraIcon({ icon, seconds, ratio }) {
+  return (
+    <div className="aura-icon">
+      <img src={`/art/${icon}.png`} alt="" />
+      {/* 부채꼴은 스킬 칸과 같은 것을 쓴다. 남은 몫만큼 밝고, 지난 몫만큼 어둡다. */}
+      {ratio !== undefined && <span className="skill-key-sweep" style={{ '--swept': `${ratio * 100}%` }} />}
+      <span className="aura-icon-seconds">{seconds}</span>
     </div>
   )
 }
@@ -582,8 +540,6 @@ function DungeonRun({ templates, run, tier, waits, nickname, onStart, onBack, on
     }
   }
 
-  // GCD가 끝날 때까지 남은 틱. 채널(Whirling Slash)은 GCD를 더 길게 잡으므로 막대는 가득 찬 채로 멈춰 있다가 준다.
-  const gcdLeft = Math.max(0, state.gcdReadyTick - state.tick)
   const buffed = state.tick < state.marketPriceRage.endTick
 
   return (
@@ -677,15 +633,20 @@ function DungeonRun({ templates, run, tier, waits, nickname, onStart, onBack, on
           />
         </section>
 
-        {/* 아래 한 줄(WoW의 WeakAuras 자리): 왼쪽 나, 가운데 스킬, 오른쪽 대상. */}
-        <section className="hud" style={{ top: mapTop + mapHeight, height: HUD_HEIGHT }}>
-          <div className="hud-side hud-player">
-            <HudBar
-              className="hud-bar-hp"
-              ratio={state.playerHp / state.playerMaxHp}
-              left={state.playerHp}
-              right={percent(state.playerHp / state.playerMaxHp)}
-            />
+        {/* 아래 띠(WoW의 WeakAuras 자리, HUD C): 가운데 한 기둥에 분노·체력·스킬을 쌓고, 왼쪽에 내 버프,
+            오른쪽에 대상과 그 디버프. 지도를 가리지 않게 띠 안에만 둔다. */}
+        <section className="hud" style={{ top: mapTop + mapHeight }}>
+          <div className="hud-buffs">
+            {buffed && (
+              <AuraIcon
+                icon={SKILL_ICONS.marketPriceRage}
+                seconds={secondsLeft(state.tick, state.marketPriceRage.endTick)}
+                ratio={(state.marketPriceRage.endTick - state.tick) / COOLDOWN_SKILLS.marketPriceRage.durationTicks}
+              />
+            )}
+          </div>
+
+          <div className="hud-center">
             {/* 분노(Rage). 다섯 칸으로 세는 자원이라 칸을 나눠 그린다. 분노는 정수 단위(1c = 10)라, 칸
                 i가 차려면 (i + 1)c 이상이어야 한다. */}
             <div className="rage-bar">
@@ -696,81 +657,12 @@ function DungeonRun({ templates, run, tier, waits, nickname, onStart, onBack, on
                 />
               ))}
             </div>
+            {/* 가운데 기둥이 좁아서 퍼센트는 빼고 숫자 하나만 가운데에 둔다. */}
+            <HudBar className="hud-bar-hp" ratio={state.playerHp / state.playerMaxHp} left={state.playerHp} />
+            <SkillBar state={state} />
           </div>
 
-          <div className="hud-skills">
-            <ul className="skill-row">
-              {SKILL_SLOTS.map((n) => {
-                const skill = SLOT_SKILLS[n]
-                // 쿨기(5·6번)면 그 스킬의 { endTick, readyTick }, 아니면 null.
-                const cooldown = COOLDOWN_SKILLS[skill] ? state[skill] : null
-                // 지속(15초)이 쿨(30·60초)보다 짧아서, 효과가 켜져 있는 동안은 언제나 쿨도 돌고 있다.
-                const active = cooldown !== null && state.tick < cooldown.endTick
-                const onCooldown = cooldown !== null && state.tick < cooldown.readyTick
-
-                // 스펜더는 분노가 1c도 없으면 눌러도 나가지 않는다. 부채꼴(GCD)은 "곧 밝아진다"로 읽히지만, 팩의
-                // 회색판은 "분노가 모자라 지금은 못 쓴다"는 다른 이유를 보여 준다.
-                const noRage = SPENDER_SKILLS.includes(skill) && state.rage < RAGE_PER_POINT
-
-                // 칸을 덮는 부채꼴이 걷힌 비율(0~1). null이면 덮지 않는다.
-                //
-                // GCD가 끝나기 QUEUE_WINDOW_TICKS 전부터는 눌러도 받아 주고(끝나는 틱에 나간다) 연타와 같은
-                // 속도가 나오므로, 부채꼴은 그 시점에 다 걷힌다. GCD가 완전히 끝난 뒤에야 밝히면 밝아진 걸 보고
-                // 누르는 사람은 반응 시간만큼 늦어서, 연타가 더 빠른 구조가 된다(2026-11-17 직접 눌러 확인).
-                //
-                // 쿨기는 GCD를 쓰지 않아 GCD 중에도 바로 나간다(규칙서 castCooldown). 같이 덮으면 "지금은 못
-                // 쓴다"로 읽혀서 누를 수 있는 순간을 놓치므로, 자기 쿨만 그린다. 켜져 있는 동안은 빛나는 테두리가
-                // 있어서 덮지 않는다.
-                let swept = null
-                if (cooldown) {
-                  if (onCooldown && !active) {
-                    const { cooldownTicks, durationTicks } = COOLDOWN_SKILLS[skill]
-                    swept = 1 - (cooldown.readyTick - state.tick) / (cooldownTicks - durationTicks)
-                  }
-                } else if (gcdLeft > QUEUE_WINDOW_TICKS) {
-                  swept = Math.max(0, 1 - (gcdLeft - QUEUE_WINDOW_TICKS) / (GCD_TICKS - QUEUE_WINDOW_TICKS))
-                }
-
-                // 칸 가운데 숫자는 하나만 둔다. 켜져 있는 동안은 효과가 꺼질 때까지, 꺼진 뒤에는 다시 쓸 수
-                // 있을 때까지의 초다. 어느 숫자인지는 칸이 알려 준다 — 빛나는 원래 색 칸이면 효과, 회색 칸이면 쿨이다.
-                // 숫자 색으로 나누는 것도 해 봤지만 금색 숫자가 금덩이·흙색 아이콘 위에서 묻혀서 흰색 하나로
-                // 두었다(2026-11-27 화면 확인).
-                let timer = null
-                if (active) timer = secondsLeft(state.tick, cooldown.endTick)
-                else if (onCooldown) timer = secondsLeft(state.tick, cooldown.readyTick)
-                // 회색판은 "지금 눌러도 안 나간다"는 뜻이다. 켜져 있는 동안도 쿨이라 못 누르지만, 그때 회색이면
-                // 빛나는 테두리와 반대 뜻이 한 칸에 겹친다 — 켜진 동안은 원래 색을 두고, 꺼진 뒤 쿨만 남았을 때 회색으로 바꾼다.
-                const greyIcon = noRage || (onCooldown && !active)
-
-                return (
-                  <li
-                    key={n}
-                    className={active ? 'skill-key skill-key-active' : 'skill-key'}
-                    title={SKILL_LABELS[skill]}
-                  >
-                    {/* alt는 비운다. 이름은 칸의 title이 이미 알려 주고, 그림이 안 뜰 때 이름이 칸 안에
-                        글자로 튀어나오면 칸이 깨진다. */}
-                    <img
-                      className={noRage ? 'skill-icon skill-icon-dim' : 'skill-icon'}
-                      src={`/art/${SKILL_ICONS[skill]}${greyIcon ? 'Disabled' : ''}.png`}
-                      alt=""
-                    />
-                    {swept !== null && (
-                      <span className="skill-key-sweep" style={{ '--swept': `${swept * 100}%` }} />
-                    )}
-                    {timer !== null && <span className="skill-key-timer">{timer}</span>}
-                    {/* 누를 키. 아이콘이 칸을 다 차지해서 구석에 작게 얹는다. */}
-                    <span className="skill-key-number">{SLOT_KEY_LABELS[n]}</span>
-                  </li>
-                )
-              })}
-            </ul>
-            <div className="gcd-bar">
-              <div style={{ width: `${Math.min(1, gcdLeft / GCD_TICKS) * 100}%` }} />
-            </div>
-          </div>
-
-          <div className="hud-side hud-target">
+          <div className="hud-target">
             {target && (
               <>
                 <HudBar
@@ -781,10 +673,9 @@ function DungeonRun({ templates, run, tier, waits, nickname, onStart, onBack, on
                 />
                 {/* 출혈을 거는 스킬(Whirling Slash)의 아이콘에 남은 초를 붙인다. */}
                 {target.bleed && (
-                  <span className="hud-bleed">
-                    <img src={`/art/${SKILL_ICONS.whirlingSlash}.png`} alt="" />
-                    {secondsLeft(state.tick, target.bleed.endTick)}
-                  </span>
+                  <div className="hud-debuffs">
+                    <AuraIcon icon={SKILL_ICONS.whirlingSlash} seconds={secondsLeft(state.tick, target.bleed.endTick)} />
+                  </div>
                 )}
               </>
             )}
