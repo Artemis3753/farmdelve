@@ -712,11 +712,15 @@ function DungeonRun({ templates, run, tier, waits, nickname, onStart, onBack, on
             style={{ top: mapTop, height: mapHeight, '--slow-ms': `${SLOW_MS}ms` }}
           >
             <section className="run-result">
-              {/* 백로그: 죽으면 "Try again"만 보여 주고 페널티는 없다. 나가기는 Abandon run이다. */}
+              {/* 백로그: 죽어도 페널티는 없다. 마을로 나가기는 Abandon run이다. Tiers는 새로 연 높은 단에서 지고
+                  한 단 내려가려는 경우를 위해 실패 창에도 둔다(J 결정, 2026-12-03). 마을을 돌아 다시 걸어오지 않게. */}
               {state.defeated && (
                 <>
                   <h2 className="run-result-title overtime">Defeated</h2>
-                  <button type="button" className="hud-button" onClick={onRetry}>Try again</button>
+                  <div className="run-result-row">
+                    <button type="button" className="hud-button" onClick={onRetry}>Try again</button>
+                    <button type="button" className="hud-button" onClick={onBack}>Tiers</button>
+                  </div>
                 </>
               )}
 
@@ -747,6 +751,10 @@ function DungeonRun({ templates, run, tier, waits, nickname, onStart, onBack, on
                     >
                       Run again
                     </button>
+                    {/* 단수 방으로. 시작 전 Leave와 같은 onBack이다 — 단수 방은 방금 깬 단의 문 앞에 세우고, 클리어
+                        응답이 openTiers를 이미 고쳐 놓았으므로 새로 열린 문도 보인다. 응답 전에는 Leave와 같은 이유로
+                        막는다 — 보상이 적히기 전에 화면을 떠나면 안 된다. */}
+                    <button type="button" className="hud-button" onClick={onBack} disabled={clearPending}>Tiers</button>
                     <button type="button" className="hud-button" onClick={onLeave} disabled={clearPending}>Leave</button>
                   </div>
                 </>
