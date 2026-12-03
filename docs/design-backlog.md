@@ -327,7 +327,9 @@ Last updated: 2026-11-26
   costs progression rather than the run itself.
 - **Death: show "try again" and nothing else.** No durability loss, no item
   loss, no penalty of any kind. Punishment can be considered later, once
-  the loop is actually fun to repeat.
+  the loop is actually fun to repeat. Since 2026-12-03 the defeat screen
+  also has `Tiers`, which returns to the tier room (see "Starting a
+  run").
 - **Tier scaling: monster health and damage both rise 8% per tier,
   compounding** (2026-08-26). Tier 10 is therefore 1.08⁹ ≈ **2.0× tier 1**.
   Combat applies it since 2026-12-03 (`tierScale` in `combat/rules.js`): each
@@ -1658,6 +1660,12 @@ Stepping on the dungeon's door used to open the run at once, so the clock was al
 - **Behind the fence the player only walks** (`gateOpen`, `GATE_X`). Were skills allowed, pressing a
   cooldown early so that it is ready sooner would be the best opening.
 - **Try again and Run again start at once.** Pressing them is the confirmation.
+- **`Tiers` on both result screens returns to the tier room** (2026-12-03): `Run again · Tiers · Leave`
+  after a clear, `Try again · Tiers` after a defeat. Before it, choosing another tier meant the village and
+  the walk back. It is the same `onBack` as `Leave` before the start, so the player stands at the door of
+  the tier just played. The clear response has already updated `openTiers`, so a newly opened door is open
+  without a reload. On the clear screen it waits for the response, like `Leave`. It is on the defeat screen
+  because losing at a newly opened tier is when a player wants to step down.
 - **A run that cannot be opened returns to the room with the reason**, instead of to the village.
 - **Accepted: waiting at the fence starts up to 0.8 seconds ahead** (two steps). Earlier leaderboard
   times were kept.
@@ -1896,6 +1904,11 @@ the time is `end_time - start_time`, both stamped by the server.
   separately would pair a tier 2 record with a tier 1 time. Ranking every
   run would let one player fill the top ten alone. Each row carries
   `bestTier`, shown as `T3`.
+- **`(You)` never gets cut off (2026-12-03):** the `T3` column narrowed the
+  name, and a long name cut off its own ` (You)`. The name and the tag are
+  separate, and only the name shrinks to `…`. Dropping the tag and keeping
+  only the highlight was the other option, rejected because color alone
+  should not be the only way to find your own row.
 - **Rank:** `RANK()` over tier, then time, so equal records share a place
   and the next one skips (1, 1, 3). Top 10, plus the viewer's own rank even
   when it is lower.
