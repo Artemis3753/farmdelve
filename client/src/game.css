@@ -78,12 +78,6 @@
   padding: 0.1em 2px;
 }
 
-.main-board .leaderboard-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .main-board .leaderboard-rank,
 .main-board .leaderboard-tier,
 .main-board .leaderboard-time {
@@ -494,12 +488,6 @@
   grid-template-columns: 2em minmax(0, 1fr) auto auto;
   gap: 0.5em;
   padding: 0 2px;
-}
-
-.run-result .leaderboard-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .run-result .leaderboard-rank,
@@ -934,6 +922,26 @@
   grid-template-columns: 3em 1fr auto auto;
   gap: 8px;
   padding: 2px 6px;
+}
+
+/* 이름 칸 안에서 이름만 줄어든다. min-width: 0이 없으면 flex 항목은 글자 길이보다 작아지지 않아서 말줄임이
+   걸리지 않는다. (You)는 flex-shrink: 0이라 언제나 남는다. 홈·결과 창 둘 다 칸 나눔이 minmax(0, 1fr)라 칸 자체도
+   글자보다 좁아질 수 있다. */
+.leaderboard-name {
+  display: flex;
+  gap: 0.3em;
+  min-width: 0;
+}
+
+.leaderboard-name-text {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.leaderboard-you-tag {
+  flex-shrink: 0;
 }
 
 /* Top 10 밖인 내 줄. 위 목록과 떨어져 보여야 "중간 순위가 생략됐다"가 읽힌다. */

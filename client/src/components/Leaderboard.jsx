@@ -85,7 +85,12 @@ function Leaderboard({ title, nickname, onNicknameSaved }) {
             // index key가 안전한 이유다.
             <li key={index} className={row.isYou ? 'leaderboard-you' : undefined}>
               <span className="leaderboard-rank">#{row.rank}</span>
-              <span className="leaderboard-name">{row.name}{row.isYou && ' (You)'}</span>
+              {/* 이름과 (You)를 따로 감싸는 이유: 한 덩어리면 칸이 좁을 때 말줄임이 끝에서부터 먹어서 (You)가
+                  먼저 사라진다. 이름만 줄어들게 해서 (You)는 언제나 보이게 한다 — 색만으로 '나'를 가리지 않는다. */}
+              <span className="leaderboard-name">
+                <span className="leaderboard-name-text">{row.name}</span>
+                {row.isYou && <span className="leaderboard-you-tag">(You)</span>}
+              </span>
               <span className="leaderboard-tier">T{row.bestTier}</span>
               <span className="leaderboard-time">{formatClearTime(row.seconds)}</span>
             </li>
