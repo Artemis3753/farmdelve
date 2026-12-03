@@ -1,0 +1,36 @@
+// 장착한 장비 → 전투 능력치(2026-12-03 J 결정). hall.js처럼 React도 화면도 모르는 순수 함수다. 대장간(표시)과
+// 던전(전투)이 같은 함수를 부른다 — 두 곳이 따로 계산하면 화면에 적힌 숫자와 실제로 싸우는 숫자가 어긋날 수 있다.
+//
+// 전투 규칙서(combat/rules.js)는 장비를 모른다. 여기서 만든 숫자 묶음만 받는다. 그래서 대장간이 전투 모듈을
+// import하지 않아도 되고, 전투 테스트는 장비 없이 숫자만으로 상태를 만든다.
+
+// 강화 한 단계가 기본 수치에 더하는 비율(백로그 Gear upgrading): base × (1 + 0.1 × 단계). +10이면 두 배다 —
+// 10단 몬스터 배율 1.08⁹ ≈ 2.0과 맞춘 숫자라, 다섯 칸을 다 +10으로 올리면 10단이 +0으로 깨는 1단과 비슷해진다.
+const UPGRADE_STEP = 0.1
+
+// 장비 하나의 능력치 하나를 강화 단계만큼 올린 값. 반올림은 장비마다 한다 — 다섯 장비를 더한 뒤 한 번 반올림하면
+// 대장간에 보이는 장비별 숫자의 합과 전투의 숫자가 1씩 어긋날 수 있다.
+export function upgradedStat(base, level) {
+  return Math.round(base * (1 + UPGRADE_STEP * level))
+}
+
+// 장착 칸 다섯 개의 합. 체력은 전부 장비에서 나온다(WoW가 WoD부터 체력을 체력 능력치에서만 얻는 것과 같은
+// 방식, J 결정) — 기본 체력이 따로 없으므로 방어구가 +0이면 2000, 넷 다 +10이면 4000이다.
+//
+// 칸이 비어 있으면(null) 건너뛴다. 지금은 해제가 없어 칸이 비지 않지만, 시작 때 방어구 칸이 비는 설계(백로그
+// Character progression)가 남아 있어서 막아 둔다.
+export function gearStats(player, templates) {
+  const stats = { attackPower: 0, maxHp: 0, armor: 0 }
+
+  for (const gearInstanceId of Object.values(player.equipped)) {
+    if (gearInstanceId === null) continue
+    const gear = player.gear.find((g) => g.gearInstanceId === gearInstanceId)
+    const template = templates.gear.find((t) => t.gearTemplateId === gear.gearTemplateId)
+
+    stats.attackPower += upgradedStat(template.baseAttackPower, gear.upgradeLevel)
+    stats.maxHp += upgradedStat(template.baseHealth, gear.upgradeLevel)
+    stats.armor += upgradedStat(template.baseArmor, gear.upgradeLevel)
+  }
+
+  return stats
+}

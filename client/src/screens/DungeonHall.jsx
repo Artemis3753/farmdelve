@@ -38,8 +38,8 @@ const PICTURE = { width: 400, height: 176, marginLeft: 32, marginTop: 64 }
 const HALL_ART = { width: HALL_WIDTH * FRAME_SIZE, height: WALL_ABOVE + HALL_HEIGHT * FRAME_SIZE }
 
 // fromTier는 방금 물러난 문의 단수(없으면 null), error는 런을 열지 못한 이유다. openTiers는 들어갈 수 있는
-// 가장 높은 단수로, 서버가 계산해 준 값을 App이 넘긴다.
-function DungeonHall({ templates, openTiers, fromTier, error, onStart, onLeave }) {
+// 가장 높은 단수로, 서버가 계산해 준 값을 App이 넘긴다. attackPower는 스킬 툴팁의 피해 숫자용이다.
+function DungeonHall({ templates, openTiers, attackPower, fromTier, error, onStart, onLeave }) {
   // 확인을 기다리는 단수. 문 칸에 서 있는 동안만 값이 있다.
   const [askedTier, setAskedTier] = useState(null)
   const timerRef = useRef(null)
@@ -157,7 +157,7 @@ function DungeonHall({ templates, openTiers, fromTier, error, onStart, onLeave }
         {/* 던전과 같은 아래 띠에 스킬 칸만 둔다. 칸이 두 화면에서 같은 자리에 오게, 던전 띠의 가운데 기둥처럼
             분노·체력 높이(40px)만큼 내려서 시작한다(.hud-hall). */}
         <section className="hud hud-hall" style={{ top: stageHeight - HUD_HEIGHT }}>
-          <SkillBar state={null} />
+          <SkillBar state={null} attackPower={attackPower} />
         </section>
 
         {talentsOpen && (

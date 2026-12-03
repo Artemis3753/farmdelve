@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { combatReducer, createInitialState, tierScale } from './rules.js'
+import { combatReducer, createInitialState, skillNumbers, tierScale } from './rules.js'
 
 // 케이스 목록과 각 케이스를 왜 두는지는 docs/test-plan.md에 있다(A1~A5, B1~B7).
 // 이 파일은 그 목록에 승인된 케이스만 담는다.
@@ -540,7 +540,7 @@ describe('combatReducer — aggro and chase (seam C)', () => {
 // (대각선 포함) 안에서 사거리에 닿는 즉시 한 대 때리고, 이후 자기 간격(20틱)마다 때린다.
 // 스윙 타이머는 사거리 밖에서도 흐른다. 체력이 0이 되면 전투가 멈춘다.
 //
-// 피해는 템플릿 값 그대로다(플레이어 방어력은 아직 없다). 아래 숫자는 MONSTERS 입력의
+// 피해는 템플릿 값 그대로다(기본 능력치는 방어력이 0이다 — 플레이어 방어력은 GS6가 따로 본다). 아래 숫자는 MONSTERS 입력의
 // autoAttack에서 손으로 뽑은 값이다: 쥐 10, 엘리트 20, 시작 체력 1000.
 
 describe('combatReducer — monster attacks and defeat (seam D)', () => {
@@ -2677,5 +2677,66 @@ describe('combatReducer — the charge (seam P)', () => {
     expect(released.channel).not.toBe(null)
     expect(released.monsters[0].x).toBe(28)
     expect(released.playerHp).toBe(2000)
+  })
+})
+
+
+// 장비 능력치가 전투에 들어가는 길(2026-12-03, docs/test-plan.md Q절). 피해 숫자는 계수 × 공격력에서 손으로
+// 뽑았다: 자동공격 4, Furious Thrust 8, Brutal Swing 4, Overhead Slam 20 × n^0.6, 회전 9, 출혈 5. 몬스터는
+// 방어력 0인 1번(쥐)이라 방어력 감소가 끼지 않는다.
+const withAttackPower = (state, attackPower) => ({ ...state, playerAttackPower: attackPower })
+
+describe('gear stats in combat (Q)', () => {
+  test('GS4: the stats passed in set full health, attack power and armor', () => {
+    const state = createInitialState([], [], true, 1, { attackPower: 20, maxHp: 4000, armor: 224 })
+
+    expect(state).toMatchObject({ playerHp: 4000, playerMaxHp: 4000, playerAttackPower: 20, playerArmor: 224 })
+  })
+
+  test('GS5: doubling attack power doubles every source of player damage', () => {
+    // 자동공격 4 × 20 = 80. 대상이 곁에 있고 공격 시각이 지금이라 첫 틱에 나간다.
+    const auto = { ...withAttackPower(huntingOne(1000, 9, 4), 20), nextPlayerAttackTick: 0 }
+    expect(runTicks(auto, 1).monsters[0].hp).toBe(920)
+
+    // Furious Thrust 8 × 20 = 160.
+    expect(castFurious(withAttackPower(skillReady(), 20)).monsters[0].hp).toBe(840)
+
+    // Overhead Slam 1c: 20 × 20 × 1^0.6 = 400.
+    const slam = { ...withAttackPower(skillReady(), 20), rage: 10 }
+    expect(combatReducer(slam, { type: 'useSkill', skill: 'overheadSlam' }).monsters[0].hp).toBe(600)
+
+    // Brutal Swing 4 × 20 = 80, 앞 칸의 한 명.
+    expect(castSwing(withAttackPower(swingWith([{ x: 6, y: 4 }]), 20)).monsters[0].hp).toBe(920)
+
+    // 회전 1c: 틱 7에 9 × 20 = 180. 대상이 없어서 출혈은 걸리지 않는다.
+    const spin = castSpin(withAttackPower(spinWith([{ x: 6, y: 4 }], { rage: 10 }), 20))
+    expect(runTicks(spin, 7).monsters[0].hp).toBe(820)
+
+    // 출혈: 회전 180(틱 7) 뒤 틱 20에 5 × 20 = 100.
+    const bleed = castSpin(withAttackPower(spinWith([{ x: 6, y: 4 }], { rage: 10, targetId: 0 }), 20))
+    expect(runTicks(bleed, 20).monsters[0].hp).toBe(720)
+  })
+
+  test('GS6: player armor cuts each monster hit — 1000 halves 20 to 10, 112 turns 20 into 18', () => {
+    // 엘리트(한 방 20)를 곁에 세운다. 첫 틱에 한 대 맞는다.
+    const base = createInitialState(MONSTERS, [{ packNumber: 1, monsterTemplateId: 2, amount: 1 }])
+    const adjacent = (armor) => ({
+      ...base,
+      playerArmor: armor,
+      player: { x: 5, y: 4, facing: 'right' },
+      monsters: [{ ...base.monsters[0], x: 6, y: 4, aggro: true }],
+    })
+
+    // 1000 / (1000 + 1000) = 50%.
+    expect(runTicks(adjacent(1000), 1).playerHp).toBe(1990)
+
+    // 112 / 1112 ≈ 10.07% → 20 × 0.8993 = 17.99 → 18. 사건에 적는 피해도 줄어든 값이다.
+    const hit = runTicks(adjacent(112), 1)
+    expect(hit.playerHp).toBe(1982)
+    expect(hit.events.find((e) => e.type === 'damage' && e.target === 'player').amount).toBe(18)
+  })
+
+  test('GS7: the tooltip numbers follow attack power — Furious Thrust shows 160 at 20', () => {
+    expect(skillNumbers(20).furiousThrust.damage).toBe(160)
   })
 })

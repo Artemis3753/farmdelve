@@ -123,7 +123,8 @@ const COUNTDOWN_MS = 3000
 // 한 번의 도전. 죽어서 다시 시작하면 이 컴포넌트를 통째로 새로 만든다(맨 아래 Dungeon).
 // run은 서버가 열어 준 런(App의 openRun)이고, 클리어를 알릴 때 runId를 쓴다. 기다렸다 시작하는 판은 카운트다운이
 // 끝날 때까지 null이다. tier는 /api/templates의 tiers 한 줄이다.
-function DungeonRun({ templates, run, tier, waits, nickname, onStart, onBack, onLeave, onRetry, onPlayerChange }) {
+// stats는 장착 장비에서 계산한 능력치다(stats.js). 첫 상태를 세울 때 한 번만 읽는다 — 런 도중에는 장비를 바꿀 수 없다.
+function DungeonRun({ templates, run, tier, stats, waits, nickname, onStart, onBack, onLeave, onRetry, onPlayerChange }) {
   // useReducer는 useState의 사촌이다. useState는 화면이 새 값을 직접 끼워 넣지만
   // (setNow(...)), useReducer는 "무슨 일이 일어났는지"만 알리고 다음 상태는
   // 규칙서 함수가 계산한다. 전투 상태는 한 틱에 여러 값이 같이 바뀌므로, 바꾸는
@@ -139,7 +140,7 @@ function DungeonRun({ templates, run, tier, waits, nickname, onStart, onBack, on
   const [state, dispatch] = useReducer(
     combatReducer,
     templates,
-    (t) => createInitialState(t.monsters, t.packs, !waits, tier.tier),
+    (t) => createInitialState(t.monsters, t.packs, !waits, tier.tier, stats),
   )
 
   // 타이머의 시계(2026-11-27). 틱 수(state.tick)가 아니라 벽시계(Date.now)로 잰다 —
@@ -659,7 +660,7 @@ function DungeonRun({ templates, run, tier, waits, nickname, onStart, onBack, on
             </div>
             {/* 가운데 기둥이 좁아서 퍼센트는 빼고 숫자 하나만 가운데에 둔다. */}
             <HudBar className="hud-bar-hp" ratio={state.playerHp / state.playerMaxHp} left={state.playerHp} />
-            <SkillBar state={state} />
+            <SkillBar state={state} attackPower={state.playerAttackPower} />
           </div>
 
           <div className="hud-target">
