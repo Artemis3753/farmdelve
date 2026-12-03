@@ -115,6 +115,7 @@ Last updated: 2026-11-26
   lock order, which is gear then materials today — so it waits until the farm
   slice is finished and the review of that function is done.
 - Stats: `base_stat × (1 + 0.1 × upgrade_level)` — +10 doubles the base.
+  Combat uses it since 2026-12-03; see "Gear in combat" under Stats.
 - Server-authoritative.
 - **Expected cost to +10**, failure rates included: 10 T1 crests, ~14.3 T2,
   ~7.5 T3, and ~14.7 refined materials — roughly **74 Ironroot**. The knob
@@ -979,7 +980,8 @@ three packs cannot be outlasted with one.*
 
 - **Player health is 2000** (raised from 1000 on 2026-11-27, after the first
   hand-played 22-monster run died). It stands for the total a starting tier-1
-  set gives; how it splits between base and gear is still open.
+  set gives. Since 2026-12-03 it all comes from the armor pieces, 500 each
+  (see "Gear in combat" under Stats).
 - **A four-monster pack kills in 40 seconds with no healing and no
   armor.** 30 was harsh once health carries from pack to pack; 50 let a
   three-pack pull live on a single potion.
@@ -1038,8 +1040,8 @@ costs 420, under half of 1000.
 - The potion now comes up at most twice a run. That second use is a brake
   nobody designed, and it is worth watching once runs are real.
 
-Still open: the pickup's lifetime and spawn distance, and the starting gear — its armor of 2 per slot is two orders of magnitude off
-what `armor / (armor + 1000)` needs to mean anything.
+Still open: the pickup's lifetime and spawn distance. The starting gear's armor, 2 per slot until 2026-12-03,
+is now 28 (see "Gear in combat" under Stats).
 
 ### How gear is obtained (2026-08-25)
 
@@ -2019,6 +2021,43 @@ the time is `end_time - start_time`, both stamped by the server.
     because one formula covers every percent stat and there is no band
     table to maintain. What it gives up is the "linear until the
     threshold" feel; revisit here if scaling ever reads as flat.
+- **Gear in combat (2026-12-03).** The five equipped pieces, upgrades
+  included, are summed by `gearStats` in `client/src/stats.js`. The smithy
+  shows the same numbers and the run reads them once at the start, so the
+  two cannot disagree. Bag gear does not count. Critical strike comes in a
+  later slice: it needs randomness in a reducer that has none today.
+  - **Every source of player damage is attack power × a coefficient**:
+    auto-attack 4, Furious Thrust 8, Brutal Swing 4, Overhead Slam
+    20 × n^0.6, the spin tick 9 and the bleed tick 5. At the starting
+    scythe's 10 these give the earlier fixed numbers, so tier 1 did not
+    move. WoW computes melee ability damage from attack power the same way
+    ([Warcraft Wiki](https://warcraft.wiki.gg/wiki/Attack_power); since
+    Battle for Azeroth every non-caster ability uses it,
+    [Wowhead](https://www.wowhead.com/news/battle-for-azeroth-new-formula-for-calculating-ability-damage-281913)),
+    and Fellowship's guides rank the main stat from item level first for
+    damage, healing and survival
+    ([method.gg](https://method.gg/fellowship/heroes/vigour/gear-stats-and-gems)).
+    All checked 2026-12-03. With fixed skill damage, a +10 scythe would
+    only have doubled the auto-attack, about 20 of the 100 base DPS.
+    Heals stay fixed.
+  - **All health comes from the four armor pieces**, 500 each, so a +0 set
+    is the earlier 2000 and a +10 set is 4000. WoW has derived all health
+    from level and stamina since Warlords of Draenor
+    ([Warcraft Wiki](https://warcraft.wiki.gg/wiki/Stamina), checked
+    2026-12-03). The other option was a base of 1000 plus 250 per piece,
+    which would cap a full +10 set at 3000. Since monsters reach 2.0× at
+    tier 10 and +10 is also 2.0×, a full +10 set at tier 10 meets roughly
+    what a +0 set meets at tier 1. Side effect, accepted: fixed heals such
+    as the 600 potion are worth less as health grows.
+  - **Armor is 28 per piece**, 112 for a set: about 10% less damage at +0
+    and about 18% at +10 (224). It was kept small because the tier 1
+    numbers were tuned by hand with no player armor.
+  - **Player armor cuts every monster hit** — auto-attacks, the charge,
+    pools and volleys — with the same `armor / (armor + 1000)`, rounded per
+    hit. WoW's armor reduces physical damage only, but nothing here is
+    marked physical or magic, so there is nothing to split on.
+  - Tooltips show the computed damage for the current attack power, not
+    the coefficient, as WoW's do.
 - **Bleeds ignore armor**, as in WoW
   ([Warcraft Wiki](https://warcraft.wiki.gg/wiki/Bleed), checked
   2026-11-03). Monster armor does not scale with
@@ -2200,10 +2239,9 @@ Non-blocking:
   or move one of them?
 - Names for the thirteen talents.
 - Critical strike's K value. (Base GCD settled 2026-09-15: 1 second.)
-- Starting scythe's base stats. **A placeholder went into the database on
-  2026-08-28** — 10 attack power, everything else zero. Real
-  numbers wait on monster health, since "what dies in 40 seconds" is what
-  sets them.
+- ~~Starting scythe's base stats~~ — **settled 2026-12-03.** The 10 attack
+  power placeholder stays: skill coefficients were set so that 10 gives the
+  damage tier 1 was tuned with. See "Gear in combat" under Stats.
 - ~~Save timing during a dungeon run~~ — **settled 2026-09-14.** The server
   writes twice, at entry and at completion, and takes nothing in between, so
   there is no frame to save. A run whose browser closed stays `ongoing` until
