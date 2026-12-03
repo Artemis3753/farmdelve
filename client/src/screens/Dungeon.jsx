@@ -597,6 +597,7 @@ function DungeonRun({ templates, run, tier, stats, waits, nickname, onStart, onB
             player={state.player}
             channel={state.channel}
             tick={state.tick}
+            raging={buffed && !state.defeated}
             motionsRef={motionsRef}
             slowFromRef={slowFromRef}
             width={stageWidth}
