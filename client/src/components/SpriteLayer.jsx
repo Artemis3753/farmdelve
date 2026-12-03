@@ -42,6 +42,10 @@ const GLOW_COLOR = '#FFD24A'
 // 테두리가 한 번 반짝이는 데 걸리는 시간.
 const GLOW_MS = 900
 
+// 분노 어픽스로 피해가 2배가 된 몬스터에 덮는 빨강(J 결정 A, 2026-12-04). 반투명이라 무늬가 비쳐서 어떤 몬스터인지는
+// 그대로 보인다. 테두리(B)는 기각 — 1픽셀 선은 붉은 체력 막대·피해 숫자와 섞여 묻힌다.
+const ENRAGED_COLOR = 'rgba(220, 30, 30, 0.55)'
+
 // 어둠 속 몬스터의 발밑에 고이는 빛. 안쪽부터 [반지름 비율, 불투명도]이고, 몸보다 넓어야 옆으로 비친다(아트 px).
 const POOL_COLOR = '134, 184, 232'
 const POOL_RINGS = [[1, 0.1], [0.78, 0.2], [0.5, 0.3]]
@@ -86,7 +90,7 @@ const SHEET_NAMES = [
   ...new Set(Object.values(BOSS_POSES).map(([name]) => name)),
 ]
 
-// 파일 이름 → { image, white, gold }. 모듈에 한 번만 두어서 Try again으로 화면이 새로 만들어져도 다시 받지 않는다.
+// 파일 이름 → { image, white, gold, enraged }. 모듈에 한 번만 두어서 Try again으로 화면이 새로 만들어져도 다시 받지 않는다.
 const sheets = new Map()
 
 // 시트를 같은 모양의 한 가지 색으로 칠한 사본(번쩍임의 흰색, 버프의 금색). source-in은 "이미 그려진 픽셀
@@ -103,10 +107,24 @@ function tint(image, color) {
   return canvas
 }
 
+// 시트 위에 반투명한 색을 덮은 사본(분노의 빨강). tint와 달리 source-atop이라 원래 픽셀이 지워지지 않고 그 위에
+// 겹쳐져서, 무늬가 비친다. 투명한 곳에 칠하지 않는 것은 tint와 같다.
+function overlay(image, color) {
+  const canvas = document.createElement('canvas')
+  canvas.width = image.width
+  canvas.height = image.height
+  const ctx = canvas.getContext('2d')
+  ctx.drawImage(image, 0, 0)
+  ctx.globalCompositeOperation = 'source-atop'
+  ctx.fillStyle = color
+  ctx.fillRect(0, 0, canvas.width, canvas.height)
+  return canvas
+}
+
 function loadSheets() {
   if (sheets.size > 0) return
   for (const name of SHEET_NAMES) {
-    const sheet = { image: null, white: null, gold: null }
+    const sheet = { image: null, white: null, gold: null, enraged: null }
     sheets.set(name, sheet)
     const image = new Image()
     // 다 받은 뒤에만 채운다. 그 전에는 그리는 쪽이 건너뛴다 — 받는 동안에도 클릭과 체력 막대는 DOM이라 움직인다.
@@ -114,6 +132,7 @@ function loadSheets() {
       sheet.image = image
       sheet.white = tint(image, '#FFFFFF')
       sheet.gold = tint(image, GLOW_COLOR)
+      sheet.enraged = overlay(image, ENRAGED_COLOR)
     }
     image.src = `/art/sprites/${name}.png`
   }
@@ -314,7 +333,8 @@ function SpriteLayer({ player, monsters, events, channel, glowing, defeated, nam
       // 돌진하는 동안은 쉬는 자세를 섞지 않는다. 때리는 순간의 몸이 두 가지로 흔들려 보인다.
       const restRow = lungedFor < LUNGE_MS ? 0 : idleRow(name, now, monster.id * IDLE_STAGGER_MS)
       const source = walkSource(direction, now, movedAt, FRAME_SIZE, restRow)
-      drawFrame(name, source, left + dx, top + dy, flashing)
+      // 분노한 몬스터는 붉은 사본으로 그린다. 맞아서 번쩍이는 순간은 흰색이 이긴다(drawFrame) — 맞았다는 신호가 더 짧고 급하다.
+      drawFrame(name, source, left + dx, top + dy, flashing, FRAME_SIZE, monster.enraged ? 'enraged' : 'image')
       // 하얗게 번쩍이는 동안은 눈도 흰 몸에 묻히는 것이 맞다.
       if (glow > 0 && !flashing) {
         ctx.globalAlpha = glow

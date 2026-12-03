@@ -308,6 +308,28 @@ export function tierScale(tier) {
   return Math.pow(1.08, tier - 1);
 }
 
+// 분노(Raging) 어픽스: 일반 몹이 체력 30% 이하가 되면 죽을 때까지 플레이어에게 주는 피해가 2배다(백로그 Affixes,
+// 2026-12-03). WoW 쐐기의 같은 이름 어픽스에서 가져왔다 — 위키 정의는 "보스가 아닌 적, 30%에서 피해 +100%"이고,
+// 보스를 빼는 것도 WoW와 같다(J 결정, 2026-12-04). 경계는 "30% 남았을 때"라서 이하(≤)로 잰다.
+const RAGING_THRESHOLD = 0.3;
+const RAGING_MULTIPLIER = 2;
+
+// 단수에 붙는 어픽스 목록. 주마다 돌리지 않고 단수 구간에 고정한다 — 돌리면 같은 단수의 기록끼리 순위를 비교할 수
+// 없다(J 결정, 2026-12-03). 9–10단의 파열(Bursting)은 아직 만들지 않아서 넣지 않는다: 넣으면 시작 창에 이름만 뜨고
+// 효과는 없다. 시작 창도 이 함수로 이름을 띄운다.
+export function affixesFor(tier) {
+  return tier >= 5 ? ['raging'] : [];
+}
+
+// 체력이 hp로 바뀐 뒤 이 몬스터가 분노 상태인가. 한 번 분노하면 그대로다(몬스터는 회복하지 않지만, 깃발로 들고
+// 있으니 "죽을 때까지"가 체력과 상관없이 지켜진다). 보스는 팩이 없는 유일한 몸이라 packNumber로 뺀다.
+// 체력을 깎는 곳이 damageMonster와 bleedStep 둘이라 여기 모아 둔다.
+function enragedAfter(state, monster, hp) {
+  if (monster.enraged) return true;
+  if (!state.affixes.includes('raging') || monster.packNumber === null) return false;
+  return hp <= monster.maxHp * RAGING_THRESHOLD;
+}
+
 
 // 템플릿으로 몬스터 한 마리의 처음 값을 만든다. 자리와 id는 세우는 쪽이 붙인다.
 //
@@ -331,6 +353,8 @@ function createBody(template, scale) {
     nextAttackTick: 0,
     // 걸려 있는 출혈. 없으면 null, 있으면 { endTick, nextTickTick }: 만료 시각과 다음 틱 시각.
     bleed: null,
+    // 분노 어픽스로 피해가 2배가 됐는가(enragedAfter). 화면은 이걸 보고 몸을 붉게 칠한다.
+    enraged: false,
   };
 }
 
@@ -400,6 +424,8 @@ export function createInitialState(monsters, packs, gateOpen = true, tier = 1, s
     playerCrit: stats.crit,
     // 치명타 난수의 지금 위치. null이면 치명타를 굴리지 않는다(rollCrit).
     rngState: seed,
+    // 이 런의 어픽스(affixesFor). 단수 자체는 들고 있지 않아서, 싸우는 도중 규칙이 볼 것은 이것뿐이다.
+    affixes: affixesFor(tier),
     // 체력이 0이 되면 true. 그 뒤로는 전투가 멈춘다(백로그: 죽으면 "try again"만).
     defeated: false,
     // 마지막 몬스터(보스가 있으면 보스)가 죽으면 true. defeated와 같이 그 뒤로는 전투가 멈추고, 화면은 이걸 보고 서버에
@@ -660,9 +686,16 @@ function changeMonster(state, id, changes) {
 // 때리는 길은 전부 여기로 모이므로 자동공격·돌진·장판·일제 사격이 모두 줄어든다. WoW는 방어도가 물리 피해만
 // 줄이지만, 여기는 피해에 물리·마법 구분이 없어서 나눌 기준이 없다. 반올림은 맞을 때마다 한다 — 사건에 적는
 // amount가 실제로 깎인 체력이어야 해서다.
+//
+// 분노한 몬스터의 2배도 여기서 곱한다. 방어력과 같은 이유다 — 몬스터 피해가 모두 지나가는 한 곳이라, 나중에 몹이
+// 새 공격을 얻어도 따로 챙길 필요가 없다. 반올림은 방어력과 같이 마지막에 한 번만 한다.
 function damagePlayer(state, hits) {
   const kept = 1 - state.playerArmor / (state.playerArmor + ARMOR_K);
-  const taken = hits.map((hit) => ({ ...hit, amount: Math.round(hit.amount * kept) }));
+  const taken = hits.map((hit) => {
+    const source = state.monsters.find((m) => m.id === hit.source);
+    const raging = source?.enraged ? RAGING_MULTIPLIER : 1;
+    return { ...hit, amount: Math.round(hit.amount * raging * kept) };
+  });
   const playerHp = Math.max(0, state.playerHp - taken.reduce((sum, hit) => sum + hit.amount, 0));
 
   let next = state;
@@ -765,7 +798,8 @@ function damageMonster(state, monster, rawDamage, ability) {
     type: 'damage', source: 'player', target: monster.id, ability, amount: damage, crit: rolled.crit,
   });
   if (hp > 0) {
-    return { ...hit, monsters: state.monsters.map((m) => (m.id === monster.id ? { ...m, hp } : m)) };
+    const enraged = enragedAfter(state, monster, hp);
+    return { ...hit, monsters: state.monsters.map((m) => (m.id === monster.id ? { ...m, hp, enraged } : m)) };
   }
   return settleKills(
     {
@@ -1048,7 +1082,7 @@ function bleedStep(state) {
       state.tick >= endTick
         ? null
         : { endTick, nextTickTick: ticks ? nextTickTick + BLEED_TICK_INTERVAL : nextTickTick };
-    monsters.push({ ...m, hp, bleed });
+    monsters.push({ ...m, hp, bleed, enraged: enragedAfter(state, m, hp) });
   }
 
   // 출혈로 죽은 것도 damageMonster와 같은 판정을 거친다.
