@@ -2,7 +2,7 @@ import Icon from './Icon.jsx'
 import { affixesFor } from '../combat/rules.js'
 
 // 어픽스 id → 시작 창에 띄울 이름. 규칙(rules.js)은 id만 다루고 화면 글자는 여기 둔다 — SKILL_LABELS와 같은 나눔이다.
-const AFFIX_LABELS = { raging: 'Raging' }
+const AFFIX_LABELS = { raging: 'Raging', bursting: 'Bursting' }
 
 // 초 → "5:00". 제한 시간은 분 단위로 떨어져서 던전 타이머의 올림·초과 처리가 필요 없다.
 function formatLimit(seconds) {

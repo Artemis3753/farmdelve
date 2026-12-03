@@ -30,6 +30,7 @@ import {
   inChargeLane,
   inRift,
   inSwingArea,
+  BURSTING_DURATION,
   CHARGE_WINDUP_TICKS,
   COOLDOWN_SKILLS,
   CORRIDOR_HEIGHT,
@@ -105,14 +106,16 @@ function HudBar({ className, ratio, extraRatio = 0, left, right }) {
   )
 }
 
-// 버프 아이콘 하나(WoW의 aura). seconds는 남은 초, ratio는 남은 비율(0~1)이다.
-function AuraIcon({ icon, seconds, ratio }) {
+// 버프·디버프 아이콘 하나(WoW의 aura). seconds는 남은 초, ratio는 남은 비율(0~1)이다.
+// stacks는 중첩 수다. 있으면 오른쪽 아래 구석에 작게 적는다(WoW와 같은 자리). debuff면 테두리가 붉다.
+function AuraIcon({ icon, seconds, ratio, stacks, debuff = false }) {
   return (
-    <div className="aura-icon">
+    <div className={debuff ? 'aura-icon aura-icon-debuff' : 'aura-icon'}>
       <img src={`/art/${icon}.png`} alt="" />
       {/* 부채꼴은 스킬 칸과 같은 것을 쓴다. 남은 몫만큼 밝고, 지난 몫만큼 어둡다. */}
       <span className="skill-key-sweep" style={{ '--swept': `${ratio * 100}%` }} />
       <span className="aura-icon-seconds">{seconds}</span>
+      {stacks !== undefined && <span className="aura-icon-stacks">{stacks}</span>}
     </div>
   )
 }
@@ -597,6 +600,8 @@ function DungeonRun({ templates, run, tier, stats, waits, nickname, onStart, onB
             player={state.player}
             channel={state.channel}
             tick={state.tick}
+            // 끝난 판(죽음·클리어)은 상태가 멈춰서 디버프가 남아 있어도 불꽃을 끈다.
+            bursting={state.bursting !== null && !state.defeated && !state.cleared}
             motionsRef={motionsRef}
             slowFromRef={slowFromRef}
             width={stageWidth}
@@ -666,6 +671,17 @@ function DungeonRun({ templates, run, tier, stats, waits, nickname, onStart, onB
                 icon={SKILL_ICONS.marketPriceRage}
                 seconds={secondsLeft(state.tick, state.marketPriceRage.endTick)}
                 ratio={(state.marketPriceRage.endTick - state.tick) / COOLDOWN_SKILLS.marketPriceRage.durationTicks}
+              />
+            )}
+            {/* 파열(어픽스)은 버프 오른쪽, 가운데 기둥 쪽에 둔다. 체력 막대 위는 띠 높이가 고정이라 지도를 덮게 돼서
+                이 칸으로 옮겼다(J, 2026-12-04). */}
+            {state.bursting && (
+              <AuraIcon
+                icon={SKILL_ICONS.bursting}
+                seconds={secondsLeft(state.tick, state.bursting.endTick)}
+                ratio={(state.bursting.endTick - state.tick) / BURSTING_DURATION}
+                stacks={state.bursting.stacks}
+                debuff
               />
             )}
           </div>

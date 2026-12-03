@@ -19,10 +19,15 @@ const HIT_SOUNDS = {
   overheadSlam: 'slam',
 }
 
+// 파열 처치의 소리('burst')는 여기 없다. 구슬이 주인공에게 닿는 순간(죽고 0.8초 뒤)에 나야 해서 이펙트의 시계를
+// 따른다(skillEffects의 sound·soundAt).
 function soundFor(event) {
   if (event.type === 'cast') return CAST_SOUNDS[event.ability]
+  if (event.type === 'enrage') return 'enrage'
   if (event.type === 'heal') return 'heal'
   if (event.type === 'death') return event.target === 'player' ? 'lose' : 'die'
+  // 파열 틱은 맞는 소리 대신 제 소리 하나만 낸다 — 몬스터에게 맞은 것과 귀로 구분된다(J 결정, 2026-12-04).
+  if (event.type === 'damage' && event.ability === 'bursting') return 'burstTick'
   if (event.type === 'damage') return event.target === 'player' ? 'hurt' : HIT_SOUNDS[event.ability]
   return undefined
 }

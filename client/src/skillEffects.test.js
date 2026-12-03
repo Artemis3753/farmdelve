@@ -1,7 +1,7 @@
 // 사건을 이펙트로 바꾸는 계산의 테스트. 그리는 것(canvas)은 여기서 보지 않는다.
 
 import { describe, expect, test } from 'vitest'
-import { effectsFor, spinCue, EFFECT_SCALE } from './skillEffects.js'
+import { effectsFor, spinCue, BURST_ORB_HIT, EFFECT_SCALE } from './skillEffects.js'
 
 // 칸 (x, y)의 왼쪽 위(아트 픽셀).
 const at = (x, y) => ({ x: x * 16, y: y * 16 })
@@ -152,6 +152,33 @@ describe('effectsFor', () => {
     const [spec] = run([damage({ ability: 'bleed' })], { 1: at(6, 5) })
     expect(spec.body).toBe(1)
     expect(spec.stopAfter).toBeGreaterThan(0)
+  })
+
+  test('an enraged monster gets the mark over its head, and it follows the monster', () => {
+    const [spec] = run([{ type: 'enrage', target: 1 }], { 1: at(6, 5) })
+    expect(spec).toMatchObject({ effect: 'enrage', body: 1, sound: null })
+  })
+
+  // 구슬은 주인공의 몸을 기준으로 놓인다: 죽은 몬스터의 한가운데에서 떠나 주인공 칸의 한가운데(8, 8)에서 터진다.
+  test.each([
+    ['right', at(8, 5)],
+    ['diagonal', at(3, 7)],
+  ])('a burst orb flies from the corpse to the hero (%s)', (_, corpse) => {
+    const [spec] = run([{ type: 'burst', source: 1, target: 'player', seq: 4 }], { 1: corpse })
+    expect(spec).toMatchObject({ effect: 'burstOrb', body: 'player', sound: 'burst', soundAt: BURST_ORB_HIT })
+    expect(spec.x).toBeCloseTo(corpse.x - at(5, 5).x + 8)
+    expect(spec.y).toBeCloseTo(corpse.y - at(5, 5).y + 8)
+    const { reach, angle } = spec.options
+    expect(spec.x + Math.cos(angle) * reach * EFFECT_SCALE).toBeCloseTo(8)
+    expect(spec.y + Math.sin(angle) * reach * EFFECT_SCALE).toBeCloseTo(8)
+  })
+
+  // 셋을 한 번에 잡으면 구슬 셋이 날아오지만, 같은 순간 같은 소리는 하나만 남긴다(J 결정, 2026-12-01).
+  test('three kills send three orbs and one sound', () => {
+    const events = [1, 2, 3].map((source) => ({ type: 'burst', source, target: 'player' }))
+    const specs = run(events, { 1: at(6, 5), 2: at(6, 4), 3: at(4, 5) })
+    expect(specs.map((s) => s.effect)).toEqual(['burstOrb', 'burstOrb', 'burstOrb'])
+    expect(specs.map((s) => s.sound)).toEqual(['burst', null, null])
   })
 })
 

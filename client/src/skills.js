@@ -35,6 +35,9 @@ export const SKILL_ICONS = {
   // RockSpike의 흙색은 복도의 균열 칸(.tile-rift) 색과도 이어진다.
   marketPriceRage: 'Money',
   tilling: 'RockSpike',
+  // 파열 어픽스의 디버프(2026-12-04). 스킬은 아니지만 같은 팩의 아이콘이라 여기서 이름을 찾는다. 몹이 터지는 규칙이라
+  // 폭발 그림(Explosion)이다.
+  bursting: 'Explosion',
 }
 
 // 지금 틱에서 untilTick까지 남은 초. 스킬창의 쿨·지속 숫자에 쓴다. 올림이라 "0"은 나오지 않는다 —

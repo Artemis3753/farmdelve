@@ -1,4 +1,4 @@
-// 사건을 소리 이름으로 바꾸는 계산의 테스트(S1~S13). 실제 재생(audio.js)은 여기서 보지 않는다.
+// 사건을 소리 이름으로 바꾸는 계산의 테스트(S1~S16). 실제 재생(audio.js)은 여기서 보지 않는다.
 
 import { describe, expect, test } from 'vitest'
 import { soundsFor } from './sounds.js'
@@ -64,5 +64,19 @@ describe('soundsFor', () => {
 
   test('S13: no events, no sounds', () => {
     expect(soundsFor([])).toEqual([])
+  })
+
+  test('S14: a monster enraging plays the alert', () => {
+    expect(soundsFor([damage(), { type: 'enrage', target: 1 }])).toEqual(['auto', 'enrage'])
+  })
+
+  test('S15: a Bursting tick plays its own sound instead of the hurt', () => {
+    const tick = { type: 'damage', source: 'bursting', target: 'player', ability: 'bursting', amount: 40 }
+    expect(soundsFor([tick])).toEqual(['burstTick'])
+  })
+
+  // 처치 소리는 구슬이 닿을 때 이펙트가 낸다(skillEffects의 sound).
+  test('S16: the burst event itself is silent', () => {
+    expect(soundsFor([{ type: 'burst', source: 1, target: 'player' }])).toEqual([])
   })
 })

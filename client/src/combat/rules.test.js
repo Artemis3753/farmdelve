@@ -2843,6 +2843,27 @@ describe('critical strikes (R)', () => {
 // 분노 어픽스(2026-12-04, docs/test-plan.md S절). tier 단수로 세운 쥐 한 마리가 플레이어 (9, 4) 바로 오른쪽에 있다.
 // 체력은 최대 1000 중 hp, 한 방은 10으로 고쳐 둔다 — 단수 배율이 곱해진 값(5단 쥐는 체력 41·한 방 14)으로는 30% 경계와
 // 2배를 손으로 세기 어렵다. 평타는 양쪽 다 틱 1000으로 미뤄 두어 스킬만 따로 본다(skillReady와 같다).
+// tier단 쥐(체력 10으로 고침)를 Furious Thrust로 죽여 (20, 4)에 보스를 세우고, 플레이어를 (22, 4)에 둔다(RG5·RG9·BU12).
+// 보스는 최대 10000 중 1000(10%)이라 일반 몹이었다면 맞는 순간 분노한다. 피해는 손으로 셀 수 있게 평타 10·돌진 300.
+function bossAfterRat(tier) {
+  const base = createInitialState(WITH_BOSS, [{ packNumber: 1, monsterTemplateId: 1, amount: 1 }], true, tier)
+  const spawned = castFurious({
+    ...base,
+    player: { x: 19, y: 4, facing: 'right' },
+    targetId: 0,
+    nextPlayerAttackTick: 1000,
+    monsters: base.monsters.map((m) => ({ ...m, x: 20, y: 4, hp: 10, aggro: true, nextAttackTick: 1000 })),
+  })
+  return {
+    ...spawned,
+    gcdReadyTick: 0,
+    player: { x: 22, y: 4, facing: 'left' },
+    monsters: spawned.monsters.map((m) => ({
+      ...m, hp: 1000, maxHp: 10000, attackDamage: 10, chargeDamage: 300, nextAttackTick: 1000,
+    })),
+  }
+}
+
 function ragingRat(tier, hp) {
   const base = createInitialState(MONSTERS, [{ packNumber: 1, monsterTemplateId: 1, amount: 1 }], true, tier)
   return {
@@ -2863,7 +2884,7 @@ const monsterSwings = (state) =>
 describe('Raging affix (S)', () => {
   test('RG1: tiers 1–4 have no affix and tiers 5–10 have Raging', () => {
     expect([4, 5, 8, 9, 10].map((tier) => affixesFor(tier))).toEqual(
-      [[], ['raging'], ['raging'], ['raging'], ['raging']],
+      [[], ['raging'], ['raging'], ['raging', 'bursting'], ['raging', 'bursting']],
     )
   })
 
@@ -2892,27 +2913,8 @@ describe('Raging affix (S)', () => {
   })
 
   test('RG5: the boss never enrages, so its swings and its charge stay the same', () => {
-    // 5단 쥐(체력 10으로 고침)를 Furious Thrust로 죽여 (20, 4)에 보스를 세운다.
-    const base = createInitialState(WITH_BOSS, [{ packNumber: 1, monsterTemplateId: 1, amount: 1 }], true, 5)
-    const spawned = castFurious({
-      ...base,
-      player: { x: 19, y: 4, facing: 'right' },
-      targetId: 0,
-      nextPlayerAttackTick: 1000,
-      monsters: base.monsters.map((m) => ({ ...m, x: 20, y: 4, hp: 10, aggro: true, nextAttackTick: 1000 })),
-    })
-    // 최대 10000 중 1000(10%)이라 일반 몹이었다면 맞는 순간 분노한다. 피해는 손으로 셀 수 있게 평타 10·돌진 300.
-    const boss = {
-      ...spawned,
-      gcdReadyTick: 0,
-      player: { x: 22, y: 4, facing: 'left' },
-      monsters: spawned.monsters.map((m) => ({
-        ...m, hp: 1000, maxHp: 10000, attackDamage: 10, chargeDamage: 300, nextAttackTick: 1000,
-      })),
-    }
-
     // 보스 방어력 250이라 80 × 0.8 = 64.
-    const hit = castFurious(boss)
+    const hit = castFurious(bossAfterRat(5))
     expect(hit.monsters[0]).toMatchObject({ hp: 936, enraged: false })
     expect(monsterSwings(hit).playerHp).toBe(1990)
     // 등장한 틱 0에서 60틱 뒤 예고, 80틱에 돌진이 나간다(C1·C4).
@@ -2924,5 +2926,161 @@ describe('Raging affix (S)', () => {
     expect(state.affixes).toEqual(['raging'])
     expect(state.monsters.map((m) => m.enraged)).toEqual([false, false, false])
     expect(createInitialState(MONSTERS, [], true, 4).affixes).toEqual([])
+  })
+
+  test('RG7: crossing 30% records one enrage event, and the next hit records none', () => {
+    const crossed = castFurious(ragingRat(5, 380))
+    expect(eventsOf(crossed)).toContainEqual({ type: 'enrage', target: 0 })
+    // 한 틱 흘려 사건을 비우고 GCD를 풀어 한 번 더 친다. 300 → 220이고 이미 분노한 상태다.
+    const again = castFurious({ ...runTicks(crossed, 1), gcdReadyTick: 0 })
+    expect(again.monsters[0].hp).toBe(220)
+    expect(eventsOf(again).filter((e) => e.type === 'enrage')).toEqual([])
+  })
+
+  test('RG8: a bleed tick that crosses 30% records the enrage event too', () => {
+    const base = ragingRat(5, 350)
+    const bleeding = { ...base, monsters: base.monsters.map((m) => ({ ...m, bleed: { endTick: 60, nextTickTick: 1 } })) }
+    expect(eventsOf(runTicks(bleeding, 1))).toContainEqual({ type: 'enrage', target: 0 })
+    // 다음 출혈 틱(2초 뒤, 300 → 250)은 이미 분노한 몸이라 사건이 없다.
+    const later = runTicks(bleeding, 21)
+    expect(later.monsters[0].hp).toBe(250)
+    expect(eventsOf(later).filter((e) => e.type === 'enrage')).toEqual([])
+  })
+
+  test('RG9: no enrage event below tier 5, on the boss, or when one hit kills', () => {
+    const enrages = (state) => eventsOf(state).filter((e) => e.type === 'enrage')
+    expect(enrages(castFurious(ragingRat(4, 380)))).toEqual([])
+    expect(enrages(castFurious(bossAfterRat(5)))).toEqual([])
+    // 80 한 방에 체력 80이 0이 된다. 30%를 지나지만 살아 있는 순간이 없다.
+    const killed = castFurious(ragingRat(5, 80))
+    expect(eventsOf(killed)).toContainEqual({ type: 'death', target: 0 })
+    expect(enrages(killed)).toEqual([])
+  })
+})
+
+
+// 파열 어픽스(2026-12-04, docs/test-plan.md U절). swingWith로 세운 판에 파열만 켜 둔다(분노가 끼면 몬스터 피해 계산이
+// 섞인다). Brutal Swing 한 대는 4 × 10 = 40이라 체력 40인 쥐는 한 방에 죽는다. 최대 체력 2000의 2%라 한 중첩의 한
+// 틱은 40이다. 멀리(30, 4)에 어그로 붙은 쥐 한 마리를 남겨 둔다 — 다 죽으면 클리어라 전투가 멈추고, 어그로가
+// 없으면 휴식 회복이 끼어 체력 숫자가 흔들린다.
+const FAR_RAT = { x: 30, y: 4 }
+
+function burstingWith(specs, { affixes = ['bursting'], ...options } = {}) {
+  return { ...swingWith([...specs, FAR_RAT], options), affixes }
+}
+
+// n틱 동안 파열이 플레이어에게 준 피해 사건을 모은다(playerHitsOver와 같은 방식).
+function burstHitsOver(state, n) {
+  const hits = []
+  let next = state
+  let lastSeq = -1
+  for (let i = 0; i < n; i++) {
+    next = combatReducer(next, { type: 'tick' })
+    for (const e of next.events) {
+      if (e.seq <= lastSeq) continue
+      lastSeq = e.seq
+      if (e.ability === 'bursting') hits.push(e)
+    }
+  }
+  return hits
+}
+
+describe('Bursting affix (U)', () => {
+  test('BU1: tiers 9–10 add Bursting to Raging, tier 8 does not', () => {
+    expect([8, 9, 10].map((tier) => affixesFor(tier))).toEqual(
+      [['raging'], ['raging', 'bursting'], ['raging', 'bursting']],
+    )
+  })
+
+  test('BU2: a pack monster dying puts one stack on the player for 4 seconds', () => {
+    const after = castSwing(burstingWith([{ x: 6, y: 4, hp: 40 }]))
+    expect(after.bursting).toEqual({ stacks: 1, endTick: 40, nextTickTick: 10 })
+  })
+
+  test('BU3: without Bursting a death leaves nothing on the player', () => {
+    const start = burstingWith([{ x: 6, y: 4, hp: 40 }], { affixes: affixesFor(5) })
+    expect(start.bursting).toBe(null)
+    expect(castSwing(start).bursting).toBe(null)
+  })
+
+  test('BU4: a tick one second later deals 2% of max health and ignores armor', () => {
+    const after = runTicks(castSwing(burstingWith([{ x: 6, y: 4, hp: 40 }])), 10)
+    expect(after.playerHp).toBe(1960)
+    expect(eventsOf(after)).toContainEqual(
+      { type: 'damage', source: 'bursting', target: 'player', ability: 'bursting', amount: 40 },
+    )
+
+    // 방어력 1000은 몬스터 피해라면 절반을 줄인다.
+    const armored = { ...burstingWith([{ x: 6, y: 4, hp: 40 }]), playerArmor: 1000 }
+    expect(runTicks(castSwing(armored), 10).playerHp).toBe(1960)
+  })
+
+  test('BU5: two deaths from one Brutal Swing make two stacks that tick together', () => {
+    const after = castSwing(burstingWith([{ x: 6, y: 4, hp: 40 }, { x: 6, y: 3, hp: 40 }]))
+    expect(after.bursting.stacks).toBe(2)
+    expect(burstHitsOver(after, 10).map((e) => e.amount)).toEqual([80])
+  })
+
+  test('BU6: a later death adds a stack and restarts the 4 seconds but keeps the tick schedule', () => {
+    // 첫 쥐는 틱 0에 Brutal Swing으로, 둘째 쥐(플레이어 뒤)는 틱 20에 출혈로 죽는다. 같은 틱에 출혈이 먼저라
+    // 틱 20의 파열 한 틱은 이미 2중첩이다: 40(틱 10) + 80(틱 20).
+    const start = burstingWith([
+      { x: 6, y: 4, hp: 40 },
+      { x: 3, y: 4, hp: 50, bleed: { endTick: 60, nextTickTick: 20 } },
+    ])
+    const after = runTicks(castSwing(start), 20)
+    expect(after.bursting).toEqual({ stacks: 2, endTick: 60, nextTickTick: 30 })
+    expect(after.playerHp).toBe(1880)
+  })
+
+  test('BU7: one stack ticks exactly four times, then the player is clear', () => {
+    const killed = castSwing(burstingWith([{ x: 6, y: 4, hp: 40 }]))
+    expect(burstHitsOver(killed, 60).map((e) => e.amount)).toEqual([40, 40, 40, 40])
+    expect(runTicks(killed, 40).bursting).toBe(null)
+  })
+
+  test('BU8: a monster the bleed kills adds a stack too', () => {
+    const start = burstingWith([{ x: 3, y: 4, hp: 50, bleed: { endTick: 60, nextTickTick: 1 } }])
+    expect(runTicks(start, 1).bursting).toEqual({ stacks: 1, endTick: 41, nextTickTick: 11 })
+  })
+
+  test('BU9: a Bursting tick can kill the player', () => {
+    // 체력 30에 한 틱 40이라 0 아래로 내려가지 않는 것까지 본다.
+    const after = runTicks(castSwing({ ...burstingWith([{ x: 6, y: 4, hp: 40 }]), playerHp: 30 }), 10)
+    expect(after.playerHp).toBe(0)
+    expect(after.defeated).toBe(true)
+    expect(eventsOf(after)).toContainEqual({ type: 'death', target: 'player' })
+  })
+
+  test('BU10: resting does not heal while Bursting is on, and starts again once it ends', () => {
+    // 남은 쥐가 어그로 없이 멀리 있어 전투 밖이다. 틱 10·20·30·40에 40씩 빠지고, 만료된 다음 틱(41)부터 한 틱에
+    // 2000 × 5% ÷ 10 = 10씩 찬다.
+    const start = burstingWith([{ x: 6, y: 4, hp: 40 }])
+    const calmRest = {
+      ...start,
+      monsters: start.monsters.map((m) => (m.x === FAR_RAT.x ? { ...m, aggro: false } : m)),
+    }
+    const killed = castSwing(calmRest)
+    expect(runTicks(killed, 40).playerHp).toBe(1840)
+    expect(runTicks(killed, 41).playerHp).toBe(1850)
+  })
+
+  test('BU11: every stack records a burst event from the monster that died', () => {
+    const start = burstingWith([{ x: 6, y: 4, hp: 40 }, { x: 6, y: 3, hp: 40 }])
+    const after = castSwing(start)
+    const dead = start.monsters.filter((m) => !after.monsters.some((a) => a.id === m.id)).map((m) => m.id)
+    expect(dead).toHaveLength(2)
+    const bursts = eventsOf(after).filter((e) => e.type === 'burst').sort((a, b) => a.source - b.source)
+    expect(bursts).toEqual(dead.sort((a, b) => a - b).map((id) => ({ type: 'burst', source: id, target: 'player' })))
+  })
+
+  test('BU12: no burst event at tier 8 or when the boss dies', () => {
+    const bursts = (state) => eventsOf(state).filter((e) => e.type === 'burst')
+    expect(bursts(castSwing(burstingWith([{ x: 6, y: 4, hp: 40 }], { affixes: affixesFor(8) })))).toEqual([])
+    // 9단에서 보스를 세운 쥐의 사건은 한 틱 흘려 비운다. 보스 체력 50이라 Furious Thrust 64에 죽는다.
+    const boss = runTicks(bossAfterRat(9), 1)
+    const killed = castFurious({ ...boss, monsters: boss.monsters.map((m) => ({ ...m, hp: 50 })) })
+    expect(killed.cleared).toBe(true)
+    expect(bursts(killed)).toEqual([])
   })
 })

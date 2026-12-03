@@ -20,8 +20,11 @@ import * as swordSlash from '../pixelfx/fx/melee/sword-slash.js'
 import * as thrust from '../pixelfx/fx/melee/thrust.js'
 import * as poof from '../pixelfx/fx/spawn/poof.js'
 import * as bleeding from '../pixelfx/fx/status/bleeding.js'
+import * as burning from '../pixelfx/fx/status/burning.js'
+import * as exclamation from '../pixelfx/fx/ui/exclamation.js'
+import * as magicMissile from '../pixelfx/fx/projectiles/magic-missile.js'
 import { soundsFor } from '../sounds.js'
-import { effectsFor, spinCue, spinEffect, EFFECT_SCALE } from '../skillEffects.js'
+import { burstAuraEffect, effectsFor, spinCue, spinEffect, EFFECT_SCALE } from '../skillEffects.js'
 import { slowedNow } from '../slowMotion.js'
 import { FRAME_SIZE } from '../sprites.js'
 
@@ -35,10 +38,15 @@ const EFFECTS = {
   hit: { meta: hitSpark.meta, create: hitSpark.create },
   poof: { meta: poof.meta, create: poof.create },
   bleed: { meta: bleeding.meta, draw: bleeding.draw, drawBack: bleeding.drawBack },
+  enrage: { meta: exclamation.meta, create: exclamation.create },
+  burstOrb: { meta: magicMissile.meta, create: magicMissile.create },
+  burstAura: { meta: burning.meta, draw: burning.draw, drawBack: burning.drawBack },
 }
 
 // 출혈 이펙트는 몸의 윤곽에서 상처 자리를 찾는다. 원본은 사람 윤곽이라 몬스터 크기의 타원을 대신 넘긴다.
 const BLEED_BODY = ovalBody(22, 20)
+// 파열 불꽃은 몸의 윤곽에서 불이 붙을 자리를 찾는다. 주인공 한 칸(16×20)이다.
+const HERO_BODY = ovalBody(16, 20)
 
 function ovalBody(w, h) {
   const data = new Uint8Array(w * h)
@@ -180,7 +188,7 @@ function spreadNumbers(effects) {
   return effects
 }
 
-function EffectLayer({ events, player, channel, tick, motionsRef, slowFromRef, width, heroLeft, tile }) {
+function EffectLayer({ events, player, channel, tick, bursting, motionsRef, slowFromRef, width, heroLeft, tile }) {
   const canvasRef = useRef(null)
   // 지금 도는 이펙트 목록. 그리기는 React 렌더가 아니라 requestAnimationFrame이 하므로, 바뀌어도
   // 화면을 다시 렌더할 필요가 없는 ref에 둔다.
@@ -189,6 +197,8 @@ function EffectLayer({ events, player, channel, tick, motionsRef, slowFromRef, w
   const skillsRef = useRef([])
   // 마지막으로 돌린 고리의 번호(spinCue). 같은 고리를 렌더마다 다시 돌리지 않는다.
   const lastSpinRef = useRef(null)
+  // 지금 켜져 있는 파열 불꽃(skillsRef 안의 한 항목). 디버프가 끝나면 이것을 멈춘다.
+  const burstAuraRef = useRef(null)
   // 마지막으로 이펙트를 만든 사건 번호. 키로 쓴 스킬의 사건은 다음 틱까지 state에 남아서, 그 사이
   // 다른 이유로 다시 렌더되면 같은 사건이 또 들어온다. 이 번호보다 큰 사건만 그려서 두 번 그리지 않는다.
   // "Try again"은 DungeonRun을 새로 만들어서 이 ref도 같이 -1로 돌아가고, 번호도 0부터 다시 센다.
@@ -230,11 +240,22 @@ function EffectLayer({ events, player, channel, tick, motionsRef, slowFromRef, w
       specs.push(spinEffect())
       playSound('spin')
     }
+    // 불꽃은 사건이 아니라 상태(디버프가 걸려 있는가)를 따른다. 걸릴 때 한 번 만들고, 끝나면 멈춰서 잦아든다.
+    if (bursting && !burstAuraRef.current) {
+      const spec = burstAuraEffect()
+      const options = { x: spec.x, y: spec.y, scale: EFFECT_SCALE, actor: HERO_BODY, ...spec.options }
+      burstAuraRef.current = { spec, fx: createFx(EFFECTS[spec.effect], options), wait: 0 }
+      skillsRef.current.push(burstAuraRef.current)
+    } else if (!bursting && burstAuraRef.current) {
+      burstAuraRef.current.fx.stop()
+      burstAuraRef.current = null
+    }
+
     for (const spec of specs) {
       const options = { x: spec.x, y: spec.y, scale: EFFECT_SCALE, actor: BLEED_BODY, ...spec.options }
-      skillsRef.current.push({ spec, fx: createFx(EFFECTS[spec.effect], options), wait: spec.delay })
+      skillsRef.current.push({ spec, fx: createFx(EFFECTS[spec.effect], options), wait: spec.delay, sounded: false })
     }
-  }, [events, player, channel, tick, motionsRef, slowFromRef, tile])
+  }, [events, player, channel, tick, bursting, motionsRef, slowFromRef, tile])
 
   // canvas 크기와 그리기 루프.
   useEffect(() => {
@@ -266,6 +287,11 @@ function EffectLayer({ events, player, channel, tick, motionsRef, slowFromRef, w
         skill.wait = Math.max(0, skill.wait - dt)
         if (step > 0) fx.update(step)
         if (spec.stopAfter !== null && fx.t >= spec.stopAfter) fx.stop()
+        // 그림에 맞춰 나는 소리(구슬이 닿는 순간). 이펙트의 시계를 따르므로 보스를 잡은 뒤 느려질 때도 그림과 맞는다.
+        if (spec.sound && !skill.sounded && fx.t >= spec.soundAt) {
+          skill.sounded = true
+          playSound(spec.sound)
+        }
         const motion = spec.body === null ? null : motionsRef.current.get(spec.body)
         if (motion) {
           const { x, y } = slideAt(motion.tile, now)
