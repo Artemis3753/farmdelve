@@ -1794,21 +1794,27 @@ Stepping on the dungeon's door used to open the run at once, so the clock was al
     1030–1091 px tall get one step less than before (1440 × 707 went from ×4 to ×3).
 - **The fight is in a band under the map (2026-12-03):** one column in the middle stacks
   Rage, health, the six skills and the GCD bar; the hero's buff is to its left, the
-  target and its debuffs to its right. Nothing covers the map. Chosen by the author from
+  damage meter to its right. Nothing covers the map. Chosen by the author from
   four WeakAuras-style mockups; the others put parts on or beside the hero. Before this
   it was one row: health and Rage left, skills in the middle, target and bleed right.
   The run panel is at the top right and ends of runs open over the map. The first
   layout came from mockups after WarpDeplete and WeakAuras in WoW. The default layouts
   of WoW and Fellowship could not be confirmed by searching.
-  - Buff and debuff icons are drawn at whole multiples of the 24 px art: the buff at
-    48 px like a skill, the debuff under the target bar at 24 px. The buff's sweep shows
-    the time left; the bleed has none, because its length changes with each cast and
-    the combat state does not keep it.
+  - The buff icon is drawn at a whole multiple of the 24 px art, 48 px like a skill. Its
+    sweep shows the time left.
+  - **The target frame was removed on 2026-12-04** (the author's choice) to give the
+    meter the right side. It held the target's health bar and a 24 px bleed icon with
+    the seconds left. The target is still shown by its bar above the tile and the blue
+    outline; the bleed's seconds are no longer shown anywhere.
   - Health in the middle column shows only the number; the column is too narrow for the
     percentage as well.
   - The skill icons stay 48 px, so on a large monitor they look small next to the map.
   - The run panel was 160 px and covered none of the 17 columns. The author found it too
     small; at 260 px it covers about a column and a half of the top right corner.
+  - **Abandon run moved under the run panel on 2026-12-04** (the author's choice). It sat
+    at the bottom right of the band, which kept 120 px free on each side; the band now
+    keeps 16 px, so the meter runs to the right edge. Leave, shown before the gate opens,
+    sits in the same place.
 - **Hovering a skill shows its numbers (2026-12-03).** The dungeon hall has the same band
   with only the six skills, at the same height, so the numbers can be read before a run.
   A tooltip is labels and numbers, no sentences, in the order of a WoW spell tooltip:
@@ -1820,8 +1826,17 @@ Stepping on the dungeon's door used to open the run at once, so the clock was al
   - Whirling Slash shows damage per spin and the total for 1–5 points (90–450), per
     enemy. The bleed is on its own line and not in the total, since it hits one target.
   - Known and left as is: in the dungeon an open tooltip covers Rage and health; the
-    hero's buff and the target sit 2 px higher than the skills; the row for 1 point is
+    hero's buff sits 2 px higher than the skills; the row for 1 point is
     3 px left of the others because "1" is narrower in the pixel font.
+- **A damage meter fills the right side of the band (2026-12-04).** It shows DPS, total
+  damage and one bar per skill, sorted, the longest bar full (after Details!; WoW has
+  shipped a built-in meter since Midnight). Damage counts what each event took off,
+  crits and bleed ticks included. DPS divides by combat time only: a tick counts when an
+  aggroed monster is alive at its start or its end, the same test that stops resting
+  regeneration, so the killing tick is in and resting is out (the author's choice). The
+  meter is added up in a wrapper around the combat reducer (`meteredReducer` in
+  `meter.js`), not in the rules and not in an effect: events are cleared every tick, and
+  an effect can miss the ones between two renders.
 - **A cooldown sweeps off the icon.** The GCD sweep ends when a press starts being
   remembered (`QUEUE_WINDOW_TICKS`), the moment the icon used to brighten.
 - **Market Price Rage draws a gold outline on the hero that pulses.** A glow around the

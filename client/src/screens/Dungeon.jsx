@@ -12,6 +12,7 @@ import Leaderboard from '../components/Leaderboard.jsx'
 import BarnLayer from '../components/BarnLayer.jsx'
 import LightLayer from '../components/LightLayer.jsx'
 import MonsterStack, { MiniHpBar } from '../components/MonsterStack.jsx'
+import DamageMeter from '../components/DamageMeter.jsx'
 import SkillBar from '../components/SkillBar.jsx'
 import SpriteLayer from '../components/SpriteLayer.jsx'
 import { WALL_HEIGHT } from '../barn.js'
@@ -24,7 +25,6 @@ import { useMotions } from '../useMotions.js'
 import { useScale } from '../useScale.js'
 import './hall.css'
 import {
-  combatReducer,
   createInitialState,
   distanceBetween,
   inChargeLane,
@@ -39,6 +39,7 @@ import {
   RAGE_PER_POINT,
   TICKS_PER_SECOND,
 } from '../combat/rules.js'
+import { EMPTY_METER, meteredReducer } from '../meter.js'
 
 // 언제나 보여야 하는 가로 칸 수. 플레이어가 가운데 서고 앞뒤로 8칸(몬스터 원거리 사거리)이 보인다(백로그
 // Dungeon space). 창이 넓으면 이보다 더 보인다.
@@ -104,14 +105,13 @@ function HudBar({ className, ratio, extraRatio = 0, left, right }) {
   )
 }
 
-// 버프·디버프 아이콘 하나(WoW의 aura). seconds는 남은 초, ratio는 남은 비율(0~1)이다. ratio가 없으면
-// 부채꼴을 그리지 않는다 — 출혈은 걸 때마다 길이가 달라서(포인트 수·이월) 전투 상태에 전체 길이가 없다.
+// 버프 아이콘 하나(WoW의 aura). seconds는 남은 초, ratio는 남은 비율(0~1)이다.
 function AuraIcon({ icon, seconds, ratio }) {
   return (
     <div className="aura-icon">
       <img src={`/art/${icon}.png`} alt="" />
       {/* 부채꼴은 스킬 칸과 같은 것을 쓴다. 남은 몫만큼 밝고, 지난 몫만큼 어둡다. */}
-      {ratio !== undefined && <span className="skill-key-sweep" style={{ '--swept': `${ratio * 100}%` }} />}
+      <span className="skill-key-sweep" style={{ '--swept': `${ratio * 100}%` }} />
       <span className="aura-icon-seconds">{seconds}</span>
     </div>
   )
@@ -140,10 +140,16 @@ function DungeonRun({ templates, run, tier, stats, waits, nickname, onStart, onB
   //
   // 마지막 인자는 치명타 난수의 시드다. 규칙서 안에서는 Math.random을 쓰지 않으므로(같은 입력 → 같은 결과), 무작위는
   // 여기 한 곳에서 런마다 한 번만 뽑는다. 빠뜨리면 치명타가 조용히 꺼진다(시드 null = 굴리지 않음).
+  //
+  // 규칙서 함수를 그대로 넘기지 않고 meteredReducer로 감싼다. 딜 미터가 액션 하나하나를 봐야 사건을 빠뜨리지
+  // 않는다(meter.js). 미터는 상태의 meter 칸에 얹히고, 규칙서는 그 칸을 모른다.
   const [state, dispatch] = useReducer(
-    combatReducer,
+    meteredReducer,
     templates,
-    (t) => createInitialState(t.monsters, t.packs, !waits, tier.tier, stats, Math.floor(Math.random() * 2 ** 32)),
+    (t) => ({
+      ...createInitialState(t.monsters, t.packs, !waits, tier.tier, stats, Math.floor(Math.random() * 2 ** 32)),
+      meter: EMPTY_METER,
+    }),
   )
 
   // 타이머의 시계(2026-11-27). 틱 수(state.tick)가 아니라 벽시계(Date.now)로 잰다 —
@@ -427,10 +433,6 @@ function DungeonRun({ templates, run, tier, stats, waits, nickname, onStart, onB
   // 돌진 예고가 얼마나 찼는가(0~1). 진해질수록 곧 나간다.
   const chargeRatio = boss?.charge ? 1 - (boss.charge.releaseTick - state.tick) / CHARGE_WINDUP_TICKS : 0
 
-  // 선택된 대상. 죽었거나 고른 적이 없으면 undefined다. 체력 최대치는 상태에 없고 템플릿에 있다
-  // (상태의 hp는 지금 남은 값이다).
-  const target = state.monsters.find((m) => m.id === state.targetId)
-
   // 화면 배치(px). 창이 ×3 지도보다 작으면 지도 크기를 지키고 스크롤한다.
   const { scale, width: windowWidth, height: windowHeight } = useScale(MAP_ART, HUD_HEIGHT)
   const tileSize = FRAME_SIZE * scale
@@ -615,7 +617,7 @@ function DungeonRun({ templates, run, tier, stats, waits, nickname, onStart, onB
           </section>
         )}
 
-        {/* 단수·남은 시간·처치 수(WoW의 WarpDeplete 자리). 클릭은 통과시킨다. */}
+        {/* 단수·남은 시간·처치 수(WoW의 WarpDeplete 자리)와 그만두기 버튼. 버튼 말고는 클릭을 통과시킨다. */}
         <section className="run-panel" style={{ top: mapTop + 8 }}>
           <div className="run-panel-sub">
             <span>Tier {tier.tier}</span>
@@ -635,10 +637,28 @@ function DungeonRun({ templates, run, tier, stats, waits, nickname, onStart, onB
             left={`${killed + pulled}/${totalMonsters}`}
             right={percent((killed + pulled) / totalMonsters)}
           />
+          {/* 런을 그만두는 버튼은 이 판 밑에 붙인다(J, 2026-12-04). 아래 띠 오른쪽 끝에 있다가 딜 미터에 자리를
+              내줬다. 판 안에 두면 판이 커지는 큰 창에서도 겹치지 않는다. */}
+          {/* 시작하기 전에는 단수 방으로 물러난다. enter 요청이 나간 뒤에는 막는다 — 물러나면 방금 열린 런이 남는다. */}
+          {!state.gateOpen && (
+            <button
+              type="button"
+              className="hud-button leave-button"
+              onClick={onBack}
+              disabled={secondsToStart <= 0}
+            >
+              Leave
+            </button>
+          )}
+          {/* 클리어하면 결과창의 Leave가 같은 일을 하므로 숨긴다. */}
+          {state.gateOpen && !state.cleared && (
+            <button type="button" className="hud-button leave-button" onClick={onLeave}>Abandon run</button>
+          )}
         </section>
 
         {/* 아래 띠(WoW의 WeakAuras 자리, HUD C): 가운데 한 기둥에 분노·체력·스킬을 쌓고, 왼쪽에 내 버프,
-            오른쪽에 대상과 그 디버프. 지도를 가리지 않게 띠 안에만 둔다. */}
+            오른쪽에 딜 미터. 지도를 가리지 않게 띠 안에만 둔다. 대상 프레임(체력 막대·출혈 아이콘)은 2026-12-04에
+            뺐다(J) — 대상의 체력은 머리 위 막대와 파란 테두리로 이미 보인다. */}
         <section className="hud" style={{ top: mapTop + mapHeight }}>
           <div className="hud-buffs">
             {buffed && (
@@ -666,45 +686,11 @@ function DungeonRun({ templates, run, tier, stats, waits, nickname, onStart, onB
             <SkillBar state={state} attackPower={state.playerAttackPower} />
           </div>
 
-          <div className="hud-target">
-            {target && (
-              <>
-                <HudBar
-                  className="hud-bar-enemy"
-                  ratio={target.hp / target.maxHp}
-                  left={nameOf(target)}
-                  right={percent(target.hp / target.maxHp)}
-                />
-                {/* 출혈을 거는 스킬(Whirling Slash)의 아이콘에 남은 초를 붙인다. */}
-                {target.bleed && (
-                  <div className="hud-debuffs">
-                    <AuraIcon icon={SKILL_ICONS.whirlingSlash} seconds={secondsLeft(state.tick, target.bleed.endTick)} />
-                  </div>
-                )}
-              </>
-            )}
-          </div>
+          <DamageMeter meter={state.meter} />
         </section>
 
         {!state.gateOpen && secondsToStart > 0 && (
           <p className="run-countdown" style={{ top: mapTop + tileSize, margin: 0 }}>{secondsToStart}</p>
-        )}
-
-        {/* 시작하기 전에는 단수 방으로 물러난다. enter 요청이 나간 뒤에는 막는다 — 물러나면 방금 열린 런이 남는다. */}
-        {!state.gateOpen && (
-          <button
-            type="button"
-            className="hud-button leave-button"
-            onClick={onBack}
-            disabled={secondsToStart <= 0}
-          >
-            Leave
-          </button>
-        )}
-
-        {/* 클리어하면 결과창의 Leave가 같은 일을 하므로 숨긴다. */}
-        {state.gateOpen && !state.cleared && (
-          <button type="button" className="hud-button leave-button" onClick={onLeave}>Abandon run</button>
         )}
 
         {/* 결과창. 런이 끝난 뒤라 칸을 덮어도 된다(J 결정, 2026-12-01). 죽었든 깼든 같은 자리에 뜬다. */}
