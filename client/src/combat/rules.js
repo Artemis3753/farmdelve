@@ -45,8 +45,9 @@ const TAB_RANGE = 8;
 // 플레이어 능력치를 넘기지 않았을 때 쓰는 값. 게임 화면은 언제나 장착 장비에서 계산한 값(stats.js의 gearStats)을
 // 넘기므로, 이 값으로 싸우는 것은 테스트뿐이다. 장비를 전투에 잇기(2026-12-03) 전의 상수 그대로라 — 공격력 10,
 // 체력 2000(2026-11-27 1000 → 2000, J), 방어력 0 — 그 전에 손으로 뽑은 테스트 정답이 그대로 맞는다. 시작 장비
-// +0의 실제 값과는 방어력만 다르다(장비는 112).
-const DEFAULT_STATS = { attackPower: 10, maxHp: 2000, armor: 0 };
+// +0의 실제 값과는 방어력만 다르다(장비는 112). 치명타 수치 0도 같은 이유다 — 다만 기본 5%는 장비와 상관없이
+// 붙으므로, 테스트 숫자를 지키는 것은 이 값이 아니라 시드를 넘기지 않는 것이다(createInitialState의 seed).
+const DEFAULT_STATS = { attackPower: 10, maxHp: 2000, armor: 0, crit: 0 };
 
 // 전투 밖 회복(2026-11-27, J): 어그로 붙은 몬스터가 하나도 살아 있지 않으면 초당 최대 체력의 5%가 찬다.
 // 솔로라 힐러가 없고 포션도 아직 없어서, 회복 수단이 0이면 22마리 동안 받은 피해가 쌓이기만 했다.
@@ -68,6 +69,47 @@ const PLAYER_ATTACK_TICKS = 2 * TICKS_PER_SECOND;
 // 방어력 → 피해 감소율은 armor / (armor + ARMOR_K)(백로그 Stats). 나눗셈이라 100%에
 // 닿지 않는다.
 const ARMOR_K = 1000;
+
+// 치명타(2026-12-03 J 결정). 확률 = 기본 5% + crit / (crit + CRIT_K)로, 방어력과 같은 나눗셈 모양이다(백로그
+// Stats: 퍼센트 능력치는 공식 하나). 기본 5%는 WoW(6.0.2부터 모든 직업)와 Fellowship 둘 다 같은 값이고, 장비
+// 수치의 감소 곡선 밖에서 더한다 — Fellowship도 5%를 감소 효과에서 뺀다.
+//
+// K를 방어력과 같은 1000으로 둔 것은 선데이가 정한 잠정값이다. 장비마다 10이면 +0 한 벌이 50 → 약 4.8%(합계
+// 약 9.8%), 다섯 칸을 +10으로 올리면 100 → 약 9.1%(합계 약 14.1%)다. 1단 기대 피해가 약 10% 오르는데,
+// 방어구를 넣을 때 받는 피해를 10% 줄인 것과 같은 크기로 맞췄다.
+//
+// 치명타 피해는 2배다. WoW·Fellowship 위키 둘 다 "두 배"라고 적는다.
+const CRIT_K = 1000;
+const BASE_CRIT_CHANCE = 0.05;
+const CRIT_MULTIPLIER = 2;
+
+// 장비 치명타 수치 → 치명타 확률(0~1보다 클 수 있음). 수치를 아주 크게 주면 1을 넘어서 언제나 치명타가 된다 —
+// 테스트가 "항상 치명타"를 만들 때 이걸 쓴다. 화면에 보일 일은 없다(장비 수치가 그만큼 크지 않다).
+export function critChance(crit) {
+  return BASE_CRIT_CHANCE + crit / (crit + CRIT_K);
+}
+
+// 시드가 있는 가짜 난수(PRNG, mulberry32). Math.random()을 부르면 같은 입력에 다른 결과가 나와서 이 파일의
+// 원칙(맨 위 주석)과 테스트가 깨진다. 그래서 난수 상자의 "지금 위치"(rngState, 32비트 정수)를 state에 들고 다니고,
+// 한 번 꺼낼 때마다 다음 위치를 같이 돌려준다. 같은 시드면 몇 번을 다시 해도 같은 수열이다.
+//
+// mulberry32를 고른 이유: 열 줄 안쪽이라 라이브러리가 필요 없고, 상태가 정수 하나라 state에 그대로 담긴다.
+// 암호용으로는 못 쓰지만 치명타 주사위에는 넘친다. Math.imul은 32비트 곱셈이다 — 그냥 *는 소수(double)로
+// 계산해서 큰 수에서 아래 자리가 날아간다.
+function nextRandom(rngState) {
+  const next = (rngState + 0x6d2b79f5) | 0;
+  let t = Math.imul(next ^ (next >>> 15), next | 1);
+  t = (t + Math.imul(t ^ (t >>> 7), t | 61)) ^ t;
+  return { value: ((t ^ (t >>> 14)) >>> 0) / 4294967296, rngState: next };
+}
+
+// 이번 피해가 치명타인지 굴린다. 굴린 뒤의 state(난수 위치가 한 칸 간 것)도 같이 돌려준다. 시드가 없으면(null)
+// 굴리지 않고 언제나 아니다 — 시드를 넘기지 않은 테스트의 피해 숫자가 그대로 맞게 하려는 것이다(J 결정).
+function rollCrit(state) {
+  if (state.rngState === null) return { crit: false, state };
+  const { value, rngState } = nextRandom(state.rngState);
+  return { crit: value < critChance(state.playerCrit), state: { ...state, rngState } };
+}
 
 // 분노(Rage)는 정수 단위로 센다: 1c = 10 단위, 최대 5c = 50 단위(spec-note). 0.5c를 만드는
 // 스킬(Brutal Swing)이 나중에 와도 소수가 필요 없게 하려는 것이다.
@@ -300,9 +342,11 @@ function createBody(template, scale) {
 // 기본값 1은 배율 1.0이라, 단수를 모르는 테스트는 템플릿 값 그대로 싸운다.
 // gateOpen이 false면 입구 세 칸에서 기다리는 상태로 시작한다. 기본값이 열림인 것은, Try again은 기다림 없이
 // 바로 시작하기 때문이다(J 결정, 2026-12-01).
-// stats는 플레이어 능력치 { attackPower, maxHp, armor }다(stats.js의 gearStats가 만든다). 런 동안 장비를 바꿀
+// stats는 플레이어 능력치 { attackPower, maxHp, armor, crit }다(stats.js의 gearStats가 만든다). 런 동안 장비를 바꿀
 // 수 없으므로 단수처럼 세울 때 한 번 받아 둔다. 넘기지 않으면 DEFAULT_STATS — 테스트용이다.
-export function createInitialState(monsters, packs, gateOpen = true, tier = 1, stats = DEFAULT_STATS) {
+// seed는 치명타 난수의 시작점(32비트 정수)이다. 게임 화면은 런마다 새로 뽑아 넘긴다. 넘기지 않으면 null이고
+// 치명타를 굴리지 않는다(rollCrit) — DEFAULT_STATS처럼 테스트용 기본값이다.
+export function createInitialState(monsters, packs, gateOpen = true, tier = 1, stats = DEFAULT_STATS, seed = null) {
   const scale = tierScale(tier);
   const placed = [];
 
@@ -352,6 +396,10 @@ export function createInitialState(monsters, packs, gateOpen = true, tier = 1, s
     playerMaxHp: stats.maxHp,
     playerAttackPower: stats.attackPower,
     playerArmor: stats.armor,
+    // 치명타 수치(장비에서 온 원래 숫자). 방어력처럼 확률로 바꾸는 일은 쓸 때 한다(critChance).
+    playerCrit: stats.crit,
+    // 치명타 난수의 지금 위치. null이면 치명타를 굴리지 않는다(rollCrit).
+    rngState: seed,
     // 체력이 0이 되면 true. 그 뒤로는 전투가 멈춘다(백로그: 죽으면 "try again"만).
     defeated: false,
     // 마지막 몬스터(보스가 있으면 보스)가 죽으면 true. defeated와 같이 그 뒤로는 전투가 멈추고, 화면은 이걸 보고 서버에
@@ -702,13 +750,20 @@ function hitTarget(state, target, rawDamage, ability) {
 // ability는 사건에 적을 이름이다('autoAttack' 또는 SKILLS의 키). 사건의 amount는 방어력을 뺀 값이고,
 // 남은 hp를 넘는 초과 피해는 따로 적지 않는다 — 읽을 곳이 없다.
 function damageMonster(state, monster, rawDamage, ability) {
-  // 쿨기 배율과 방어력을 같이 곱하고 반올림은 마지막에 한 번만 한다. 중간에 반올림하면 오차가 두 번 쌓인다.
+  // 치명타는 맞힐 때마다 따로 굴린다 — 광역 스킬이 다섯 명을 맞히면 다섯 번이다(WoW도 대상마다 굴린다).
+  const rolled = rollCrit(state);
+  const critMultiplier = rolled.crit ? CRIT_MULTIPLIER : 1;
+
+  // 쿨기 배율·치명타·방어력을 같이 곱하고 반올림은 마지막에 한 번만 한다. 중간에 반올림하면 오차가 두 번 쌓인다.
   const damage = Math.round(
-    rawDamage * damageMultiplier(state, monster) * (1 - monster.armor / (monster.armor + ARMOR_K)),
+    rawDamage * damageMultiplier(state, monster) * critMultiplier * (1 - monster.armor / (monster.armor + ARMOR_K)),
   );
   const hp = monster.hp - damage;
 
-  const hit = record(state, { type: 'damage', source: 'player', target: monster.id, ability, amount: damage });
+  // 사건의 crit은 화면이 숫자를 크게 그릴지 보는 칸이다. 플레이어 피해에만 있다 — 몬스터는 치명타가 없다(J 결정).
+  const hit = record(rolled.state, {
+    type: 'damage', source: 'player', target: monster.id, ability, amount: damage, crit: rolled.crit,
+  });
   if (hp > 0) {
     return { ...hit, monsters: state.monsters.map((m) => (m.id === monster.id ? { ...m, hp } : m)) };
   }
@@ -967,13 +1022,20 @@ function bleedStep(state) {
 
     const { endTick, nextTickTick } = m.bleed;
     const ticks = state.tick >= nextTickTick;
-    // 쿨기 배율은 거는 순간이 아니라 틱이 나가는 순간에 본다(현행 WoW처럼 스냅샷 없음). 출혈마다 배율을
-    // 저장할 필요가 없고, 버프가 꺼지면 이미 걸린 출혈도 바로 약해진다.
-    const amount = Math.round(BLEED_TICK_COEFFICIENT * state.playerAttackPower * damageMultiplier(state, m));
-    const hp = ticks ? m.hp - amount : m.hp;
+    let hp = m.hp;
     if (ticks) {
-      next = record(next, {
-        type: 'damage', source: 'player', target: m.id, ability: 'bleed', amount,
+      // 출혈도 틱마다 치명타를 굴린다(J 결정 — WoW는 4.0.1부터 모든 도트가 치명타가 난다). 틱이 나가지 않는 틱에는
+      // 굴리지 않는다: 굴리면 난수만 앞으로 가고 결과에는 아무 일이 없다.
+      const rolled = rollCrit(next);
+      // 쿨기 배율은 거는 순간이 아니라 틱이 나가는 순간에 본다(현행 WoW처럼 스냅샷 없음). 출혈마다 배율을
+      // 저장할 필요가 없고, 버프가 꺼지면 이미 걸린 출혈도 바로 약해진다.
+      const amount = Math.round(
+        BLEED_TICK_COEFFICIENT * state.playerAttackPower * damageMultiplier(state, m)
+          * (rolled.crit ? CRIT_MULTIPLIER : 1),
+      );
+      hp = m.hp - amount;
+      next = record(rolled.state, {
+        type: 'damage', source: 'player', target: m.id, ability: 'bleed', amount, crit: rolled.crit,
       });
     }
     if (hp <= 0) {

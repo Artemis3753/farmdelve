@@ -47,14 +47,18 @@ VALUES
 --    쪼개면 나중에 넷 다 다시 잡아야 한다.
 --
 --    슬롯이 안 쓰는 스탯은 0이다. 낫은 방어력이 없고, 방어구는 공격력이 없다.
---    base_crit은 DEFAULT 0이라 목록에서 뺐다.
-INSERT INTO gear_template (name, slot, rarity, base_attack_power, base_health, base_armor)
+--
+--    - 치명타 10 × 5 = 50(2026-12-03): 치명타는 모든 칸에 붙는 보조 능력치다(백로그
+--      Stats). 확률은 기본 5% + crit / (crit + 1000)이라 +0 한 벌이 약 9.8%, 다섯 칸
+--      +10이 약 14.1%다(client/src/combat/rules.js CRIT_K). 다섯 칸이 같은 값인 것은
+--      방어구 넷을 똑같이 둔 것과 같은 이유다.
+INSERT INTO gear_template (name, slot, rarity, base_attack_power, base_health, base_armor, base_crit)
 VALUES
-  ('Solid Scythe',  'weapon', 'common', 10,  0, 0),
-  ('Straw Hat',     'head',   'common',  0, 500, 28),
-  ('Work Shirt',    'chest',  'common',  0, 500, 28),
-  ('Work Trousers', 'legs',   'common',  0, 500, 28),
-  ('Muck Boots',    'feet',   'common',  0, 500, 28);
+  ('Solid Scythe',  'weapon', 'common', 10,  0,  0, 10),
+  ('Straw Hat',     'head',   'common',  0, 500, 28, 10),
+  ('Work Shirt',    'chest',  'common',  0, 500, 28, 10),
+  ('Work Trousers', 'legs',   'common',  0, 500, 28, 10),
+  ('Muck Boots',    'feet',   'common',  0, 500, 28, 10);
 
 
 -- 3. 강화 비용표 10행. 한 행이 "n-1에서 n으로 올리는 비용"이라 1부터 시작한다.

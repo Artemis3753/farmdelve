@@ -1,17 +1,17 @@
 import { describe, expect, test } from 'vitest'
 import { gearStats, upgradedStat } from './stats.js'
 
-// 케이스 목록과 이유는 docs/test-plan.md의 Q절(GS1~GS7)에 있다. 정답은 백로그 공식
+// 케이스 목록과 이유는 docs/test-plan.md의 Q절(GS1~GS8)에 있다. 정답은 백로그 공식
 // base × (1 + 0.1 × 단계)에서 손으로 뽑은 숫자다.
 
-// /api/templates의 gear 모양에서 필요한 필드만. 값은 시드와 같다(낫 공격력 10, 방어구 체력 500·방어력 28).
+// /api/templates의 gear 모양에서 필요한 필드만. 값은 시드와 같다(낫 공격력 10, 방어구 체력 500·방어력 28, 다섯 다 치명타 10).
 const TEMPLATES = {
   gear: [
-    { gearTemplateId: 1, baseAttackPower: 10, baseHealth: 0, baseArmor: 0 },
-    { gearTemplateId: 2, baseAttackPower: 0, baseHealth: 500, baseArmor: 28 },
-    { gearTemplateId: 3, baseAttackPower: 0, baseHealth: 500, baseArmor: 28 },
-    { gearTemplateId: 4, baseAttackPower: 0, baseHealth: 500, baseArmor: 28 },
-    { gearTemplateId: 5, baseAttackPower: 0, baseHealth: 500, baseArmor: 28 },
+    { gearTemplateId: 1, baseAttackPower: 10, baseHealth: 0, baseArmor: 0, baseCrit: 10 },
+    { gearTemplateId: 2, baseAttackPower: 0, baseHealth: 500, baseArmor: 28, baseCrit: 10 },
+    { gearTemplateId: 3, baseAttackPower: 0, baseHealth: 500, baseArmor: 28, baseCrit: 10 },
+    { gearTemplateId: 4, baseAttackPower: 0, baseHealth: 500, baseArmor: 28, baseCrit: 10 },
+    { gearTemplateId: 5, baseAttackPower: 0, baseHealth: 500, baseArmor: 28, baseCrit: 10 },
   ],
 }
 
@@ -38,13 +38,24 @@ describe('gear stats (Q)', () => {
   test('GS2: only the five equipped pieces count — the spare +3 hat in the bag does not', () => {
     // 체력: 모자 500 × 1.3 = 650, 바지 500 × 2 = 1000, 셔츠·신발 500씩 → 2650.
     // 방어력: 28 × 1.3 = 36.4 → 36, 28 × 2 = 56, 28 + 28 → 148. 여분 모자를 셌다면 3300·184가 된다.
-    expect(gearStats(PLAYER, TEMPLATES)).toEqual({ attackPower: 10, maxHp: 2650, armor: 148 })
+    // 치명타: 모자 13, 바지 20, 낫·셔츠·신발 10씩 → 63.
+    expect(gearStats(PLAYER, TEMPLATES)).toEqual({ attackPower: 10, maxHp: 2650, armor: 148, crit: 63 })
   })
 
   test('GS3: an empty slot is skipped', () => {
     const noHat = { ...PLAYER, equipped: { ...PLAYER.equipped, head: null } }
 
-    // GS2에서 모자 몫(650, 36)만 빠진다.
-    expect(gearStats(noHat, TEMPLATES)).toEqual({ attackPower: 10, maxHp: 2000, armor: 112 })
+    // GS2에서 모자 몫(650, 36, 13)만 빠진다.
+    expect(gearStats(noHat, TEMPLATES)).toEqual({ attackPower: 10, maxHp: 2000, armor: 112, crit: 50 })
+  })
+
+  test('GS8: crit comes from all five slots, the weapon included, with upgrades', () => {
+    // 낫을 +5로: 10 × 1.5 = 15. 나머지는 GS2와 같아서 15 + 13 + 10 + 20 + 10 = 68.
+    const sharpScythe = {
+      ...PLAYER,
+      gear: PLAYER.gear.map((g) => (g.gearInstanceId === 1 ? { ...g, upgradeLevel: 5 } : g)),
+    }
+
+    expect(gearStats(sharpScythe, TEMPLATES).crit).toBe(68)
   })
 })
