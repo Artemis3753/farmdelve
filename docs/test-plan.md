@@ -633,14 +633,35 @@ Breakages added for both: 24, all caught. The server's `TT1` checks the `tiers` 
 | GS1 | `upgradedStat`: +0 keeps the base, +10 doubles it, 28 at +7 (47.6) rounds to 48 | The upgrade formula |
 | GS2 | `gearStats` sums the five equipped pieces only; a spare +3 hat in the bag does not count | Counting the bag would inflate health |
 | GS3 | An empty slot (`null`) is skipped | Armor slots starting empty is still in the design |
-| GS4 | Stats passed to `createInitialState` set full health, attack power and armor | — |
+| GS4 | Stats passed to `createInitialState` set full health, attack power, armor and crit | Crit added 2026-12-03 |
 | GS5 | Doubling attack power doubles the auto-attack, Furious Thrust, Brutal Swing, Overhead Slam, the spin and the bleed | Damage leaves from six places; one missed would not scale |
 | GS6 | Player armor 1000 halves a hit of 20 to 10, and 112 turns 20 into 18, in health and in the event | The player-side formula and its rounding |
 | GS7 | `skillNumbers(20)` shows Furious Thrust at 160 | A tooltip must not show a number the fight does not use |
+| GS8 | `gearStats` sums crit from all five slots, the weapon included, with upgrades | Crit is the one stat every slot carries |
 
 The author approved these seven cases. Breakages added for this slice: 17, all caught.
 Tests written before this slice keep passing unchanged because `createInitialState` falls back to
 `DEFAULT_STATS` (attack power 10, health 2000, armor 0), the numbers they were worked out with.
+
+### R. Critical strikes — `combatReducer`, `critChance` (2026-12-03)
+
+| # | Case | Why |
+|---|---|---|
+| CR1 | The same seed gives the same hits; at 55% both auto-attacks and the bleed ticks of a 5c bleed mix crits and plain hits | The fight stays reproducible, and every hit, bleed ticks included, moves the generator on |
+| CR2 | A crit Furious Thrust deals 160 instead of 80 and its event says `crit: true` | The 2× hit and the field the screen reads |
+| CR3 | Without a seed nothing crits, even at a chance above 100% | What keeps the older tests' numbers valid |
+| CR4 | A bleed's first tick crits for 100; with crits turned off after it, the next two ticks deal 50 | Bleeds roll per tick, not once when they land |
+| CR5 | A monster hit stays 20 while the player always crits, and its event has no `crit` | Only the player crits |
+| CR6 | `critChance(0)` is 5% and `critChance(1000)` is 55% | The formula |
+
+The author approved CR1–CR6 and GS8. CR2, CR4 and CR5 give the player a crit of 10⁹, a chance above
+1, so "this hit crits" is fixed rather than waited for across seeds. GS4 now passes crit too: without
+it, nothing checked that the crit stat reaches the fight.
+
+Player damage events now always carry `crit`, so twelve expected events in section I gained
+`crit: false`; their numbers did not change. `gearStats` returns `crit`, so GS2 and GS3 gained it
+too. Breakages added for this slice: 15, all caught (two were missed at first, the bleed not moving
+the generator and the crit stat not reaching the state, which is why CR1 and GS4 were extended).
 
 ## Movement rule change (2026-11-17)
 

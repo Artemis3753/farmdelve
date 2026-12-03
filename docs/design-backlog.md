@@ -2008,7 +2008,8 @@ the time is `end_time - start_time`, both stamped by the server.
 - **Percent stats share one formula:** `value / (value + K)`.
   - Armor: `armor / (armor + 1000)`. Being a division it cannot reach
     100%, so no separate cap rule is needed.
-  - Critical strike: same shape, K still open.
+  - Critical strike: same shape with K = 1000, plus a flat 5% base
+    (settled 2026-12-03, see "Critical strike" below).
   - WoW and Fellowship both use banded diminishing returns instead. WoW
     takes no penalty to 30% and then 10/20/30/40/50% by band
     ([Warcraft Wiki](https://warcraft.wiki.gg/wiki/Combat_rating_system),
@@ -2024,8 +2025,8 @@ the time is `end_time - start_time`, both stamped by the server.
 - **Gear in combat (2026-12-03).** The five equipped pieces, upgrades
   included, are summed by `gearStats` in `client/src/stats.js`. The smithy
   shows the same numbers and the run reads them once at the start, so the
-  two cannot disagree. Bag gear does not count. Critical strike comes in a
-  later slice: it needs randomness in a reducer that has none today.
+  two cannot disagree. Bag gear does not count. Critical strike followed
+  the same day (below).
   - **Every source of player damage is attack power × a coefficient**:
     auto-attack 4, Furious Thrust 8, Brutal Swing 4, Overhead Slam
     20 × n^0.6, the spin tick 9 and the bleed tick 5. At the starting
@@ -2058,6 +2059,50 @@ the time is `end_time - start_time`, both stamped by the server.
     marked physical or magic, so there is nothing to split on.
   - Tooltips show the computed damage for the current attack power, not
     the coefficient, as WoW's do.
+- **Critical strike (2026-12-03).** Chance = 5% + `crit / (crit + 1000)`,
+  a crit deals double damage, and only the player crits.
+  - **The 5% base and the 2× hit match both games.** WoW gives every class
+    5% since patch 6.0.2 and describes a crit as "twice your normal
+    damage" ([Warcraft Wiki](https://warcraft.wiki.gg/wiki/Critical_strike)).
+    Fellowship gives every hero 5.00% and calls a crit "doubling their
+    effectiveness" ([Fextralife](https://fellowship.wiki.fextralife.com/Stats));
+    [FellowBIS](https://fellowbis.com/stats-guide) adds that the 5% sits
+    outside the diminishing returns, as it does here. Both checked
+    2026-12-03; the Warcraft Wiki page is marked outdated.
+  - **Every player hit rolls on its own**: auto-attacks, each target of an
+    area skill, each spin tick and each bleed tick. WoW has let all DoTs
+    crit since patch 4.0.1
+    ([Warcraft Wiki](https://warcraft.wiki.gg/wiki/Damage_over_Time)). The
+    options not taken were "direct damage only" and "roll once when the
+    bleed lands", which swings a whole bleed at once.
+  - **Monsters never crit.** Neither game's sources settled whether enemies
+    crit players, and a monster crit would make deaths and leaderboard
+    times depend more on luck.
+  - **Every slot carries 10 crit**, the weapon included, upgraded like the
+    other stats: about 9.8% at +0 and 14.1% with all five at +10. Expected
+    damage at tier 1 rises by about 10%, the same size as the 10% the armor
+    took off incoming damage. Provisional, like the other balance numbers.
+  - **The fight stays reproducible.** The combat reducer never calls
+    `Math.random`. The dungeon screen picks a seed once per run and the
+    state carries a seeded generator (mulberry32) forward, so the same seed
+    and the same inputs give the same fight. A state with no seed rolls no
+    crits, which keeps every combat test written before crits unchanged.
+  - Crit hits float up twice the plain size (direct 24 → 48 px, bleed
+    12 → 36 px at scale 4) with a 13×12 pixel burst on their left. A
+    direct crit and its burst turn gold (the game's highlight color); a
+    bleed crit and its burst stay blood red, so the two still read apart
+    by color. The burst was picked over a scythe-cut and a three-ray
+    mark; drawn behind the number, every mark blurred the digit "1".
+  - When several numbers land on one tile, the grid is spaced by the
+    largest number in the group, and widens from 2× to 3× the font size
+    if any of them carries a burst, so a crit does not cover its
+    neighbors.
+  - **The smithy does not show crit yet.** At 1280×720 the armor line
+    would become "Health 1000 / Armor 56 / Crit 20", 406 px on a 324 px
+    paper (measured 2026-12-03); shorter labels and narrower gaps still
+    leave it 10 px over. All five pieces carry the same 10 for now, so
+    there is nothing to compare. It comes back when the paper is redone for
+    the postponed "now → next" display.
 - **Bleeds ignore armor**, as in WoW
   ([Warcraft Wiki](https://warcraft.wiki.gg/wiki/Bleed), checked
   2026-11-03). Monster armor does not scale with
@@ -2238,7 +2283,8 @@ Non-blocking:
   cuts against Overhead Slam's deliberately smooth curve. Intended synergy,
   or move one of them?
 - Names for the thirteen talents.
-- Critical strike's K value. (Base GCD settled 2026-09-15: 1 second.)
+- ~~Critical strike's K value~~ — **settled 2026-12-03:** 1000, plus a 5%
+  base. See "Critical strike" under Stats. (Base GCD settled 2026-09-15: 1 second.)
 - ~~Starting scythe's base stats~~ — **settled 2026-12-03.** The 10 attack
   power placeholder stays: skill coefficients were set so that 10 gives the
   damage tier 1 was tuned with. See "Gear in combat" under Stats.
