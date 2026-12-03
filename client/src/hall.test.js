@@ -8,7 +8,6 @@ import {
   HALL_HEIGHT,
   HALL_START,
   HALL_WIDTH,
-  OPEN_TIERS,
   TALENT_STAND,
   TIER_DOORS,
 } from './hall.js'
@@ -39,22 +38,21 @@ function tiersReached(openTiers) {
 
 describe('dungeon hall', () => {
   it('DH1: the tier 1 door and the exit can be walked to from the start', () => {
-    const spots = [...reachable()].map((k) => k.split(',').map(Number))
+    const spots = [...reachable(1)].map((k) => k.split(',').map(Number))
     expect(spots.some(([x, y]) => tierDoorAt(x, y) === 1)).toBe(true)
     expect(spots.some(([x, y]) => isHallExit(x, y))).toBe(true)
   })
 
-  it('DH2: tiers 2 to 10 cannot be stepped on, the body only turns', () => {
-    expect(OPEN_TIERS).toBe(1)
+  it('DH2: with one tier open, doors 2 to 10 cannot be stepped on, the body only turns', () => {
     for (const { tier } of TIER_DOORS.slice(1)) {
       const below = { ...spotInFront(tier), facing: 'left' }
       expect(tierDoorAt(below.x, below.y)).toBeNull()
-      expect(stepInHall(below, 'up')).toEqual({ ...below, facing: 'up' })
+      expect(stepInHall(below, 'up', 1)).toEqual({ ...below, facing: 'up' })
     }
-    // 문 사이의 벽도 같다.
+    // 문 사이의 벽은 모든 문이 열려 있어도 막혀 있다.
     for (let x = 0; x < HALL_WIDTH; x += 2) {
       const below = { x, y: 1, facing: 'left' }
-      expect(stepInHall(below, 'up')).toEqual({ ...below, facing: 'up' })
+      expect(stepInHall(below, 'up', 10)).toEqual({ ...below, facing: 'up' })
     }
   })
 
@@ -88,7 +86,7 @@ describe('dungeon hall', () => {
       [{ x, y: y - 1, facing: 'left' }, 'down'],
     ]
     for (const [from, direction] of sides) {
-      expect(stepInHall(from, direction)).toEqual({ ...from, facing: direction })
+      expect(stepInHall(from, direction, 10)).toEqual({ ...from, facing: direction })
     }
   })
 

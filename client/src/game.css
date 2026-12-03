@@ -72,7 +72,7 @@
 }
 
 .main-board .leaderboard-list li {
-  grid-template-columns: 2em minmax(0, 1fr) auto;
+  grid-template-columns: 2em minmax(0, 1fr) auto auto;
   gap: 0.5em;
   /* 위아래가 좁은 이유: 24px 글자로 10줄 + 내 줄이 ×3 창(높이 700)에 다 들어가야 한다. */
   padding: 0.1em 2px;
@@ -85,6 +85,7 @@
 }
 
 .main-board .leaderboard-rank,
+.main-board .leaderboard-tier,
 .main-board .leaderboard-time {
   font-family: inherit;
 }
@@ -490,7 +491,7 @@
 /* 홈 순위판과 같은 칸 나눔. minmax(0, …)이 있어야 긴 이름이 시간을 밀어내지 않고 말줄임표로 잘린다.
    위아래 여백이 0인 이유: 10줄 + 내 줄이 차도 결과창이 1440×707 창의 지도 높이(약 650px) 안에 들어가야 한다. */
 .run-result .leaderboard-list li {
-  grid-template-columns: 2em minmax(0, 1fr) auto;
+  grid-template-columns: 2em minmax(0, 1fr) auto auto;
   gap: 0.5em;
   padding: 0 2px;
 }
@@ -502,6 +503,7 @@
 }
 
 .run-result .leaderboard-rank,
+.run-result .leaderboard-tier,
 .run-result .leaderboard-time {
   font-family: inherit;
 }
@@ -929,7 +931,7 @@
 
 .leaderboard-list li {
   display: grid;
-  grid-template-columns: 3em 1fr auto;
+  grid-template-columns: 3em 1fr auto auto;
   gap: 8px;
   padding: 2px 6px;
 }
@@ -948,6 +950,7 @@
 }
 
 .leaderboard-rank,
+.leaderboard-tier,
 .leaderboard-time {
   font-family: var(--mono);
 }

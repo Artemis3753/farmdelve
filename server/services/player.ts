@@ -8,6 +8,7 @@ import { RegExpMatcher, englishDataset, englishRecommendedTransformers } from 'o
 import pool from '../db/pool.js';
 import { TIME_SCALE } from '../config.js';
 import { serviceError } from './errors.js';
+import { ENTRY_MARGIN } from './dungeon.js';
 
 // 반환 타입은 equip과 같은 이유로 적지 않는다(2026-11-22 결정).
 //
@@ -21,11 +22,16 @@ import { serviceError } from './errors.js';
 export async function getPlayer(playerId: number) {
   const [player, gear, slots, stacks, plots] = await Promise.all([
     // nickname은 클리어 화면의 이름 칸을 지금 이름으로 채워 두려고 싣는다. 안 정했으면 null이다.
-    pool.query<{ gold: number; highestTierCleared: number; nickname: string | null }>(
-      `SELECT gold, highest_tier_cleared AS "highestTierCleared", nickname
+    //
+    // openTiers는 단수 방에서 열어 둘 가장 높은 문이다(2026-12-03). 입장 규칙(최고 클리어 + ENTRY_MARGIN)을
+    // 서버만 들고 있으려고 계산한 값을 보낸다. 단수 표의 맨 위(10단)에서 멈춘다 — 9단을 깨면 11이 된다.
+    pool.query<{ gold: number; highestTierCleared: number; openTiers: number; nickname: string | null }>(
+      `SELECT gold, highest_tier_cleared AS "highestTierCleared",
+              LEAST(highest_tier_cleared + $2, (SELECT MAX(tier) FROM dungeon_tier_template)) AS "openTiers",
+              nickname
          FROM player
         WHERE player_id = $1`,
-      [playerId],
+      [playerId, ENTRY_MARGIN],
     ),
 
     pool.query<{ gearInstanceId: number; gearTemplateId: number; upgradeLevel: number }>(

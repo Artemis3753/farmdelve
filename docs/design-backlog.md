@@ -16,9 +16,10 @@ Last updated: 2026-11-26
 - Three weapon specializations: Scythe (melee), Crossbow (ranged),
   Watering Can (control / debuffs).
 - Stack: React, Node.js/Express, PostgreSQL.
-- Leaderboard ranked by fastest tier 1 clear (2026-11-26). It was "highest
-  tier cleared" until the scope shrank to tier 1 only, which would tie
-  everyone who clears it.
+- Leaderboard ranked by highest tier cleared, then by the fastest clear at
+  that tier (2026-12-03). It was "fastest tier 1 clear" from 2026-11-26,
+  while the scope was tier 1 only and "highest tier" would have tied
+  everyone who cleared it.
 - No anti-cheat on the leaderboard — accepted as a known limitation.
   Not a commercial release.
 
@@ -293,8 +294,16 @@ Last updated: 2026-11-26
   | Tier | Time limit |
   |---|---|
   | 1–4 | 5 min |
-  | 5–8 | 10 min |
-  | 9–10 | 15 min |
+  | 5–8 | 6 min |
+  | 9–10 | 7 min |
+
+- **The bands were 5 / 10 / 15 minutes until 2026-12-03.** Every tier is
+  the same 22-monster corridor, and the first hand-played tier 1 run took
+  2:57. Tier 10 monsters have about twice the health, so even without
+  upgrades a tier 10 run lands around six minutes (less, since walking does
+  not scale). Fifteen minutes would never run out, and the overtime rule
+  (no crests) would stop meaning anything at the top. Flat 5 minutes was
+  the other option; the author kept a gentle step.
 
 - Clear rewards: gold, plus tiered upgrade materials called **crests**
   (three tiers), modeled on WoW's heroic/mythic crests. Higher crest tiers
@@ -304,8 +313,15 @@ Last updated: 2026-11-26
   +2 (1 + 2) with two left over, and 100 gold is well above a wheat plot (8
   per 20 minutes), keeping the dungeon the main gold source. The values live
   in `dungeon_tier_template` next to the time limit, because the crest tier
-  steps on the same bands. Tiers 2–10 carry the same placeholder numbers;
-  they are outside the DoD. Half of an odd gold reward rounds down.
+  steps on the same bands. Half of an odd gold reward rounds down.
+- **Gold grows with the tier (2026-12-03):** `100 × 1.08^(tier − 1)`,
+  rounded — 100 at tier 1, 200 at tier 10. It rises at the same rate as the
+  monsters, so the reward keeps pace with the risk. Every tier still pays 5
+  crests of its band. The formula is baked into the table rather than
+  computed in code, because the server pays the reward and the server reads
+  the table. A running database got the new values from
+  `server/db/update-tiers-2026-12.sql`: the seed only runs on an empty data
+  volume.
 - **Overtime clears still count**, but pay **50% of the currency and no
   crests at all.** Crests are the deep-upgrade gate, so missing the timer
   costs progression rather than the run itself.
@@ -314,6 +330,11 @@ Last updated: 2026-11-26
   the loop is actually fun to repeat.
 - **Tier scaling: monster health and damage both rise 8% per tier,
   compounding** (2026-08-26). Tier 10 is therefore 1.08⁹ ≈ **2.0× tier 1**.
+  Combat applies it since 2026-12-03 (`tierScale` in `combat/rules.js`): each
+  monster's health and auto-attack are multiplied once, rounded, when the
+  corridor is set up, and so is the boss's charge, which is a constant in
+  code rather than a template value. Health bars read each monster's own
+  starting health (`maxHp`), not the template's.
   WoW's Mythic+ compounds 7% per level in its low range and 8–10% higher
   up; 8% was picked because it lands tier 10 at exactly double, matching
   what a +10 upgrade does to a player's stats. The two ceilings line up on
@@ -326,8 +347,50 @@ Last updated: 2026-11-26
 - Players also grow from drops, not just upgrading, so a geared player will
   outpace the curve somewhat in the late tiers. That is intended — it reads
   as "the gear paid off." WoW layers affixes on top of raw scaling to keep
-  the pressure on; **we have no affixes, so the tension at depth has to
-  come from monster mechanics instead.**
+  the pressure on. This said "we have no affixes" until 2026-12-03; see
+  *Affixes* below.
+
+### Affixes (2026-12-03)
+
+Planned, not built yet. Fixed per band of tiers, so tiers 1–4 have none:
+
+| Tier | Affixes |
+|---|---|
+| 1–4 | none |
+| 5–8 | Raging |
+| 9–10 | Raging, Bursting |
+
+- **Raging:** a monster below 30% health deals double damage. **Bursting:**
+  each monster that dies puts a 4-second damage-over-time on the player,
+  stacking. Both are WoW affixes that were retired in patch 11.0.2
+  ([Warcraft Wiki](https://warcraft.wiki.gg/wiki/Mythic%2B_affix), read
+  2026-12-03). The names are placeholders until the author picks names.
+- **Why this pair:** they push in opposite directions. Raging asks for a
+  fast finish once a pack is low; Bursting punishes killing a whole pack at
+  once. At tiers 9–10 the two collide, which is a decision the Scythe's
+  area kit does not answer by itself. Raging is also the cheapest mechanic
+  to build: one health check on a monster's hit. Bursting reuses the bleed
+  tick code, pointed at the player.
+- **Rejected pairs:** Bolstering (a death strengthens nearby monsters)
+  makes even area damage the right answer, which the Scythe already
+  rewards, so it adds little. Fortified and Tyrannical (flat health and
+  damage) are the cheapest, but they are the same kind of change as the 8%
+  scaling and would barely be felt.
+- **How WoW places them** (Midnight Season 1, same source): level 2 a
+  helper affix, level 5 a rotating affix, level 7 Tyrannical or Fortified,
+  level 10 both, level 12 a death-penalty affix. Patch 10.1.0 spread the
+  levels apart to give players time to adjust before new mechanics arrive.
+  Our three bands follow the same idea, matched to the crest and
+  time-limit bands.
+- **Fellowship** keeps fixed difficulty modifiers ("ascensions") apart from
+  two random "curses", and every curse comes with a benefit
+  ([Method](https://www.method.gg/fellowship/fellowship-all-ascensions-and-curses),
+  read 2026-12-03). The random part was not taken.
+- **Not rotated weekly**, unlike both games. A playtest lasts days, and a
+  leaderboard where conditions change mid-week no longer compares runs.
+  Rotation would also need a clock in the code.
+- **If time runs out, unfinished affixes are dropped** (deadline
+  2026-12-09).
 
 ### Pack layout and chain pulling (2026-09-10)
 
@@ -1577,9 +1640,14 @@ A body that was not walking was one frozen frame.
 
 Stepping on the dungeon's door used to open the run at once, so the clock was already running on arrival.
 
-- **A room with one door per tier, then a confirmation** (the author's design). Walking into the tier 1
-  door shows its time limit and rewards with Start and Cancel. Tiers 2–10 are closed (`OPEN_TIERS`),
-  because combat does not apply the 8% tier scaling yet: an open tier 2 would be tier 1 again.
+- **A room with one door per tier, then a confirmation** (the author's design). Walking into an open
+  door shows its time limit and rewards with Start and Cancel. Tiers 2–10 were closed until 2026-12-03,
+  while combat did not apply the 8% tier scaling.
+- **Open doors come from the server (2026-12-03).** `/api/player` sends `openTiers`: the highest tier
+  cleared in time plus `ENTRY_MARGIN` (2), capped at the top of the tier table. That is the same rule the
+  server uses to refuse a run, kept in one place: if the client held its own "+2", changing one side
+  would open a door the server then refuses. A clear that raises the record returns the new `openTiers`;
+  an overtime or failed clear returns null and the client keeps what it had.
 - **Start leads to the corridor, behind a fence, for a count of three.** WoW works the same way: the
   keystone is activated inside the dungeon, a wall stands for ten seconds, and the timer starts when it
   falls. Ten seconds is for a party to get ready; three is enough to move a hand to the keys.
@@ -1604,7 +1672,8 @@ Stepping on the dungeon's door used to open the run at once, so the clock was al
   moves. Door 1, the only open one, is the brightest.
 - **The fence (`barn/gate.png`) is one image cut per row**, so it scrolls with the grid.
 - **Known weak points:** every locked door is the same sprite, so doors 8–10 are as bright as door 2
-  while the wall around them darkens; the hero's dark hair and legs blend into the open door.
+  while the wall around them darkens; the hero's dark hair and legs blend into the open door. The light
+  is baked into the picture for door 1 only, so doors opened later look no brighter than locked ones.
 - **A lectern opens a placeholder for the talent tree (2026-12-02)** (`TALENT_STAND`, beside the
   starting tile). The tree is outside the DoD, but a player should see that it exists before the
   playtest. It sits in this room because talents are chosen before a run, like the tier. It opens like
@@ -1807,20 +1876,29 @@ URL would share one save and overwrite each other, and the leaderboard in
 - **Starting state:** the database function `create_player()`, so the seed
   and the server cannot drift apart.
 
-### Leaderboard (2026-11-27)
+### Leaderboard (2026-11-27, revised 2026-12-03)
 
-Fastest tier 1 clear, read from `dungeon_run` (`services/leaderboard.ts`).
-Nothing new is stored: the time is `end_time - start_time`, both stamped
-by the server.
+One board: highest tier cleared first, then the fastest clear at that tier.
+Read from `dungeon_run` (`services/leaderboard.ts`). Nothing new is stored:
+the time is `end_time - start_time`, both stamped by the server.
 
-- **Which runs count:** tier 1, `cleared`, and inside the time limit. The
-  limit check is the same boundary `completeDungeon` uses for overtime, so
-  a run that was paid the full reward is always on the board. An overtime
-  clear does not raise the best tier, so it does not rank either.
-- **One row per player:** their fastest run. Ranking every run would let
-  one player fill the top ten alone.
-- **Rank:** `RANK()`, so equal times share a place and the next one skips
-  (1, 1, 3). Top 10, plus the viewer's own rank even when it is lower.
+- **Why one board (2026-12-03):** it was "fastest tier 1 clear" while only
+  tier 1 existed. Once tiers 2–10 opened, a board per tier was the other
+  option, but three to five playtesters would leave most of ten boards
+  empty. One board is also the original design from before the scope cut.
+- **Which runs count:** any tier, `cleared`, and inside that tier's time
+  limit. The limit check is the same boundary `completeDungeon` uses for
+  overtime, so a run that was paid the full reward is always on the board.
+  An overtime clear does not raise the best tier, so it does not rank
+  either.
+- **One row per player:** their highest tier, with their fastest run at
+  that tier (`DISTINCT ON`). Taking the highest tier and the fastest time
+  separately would pair a tier 2 record with a tier 1 time. Ranking every
+  run would let one player fill the top ten alone. Each row carries
+  `bestTier`, shown as `T3`.
+- **Rank:** `RANK()` over tier, then time, so equal records share a place
+  and the next one skips (1, 1, 3). Top 10, plus the viewer's own rank even
+  when it is lower.
 - **Names:** a nickname set on the clear screen, otherwise `Guest #<id>`.
   Showing the id is safe because the cookie secret is `guest_token`, not
   the id.
@@ -2252,7 +2330,12 @@ Table list is settled — see `data-model.md`. What is left:
 - **Multiplayer / tank-healer-dps roles** — possible future expansion.
 - **Cut from the Definition of Done on 2026-11-22** (see §5 for why):
   - **Dungeon tiers 2 through 10.** The tier rules in §1 stay as designed;
-    only tier 1 gets built.
+    only tier 1 gets built. **Reopened by the author on 2026-12-02**, with a
+    2026-12-09 deadline: the doors, tier scaling, gear stats in combat,
+    rewards by tier, the leaderboard and affixes.
+  - **New monster kinds and a second boss at higher tiers** (2026-12-03).
+    Each needs new art and a new mechanic, about two days apiece, and would
+    push the reopened tiers past their deadline.
   - **The Scythe talent tree.** Its thirteen talents stay designed in §1. Since 2026-12-02 a lectern
     in the tier-door room shows a "Coming soon" placeholder for it.
   - **The boss's second mechanic.** The boss was cut here too, and came back

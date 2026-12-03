@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { combatReducer, createInitialState } from './rules.js'
+import { combatReducer, createInitialState, tierScale } from './rules.js'
 
 // 케이스 목록과 각 케이스를 왜 두는지는 docs/test-plan.md에 있다(A1~A5, B1~B7).
 // 이 파일은 그 목록에 승인된 케이스만 담는다.
@@ -76,6 +76,7 @@ describe('createInitialState — initial layout (seam A)', () => {
         x: 20,
         y: 4,
         hp: 30,
+        maxHp: 30,
         armor: 0,
         aggro: false,
         attackDamage: 10,
@@ -127,6 +128,16 @@ describe('createInitialState — initial layout (seam A)', () => {
     expect(state.monsters.map((m) => m.id)).toEqual([0, 1, 2])
     // 2번 팩의 첫 마리는 1번 팩이 몇 칸을 썼든 상관없이 자기 기준점에 선다.
     expect(state.monsters[2]).toMatchObject({ packNumber: 2, x: 20, y: 4 })
+  })
+
+  test('A6: tier 10 doubles health and auto-attack damage, rounded, and leaves armor alone', () => {
+    // 1.08^9 = 1.999…. 정답은 백로그의 "10단 ≈ 1단의 2배"에서 손으로 적는다.
+    expect(tierScale(1)).toBe(1)
+    expect(tierScale(10)).toBeCloseTo(1.999, 3)
+
+    const state = createInitialState(MONSTERS, [{ packNumber: 1, monsterTemplateId: 2, amount: 1 }], true, 10)
+
+    expect(state.monsters[0]).toMatchObject({ hp: 160, maxHp: 160, armor: 250, attackDamage: 40 })
   })
 
   test('A5: the player starts at the left end of the corridor, in the middle row, facing right', () => {

@@ -156,6 +156,12 @@ docker compose up -d --no-build
 change to `schema.sql` does **not** reach the running database: the schema
 loads only into an empty data volume, and there are no migrations, so
 applying it means `docker compose down -v` and losing every guest save.
+The same goes for `seed.sql`. A change to seeded values ships as a one-off
+file run once after `git pull`, for example:
+
+```bash
+docker compose exec -T db psql -U farmdelve -d farmdelve < server/db/update-tiers-2026-12.sql
+```
 
 ## Taking it down
 

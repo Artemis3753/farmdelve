@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 
-// 1단 최단 클리어 순위(2026-11-27). 메인 화면과 클리어 화면 두 곳에 같은 컴포넌트를 둔다.
+// 최고 단수 순위(2026-11-27 1단 최단 클리어로 시작, 2026-12-03 높은 단수가 위). 메인 화면과 클리어 화면 두 곳에
+// 같은 컴포넌트를 둔다. 줄마다 그 사람의 최고 단수와 그 단수의 가장 빠른 시간이다.
 //
 // 데이터를 부모가 받아서 넘기지 않고 여기서 직접 부르는 이유: 두 화면 모두 "뜰 때 지금 순위를
 // 보여 준다"가 전부라, 부모마다 같은 fetch를 적으면 같은 코드가 두 곳에 생긴다. 메인 화면은
@@ -85,6 +86,7 @@ function Leaderboard({ title, nickname, onNicknameSaved }) {
             <li key={index} className={row.isYou ? 'leaderboard-you' : undefined}>
               <span className="leaderboard-rank">#{row.rank}</span>
               <span className="leaderboard-name">{row.name}{row.isYou && ' (You)'}</span>
+              <span className="leaderboard-tier">T{row.bestTier}</span>
               <span className="leaderboard-time">{formatClearTime(row.seconds)}</span>
             </li>
           ))}
@@ -96,6 +98,7 @@ function Leaderboard({ title, nickname, onNicknameSaved }) {
           <li className="leaderboard-you">
             <span className="leaderboard-rank">#{board.you.rank}</span>
             <span className="leaderboard-name">You</span>
+            <span className="leaderboard-tier">T{board.you.bestTier}</span>
             <span className="leaderboard-time">{formatClearTime(board.you.seconds)}</span>
           </li>
         </ol>

@@ -18,6 +18,11 @@ import pool from '../db/pool.js';
 import { serviceError } from './errors.js';
 import { gainStack } from './stack.js';
 
+// 최고 클리어보다 몇 단 위까지 들어갈 수 있나(백로그 "highest cleared + 2"). 입장 검사와, 화면에 열린 문을
+// 알려 주는 openTiers(player.ts·아래 completeDungeon)가 이 값 하나를 같이 읽는다 — 클라이언트가 +2를 따로 들고
+// 있으면 한쪽만 고쳤을 때 문은 열리는데 서버가 거절하는 일이 생긴다(2026-12-03 J 결정).
+export const ENTRY_MARGIN = 2;
+
 // 던전에 들어간다. 진행 중이던 런이 남아 있으면 그것을 실패로 닫고 시작한다.
 //
 // 반환 타입은 equip과 같은 이유로 적지 않는다(2026-11-22 결정). 아래 제네릭의
@@ -46,7 +51,7 @@ export async function enterDungeon(playerId: number, tier: number) {
     // 입장 자격. 백로그의 "highest cleared + 2"가 이 한 줄이다. 아직 아무것도
     // 못 깬 플레이어(0)가 1티어와 2티어까지 들어갈 수 있다는 뜻이라, 딱 맞는
     // 경우(highest + 2 == tier)는 통과해야 한다. 부등호가 <= 가 아닌 이유다.
-    if (highest + 2 < tier) {
+    if (highest + ENTRY_MARGIN < tier) {
       throw serviceError(409, 'tier_too_high', { highestTierCleared: highest });
     }
 
@@ -217,16 +222,22 @@ export async function completeDungeon(playerId: number, runId: number, cleared: 
     // 이 변수의 약속이라 첫 줄에서 바로 읽히게 한다.
     let highestTierCleared: number | null = null;
 
+    // 기록이 오르면 열린 문도 같이 바뀌므로 같은 UPDATE에서 돌려준다. 계산식은 player.ts의 openTiers와 같다.
+    // RETURNING은 바뀐 뒤의 값을 읽으므로 새 기록 + 2다. 맨 위 단(표의 MAX)에서 멈춘다.
+    let openTiers: number | null = null;
+
     if (cleared && !overtime) {
-      const updated = await client.query<{ highest_tier_cleared: number }>(
+      const updated = await client.query<{ highest_tier_cleared: number; open_tiers: number }>(
         `UPDATE player
             SET highest_tier_cleared = GREATEST(highest_tier_cleared, $1)
           WHERE player_id = $2
-        RETURNING highest_tier_cleared`,
-        [tier, playerId],
+        RETURNING highest_tier_cleared,
+                  LEAST(highest_tier_cleared + $3, (SELECT MAX(tier) FROM dungeon_tier_template)) AS open_tiers`,
+        [tier, playerId, ENTRY_MARGIN],
       );
 
       highestTierCleared = updated.rows[0].highest_tier_cleared;
+      openTiers = updated.rows[0].open_tiers;
     }
 
     // 보상. 실패는 0, 시간 초과는 골드 절반에 문장 0, 시간 안이면 표의 값 그대로다.
@@ -260,6 +271,7 @@ export async function completeDungeon(playerId: number, runId: number, cleared: 
       status,
       overtime,
       highestTierCleared,
+      openTiers,
       stacks,
       gold: gold.rows[0].gold,
       gained: { gold: gainedGold, crests: gainedCrests },

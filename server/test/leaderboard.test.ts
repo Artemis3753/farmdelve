@@ -27,7 +27,7 @@ async function createPlayer() {
 }
 
 // 끝난 런 하나. seconds만큼 걸린 런을 만든다 — 끝은 지금, 시작은 그만큼 전.
-// 1단 제한 시간은 시드에서 5분(300초)이다.
+// 제한 시간은 시드에서 1~4단 5분(300초), 5~8단 6분, 9~10단 7분이다.
 async function createRun(
   playerId: number,
   seconds: number,
@@ -71,15 +71,15 @@ describe('getLeaderboard', () => {
 
     const board = await getLeaderboard(playerId);
 
-    expect(board.top).toEqual([{ rank: 1, name: `Guest #${playerId}`, seconds: 90, isYou: true }]);
-    expect(board.you).toEqual({ rank: 1, seconds: 90 });
+    expect(board.top).toEqual([{ rank: 1, name: `Guest #${playerId}`, bestTier: 1, seconds: 90, isYou: true }]);
+    expect(board.you).toEqual({ rank: 1, bestTier: 1, seconds: 90 });
   });
 
-  it('LB2: failed, overtime and other-tier runs do not count', async () => {
+  it('LB2: failed and overtime runs do not count', async () => {
     const playerId = await createPlayer();
     await createRun(playerId, 60, { status: 'failed' });
     await createRun(playerId, 301); // 1단 제한 300초를 1초 넘긴 클리어
-    await createRun(playerId, 50, { tier: 2 });
+    await createRun(playerId, 361, { tier: 5 }); // 5단 제한 360초를 1초 넘긴 클리어
 
     const board = await getLeaderboard(playerId);
 
@@ -93,7 +93,7 @@ describe('getLeaderboard', () => {
 
     const board = await getLeaderboard(playerId);
 
-    expect(board.you).toEqual({ rank: 1, seconds: 300 });
+    expect(board.you).toEqual({ rank: 1, bestTier: 1, seconds: 300 });
   });
 
   it('LB4: top is the 10 fastest players in order; the 11th is left out', async () => {
@@ -124,7 +124,7 @@ describe('getLeaderboard', () => {
 
     expect(board.top).toHaveLength(10);
     expect(board.top.some((row) => row.isYou)).toBe(false);
-    expect(board.you).toEqual({ rank: 11, seconds: 110 });
+    expect(board.you).toEqual({ rank: 11, bestTier: 1, seconds: 110 });
   });
 
   it('LB6: a player with no clear gets you = null and is never marked isYou', async () => {
@@ -134,7 +134,7 @@ describe('getLeaderboard', () => {
 
     const board = await getLeaderboard(viewer);
 
-    expect(board.top).toEqual([{ rank: 1, name: `Guest #${other}`, seconds: 100, isYou: false }]);
+    expect(board.top).toEqual([{ rank: 1, name: `Guest #${other}`, bestTier: 1, seconds: 100, isYou: false }]);
     expect(board.you).toBeNull();
   });
 
@@ -159,6 +159,33 @@ describe('getLeaderboard', () => {
     const board = await getLeaderboard(playerId);
 
     expect(board.top[0].name).toBe('Farmer');
+  });
+
+  it('LB9: a higher tier ranks above a faster clear of a lower tier', async () => {
+    const fastLow = await createPlayer();
+    const slowHigh = await createPlayer();
+    await createRun(fastLow, 60);
+    await createRun(slowHigh, 250, { tier: 3 });
+
+    const board = await getLeaderboard(fastLow);
+
+    expect(board.top.map((row) => [row.rank, row.bestTier, row.seconds])).toEqual([
+      [1, 3, 250],
+      [2, 1, 60],
+    ]);
+  });
+
+  it("LB10: a player's row is their highest tier with that tier's fastest time, not their fastest run", async () => {
+    // GROUP BY + MIN이었다면 단수 2에 1단의 60초가 붙는다.
+    const playerId = await createPlayer();
+    await createRun(playerId, 60);
+    await createRun(playerId, 200, { tier: 2 });
+    await createRun(playerId, 180, { tier: 2 });
+
+    const board = await getLeaderboard(playerId);
+
+    expect(board.top).toHaveLength(1);
+    expect(board.you).toEqual({ rank: 1, bestTier: 2, seconds: 180 });
   });
 });
 

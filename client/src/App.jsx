@@ -222,6 +222,7 @@ function App() {
       return (
         <DungeonHall
           templates={templates}
+          openTiers={player.openTiers}
           fromTier={tier}
           error={enterError}
           onStart={(chosen) => {

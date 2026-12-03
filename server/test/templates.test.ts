@@ -17,4 +17,12 @@ describe('getTemplates tiers', () => {
       rewardCrestAmount: 5,
     });
   });
+
+  it('TT2: time limits step 5 / 6 / 7 minutes by band, and gold grows from 100 to 200', async () => {
+    const { tiers } = await getTemplates();
+
+    expect(tiers.map((t) => t.timeLimitSeconds)).toEqual([300, 300, 300, 300, 360, 360, 360, 360, 420, 420]);
+    // 100 × 1.08^(tier-1) 반올림. 손으로 계산한 값이다.
+    expect(tiers.map((t) => t.rewardGold)).toEqual([100, 108, 117, 126, 136, 147, 159, 171, 185, 200]);
+  });
 });

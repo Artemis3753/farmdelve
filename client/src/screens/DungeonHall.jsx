@@ -15,7 +15,6 @@ import {
   HALL_HEIGHT,
   HALL_START,
   HALL_WIDTH,
-  OPEN_TIERS,
   TALENT_STAND,
   TIER_DOORS,
 } from '../hall.js'
@@ -38,8 +37,9 @@ const PICTURE = { width: 400, height: 176, marginLeft: 32, marginTop: 64 }
 
 const HALL_ART = { width: HALL_WIDTH * FRAME_SIZE, height: WALL_ABOVE + HALL_HEIGHT * FRAME_SIZE }
 
-// fromTier는 방금 물러난 문의 단수(없으면 null), error는 런을 열지 못한 이유다.
-function DungeonHall({ templates, fromTier, error, onStart, onLeave }) {
+// fromTier는 방금 물러난 문의 단수(없으면 null), error는 런을 열지 못한 이유다. openTiers는 들어갈 수 있는
+// 가장 높은 단수로, 서버가 계산해 준 값을 App이 넘긴다.
+function DungeonHall({ templates, openTiers, fromTier, error, onStart, onLeave }) {
   // 확인을 기다리는 단수. 문 칸에 서 있는 동안만 값이 있다.
   const [askedTier, setAskedTier] = useState(null)
   const timerRef = useRef(null)
@@ -47,7 +47,7 @@ function DungeonHall({ templates, fromTier, error, onStart, onLeave }) {
 
   const { player, walking, resume, puffs, clearPuff } = useWalk({
     start: () => (fromTier === null ? HALL_START : spotInFront(fromTier)),
-    step: (from, direction) => stepInHall(from, direction),
+    step: (from, direction) => stepInHall(from, direction, openTiers),
     onStep: ({ x, y }) => {
       const tier = tierDoorAt(x, y)
       const leaving = isHallExit(x, y)
@@ -116,7 +116,7 @@ function DungeonHall({ templates, fromTier, error, onStart, onLeave }) {
           {TIER_DOORS.map(({ tier, x, y }) => (
             <div
               key={tier}
-              className={tier <= OPEN_TIERS ? 'hall-door' : 'hall-door hall-door-locked'}
+              className={tier <= openTiers ? 'hall-door' : 'hall-door hall-door-locked'}
               style={{ left: x * tile, top: y * tile }}
             >
               {/* 문패 안쪽(7px)에 들어가는 크기. 12px의 배수에서만 픽셀이 또렷하다. */}
