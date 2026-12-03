@@ -36,6 +36,16 @@ const FAR_FLOOR = 26
 const STEEL = ['#26304a', '#4a5f86', '#8aa6c8', '#c9dcec', '#eef6ff', '#ffffff']
 const RAGE = ['#3a0a14', '#7a1420', '#c9281f', '#ff7a2a', '#ffd27a', '#ffffff']
 const WHEAT = ['#4a2c12', '#8a5a1c', '#d09a3e', '#f0cf6a', '#fff0b4', '#ffffff']
+// 어픽스 두 색(J가 시안에서 고름, 2026-12-04). 분노는 몸이 빨개지는 것과 같은 빨강, 파열은 디버프 아이콘(Explosion)과
+// 같은 주황·노랑이다. 칸 수가 이펙트마다 달라도 pixelfx가 늘이고 줄여 맞춘다(fit).
+const ANGER = ['#1a0208', '#4a0612', '#8a0c1c', '#c81828', '#ff3040', '#ff7a7a', '#ffc8c8', '#ffffff']
+const EMBER = ['#2a0a04', '#6a1a08', '#b8380c', '#f06a14', '#ff9a2a', '#ffc84a', '#ffe26b', '#fff3a6', '#ffffff']
+
+// 느낌표 원본은 키 38픽셀인 캐릭터의 머리 위에 뜬다. 몬스터(16) 머리 위에 오도록 그만큼 내린다(아트 픽셀).
+const ENRAGE_MARK_DROP = 13
+
+// 구슬 원본이 빛을 모으고(0.2초) 날아가(0.62초) 닿기까지의 시간(초). 처치 소리를 이때 낸다.
+export const BURST_ORB_HIT = 0.82
 
 // Market Price Rage(J 결정 2026-12-04, 목업에서 B와 "오라 그대로"를 골랐다). 시전할 때 금·빨강 폭발과 고리, 버프가
 // 도는 15초 동안 분노 오라. 금은 버프의 금색 테두리, 빨강은 분노 막대와 맞춘다.
@@ -89,8 +99,9 @@ function anchor(point, height, angle = 0) {
 
 // body가 null이면 x, y는 복도의 자리이고, 아니면 그 몸의 왼쪽 위에서 잰 값이라 몸을 따라다닌다.
 // skip은 처음부터가 아니라 그만큼 흐른 데서 시작하는 시간(초)이다.
-function spec(effect, { x, y }, options = {}, { body = null, delay = 0, stopAfter = null, skip = 0 } = {}) {
-  return { effect, x, y, body, delay, stopAfter, skip, options }
+// sound가 있으면 그리는 쪽이 이펙트가 soundAt초 흘렀을 때 그 소리를 낸다 — 사건 순간이 아니라 그림에 맞춰 나야 하는 소리다.
+function spec(effect, { x, y }, options = {}, { body = null, delay = 0, stopAfter = null, skip = 0, sound = null, soundAt = 0 } = {}) {
+  return { effect, x, y, body, delay, stopAfter, skip, sound, soundAt, options }
 }
 
 // 맞은 자리에서 때린 방향으로 튀는 것(불꽃, 내려치기). 통째로 돌리면 바닥까지 돌아가서 튀는 방향(aim)만 준다.
@@ -112,6 +123,26 @@ function effectFor(event, player, positionOf) {
     return spec('rageBurst', { x: HALF, y: FRAME_SIZE }, { palette: RAGE_BURST, seed: event.seq }, {
       body: 'player', skip: RAGE_BURST_SKIP,
     })
+  }
+
+  // 분노가 켜진 몬스터의 머리 위 느낌표. 몬스터를 따라다닌다.
+  if (event.type === 'enrage') {
+    return positionOf(event.target) && spec('enrage', { x: HALF, y: FRAME_SIZE + ENRAGE_MARK_DROP }, { palette: ANGER }, {
+      body: event.target,
+    })
+  }
+
+  // 파열 중첩: 죽은 자리에서 주인공에게 날아가 터지는 구슬. 주인공의 몸을 기준으로 놓아서, 나는 동안 주인공이
+  // 움직여도 길 전체가 같이 옮겨져 끝은 언제나 주인공에게 닿는다.
+  if (event.type === 'burst') {
+    const from = positionOf(event.source)
+    const hero = positionOf('player')
+    if (!from || !hero) return undefined
+    const dx = hero.x - from.x
+    const dy = hero.y - from.y
+    return spec('burstOrb', { x: from.x - hero.x + HALF, y: from.y - hero.y + HALF }, {
+      palette: EMBER, height: 0, reach: Math.hypot(dx, dy) / EFFECT_SCALE, angle: Math.atan2(dy, dx), seed: event.seq,
+    }, { body: 'player', sound: 'burst', soundAt: BURST_ORB_HIT })
   }
 
   if (event.type === 'death' && event.target !== 'player') {
@@ -147,18 +178,27 @@ function effectFor(event, player, positionOf) {
 // 사건 목록 → 그릴 이펙트 목록. positionOf(id)는 그려진 몸의 왼쪽 위(아트 픽셀)이고, 모르는 몸이면 undefined다.
 //
 // 같은 칸의 같은 이펙트는 하나만 남긴다. 몬스터가 겹칠 수 있어서, 범위기 한 번에 같은 자리의 불꽃 여덟이
-// 하얀 덩어리가 된다. 출혈은 몬스터마다 따로 걸리므로 몸으로 센다.
+// 하얀 덩어리가 된다. 출혈은 몬스터마다 따로 걸리므로 몸으로 센다. 구슬은 주인공을 따라다니지만 떠나는 자리(죽은
+// 몬스터)로 센다 — 한 번에 셋을 잡으면 구슬 셋이 날아온다.
+//
+// 이펙트가 내는 소리도 같은 소리는 하나만 남긴다(sounds.js와 같은 규칙, J 결정 2026-12-01). 구슬 셋이 한꺼번에 닿아도
+// 터지는 소리는 한 번이다.
 export function effectsFor(events, player, positionOf) {
   const seen = new Set()
+  const sounded = new Set()
   const specs = []
   for (const event of events) {
-    const made = effectFor(event, player, positionOf)
+    let made = effectFor(event, player, positionOf)
     if (!made) continue
     // 자리가 소수(미끄러지는 중)일 수 있어서 가까운 칸으로 묶는다.
-    const tile = positionOf(made.body ?? event.target)
+    const tile = positionOf(made.effect === 'burstOrb' ? event.source : made.body ?? event.target)
     const key = [made.effect, Math.round(tile.x / FRAME_SIZE), Math.round(tile.y / FRAME_SIZE), made.effect === 'bleed' ? made.body : ''].join()
     if (seen.has(key)) continue
     seen.add(key)
+    if (made.sound !== null) {
+      if (sounded.has(made.sound)) made = { ...made, sound: null }
+      else sounded.add(made.sound)
+    }
     specs.push(made)
   }
   return specs
@@ -182,4 +222,9 @@ export function spinEffect() {
 // 모양을 줄이지 않는다(scale 1) — 원본의 분노 마크와 균열이 주인공(16×20)과 비슷한 크기의 몸에 맞춰져 있다.
 export function rageAuraEffect() {
   return spec('rageAura', { x: HALF, y: FRAME_SIZE }, { ...RAGE_AURA, scale: 1 }, { body: 'player' })
+}
+
+// 파열 디버프가 걸린 동안 주인공의 몸에서 이는 주황 불꽃. 끝나지 않는 이펙트라, 디버프가 끝나면 그리는 쪽이 멈춘다.
+export function burstAuraEffect() {
+  return spec('burstAura', { x: HALF, y: FRAME_SIZE }, { palette: EMBER }, { body: 'player' })
 }

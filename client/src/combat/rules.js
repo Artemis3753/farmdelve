@@ -314,10 +314,20 @@ export function tierScale(tier) {
 const RAGING_THRESHOLD = 0.3;
 const RAGING_MULTIPLIER = 2;
 
+// 파열(Bursting) 어픽스: 일반 몹이 죽을 때마다 플레이어에게 4초짜리 도트가 한 중첩씩 쌓인다(백로그 Affixes, 2026-12-03).
+// WoW 쐐기의 같은 이름 어픽스다. 피해는 고정값이 아니라 최대 체력의 몫이다 — 장비가 좋아져도 위협이 그대로 남고, WoW
+// 옛 버전(틱마다 3.5%)과 Fellowship의 비슷한 저주(2%)도 최대 체력 기준이다(J 결정, 2026-12-04). 2%·1초·4초는 선데이
+// 추천이다: 한 중첩이 8%라, 팩(최대 4마리)을 한꺼번에 잡으면 4초 동안 체력 32%가 빠진다.
+const BURSTING_TICK_RATIO = 0.02;
+const BURSTING_TICK_INTERVAL = secondsToTicks(1);
+// 화면이 디버프 아이콘의 부채꼴(남은 몫)을 그리려고 읽는다. 쌓일 때마다 만료가 지금 + 이 길이로 다시 잡히므로 전체 길이는
+// 언제나 이것이다.
+export const BURSTING_DURATION = secondsToTicks(4);
+
 // 단수에 붙는 어픽스 목록. 주마다 돌리지 않고 단수 구간에 고정한다 — 돌리면 같은 단수의 기록끼리 순위를 비교할 수
-// 없다(J 결정, 2026-12-03). 9–10단의 파열(Bursting)은 아직 만들지 않아서 넣지 않는다: 넣으면 시작 창에 이름만 뜨고
-// 효과는 없다. 시작 창도 이 함수로 이름을 띄운다.
+// 없다(J 결정, 2026-12-03). 시작 창도 이 함수로 이름을 띄운다.
 export function affixesFor(tier) {
+  if (tier >= 9) return ['raging', 'bursting'];
   return tier >= 5 ? ['raging'] : [];
 }
 
@@ -426,6 +436,9 @@ export function createInitialState(monsters, packs, gateOpen = true, tier = 1, s
     rngState: seed,
     // 이 런의 어픽스(affixesFor). 단수 자체는 들고 있지 않아서, 싸우는 도중 규칙이 볼 것은 이것뿐이다.
     affixes: affixesFor(tier),
+    // 플레이어에게 걸린 파열. 없으면 null, 있으면 { stacks, endTick, nextTickTick }: 중첩 수, 만료 시각, 다음 틱 시각.
+    // 출혈(bleed)과 같은 모양이다. 중첩마다 따로 들지 않고 하나로 묶는다 — 죽을 때마다 +1 하고 만료만 새로 잡는다(J 결정).
+    bursting: null,
     // 체력이 0이 되면 true. 그 뒤로는 전투가 멈춘다(백로그: 죽으면 "try again"만).
     defeated: false,
     // 마지막 몬스터(보스가 있으면 보스)가 죽으면 true. defeated와 같이 그 뒤로는 전투가 멈추고, 화면은 이걸 보고 서버에
@@ -799,15 +812,35 @@ function damageMonster(state, monster, rawDamage, ability) {
   });
   if (hp > 0) {
     const enraged = enragedAfter(state, monster, hp);
-    return { ...hit, monsters: state.monsters.map((m) => (m.id === monster.id ? { ...m, hp, enraged } : m)) };
+    // 분노가 켜지는 순간에만 사건을 남긴다. 화면은 이걸 보고 느낌표를 띄우고 소리를 낸다 — 깃발만 보면 화면이 지난
+    // 값을 기억해 비교해야 한다. 한 방에 30%를 넘어 죽으면 이 길로 오지 않아 사건이 없다.
+    const marked = enraged && !monster.enraged ? record(hit, { type: 'enrage', target: monster.id }) : hit;
+    return { ...marked, monsters: state.monsters.map((m) => (m.id === monster.id ? { ...m, hp, enraged } : m)) };
   }
   return settleKills(
     {
-      ...record(hit, { type: 'death', target: monster.id }),
+      ...addBurstStack(record(hit, { type: 'death', target: monster.id }), monster),
       monsters: state.monsters.filter((m) => m.id !== monster.id),
     },
     monster,
   );
+}
+
+// 몬스터 하나가 죽었을 때 파열 중첩을 하나 쌓는다. 파열이 없는 판이거나 보스면 그대로다 — 보스를 빼는 것은 WoW와
+// 같고, 어차피 보스가 죽으면 클리어라 쌓여도 틱이 나가지 않는다. 몬스터가 죽는 곳이 damageMonster와 bleedStep 둘이라
+// 여기 모아 둔다(settleKills와 같은 이유).
+//
+// 새로 쌓을 때는 만료만 지금 + 4초로 다시 잡고 다음 틱 시각은 그대로 둔다. 출혈 갱신과 같은 규칙이다 — 틱 타이머를
+// 다시 시작하면 틱 직전에 죽인 몹이 틱 하나를 미뤄 버린다.
+function addBurstStack(state, monster) {
+  if (!state.affixes.includes('bursting') || monster.packNumber === null) return state;
+  const endTick = state.tick + BURSTING_DURATION;
+  const bursting = state.bursting
+    ? { stacks: state.bursting.stacks + 1, endTick, nextTickTick: state.bursting.nextTickTick }
+    : { stacks: 1, endTick, nextTickTick: state.tick + BURSTING_TICK_INTERVAL };
+  // 중첩이 쌓였다는 사건. 화면은 source(죽은 몬스터)에서 주인공에게 구슬을 날린다. 보스·어픽스 판단이 여기 있어서
+  // 화면이 규칙을 다시 알 필요가 없다.
+  return record({ ...state, bursting }, { type: 'burst', source: monster.id, target: 'player' });
 }
 
 // 몬스터를 지운 뒤의 판정. 남은 몬스터가 있으면 그대로, 없으면 spot(마지막에 죽은 자리)에 보스를 세우고, 세울
@@ -1073,7 +1106,7 @@ function bleedStep(state) {
       });
     }
     if (hp <= 0) {
-      next = record(next, { type: 'death', target: m.id });
+      next = addBurstStack(record(next, { type: 'death', target: m.id }), m);
       lastDead = m;
       continue;
     }
@@ -1082,12 +1115,43 @@ function bleedStep(state) {
       state.tick >= endTick
         ? null
         : { endTick, nextTickTick: ticks ? nextTickTick + BLEED_TICK_INTERVAL : nextTickTick };
-    monsters.push({ ...m, hp, bleed, enraged: enragedAfter(state, m, hp) });
+    // 출혈 틱으로 30%를 넘어도 damageMonster와 같은 사건을 남긴다.
+    const enraged = enragedAfter(state, m, hp);
+    if (enraged && !m.enraged) next = record(next, { type: 'enrage', target: m.id });
+    monsters.push({ ...m, hp, bleed, enraged });
   }
 
   // 출혈로 죽은 것도 damageMonster와 같은 판정을 거친다.
   const bled = { ...next, monsters };
   return retargetIfLost(lastDead ? settleKills(bled, lastDead) : bled);
+}
+
+
+// 파열의 틱: 틱 시각이 되면 최대 체력 × 2% × 중첩 수를 한 번에 준다. 방어력은 보지 않는다 — 최대 체력의 몫인 피해에
+// 방어력까지 곱하면 장비가 위협을 다시 줄여 버리고, 도트가 방어력을 무시하는 것은 출혈과도 같다(J 결정, 2026-12-04).
+// 그래서 damagePlayer를 거치지 않고 사건도 여기서 직접 적는다. 분노 2배도 받지 않는다(때린 몬스터가 없다).
+// 만료는 출혈과 같다: 만료 시각과 같은 틱에 마지막 틱이 나가고 그 뒤에 사라진다. 1초 뒤 첫 틱, 4초에 만료라 4틱이다.
+function burstingStep(state) {
+  const bursting = state.bursting;
+  if (state.defeated || !bursting) return state;
+
+  const ticks = state.tick >= bursting.nextTickTick;
+  let next = state;
+  if (ticks) {
+    const amount = Math.round(state.playerMaxHp * BURSTING_TICK_RATIO * bursting.stacks);
+    const playerHp = Math.max(0, state.playerHp - amount);
+    next = record(state, { type: 'damage', source: 'bursting', target: 'player', ability: 'bursting', amount });
+    if (playerHp === 0) next = record(next, { type: 'death', target: 'player' });
+    next = { ...next, playerHp, defeated: playerHp === 0 };
+  }
+
+  return {
+    ...next,
+    bursting:
+      state.tick >= bursting.endTick
+        ? null
+        : { ...bursting, nextTickTick: ticks ? bursting.nextTickTick + BURSTING_TICK_INTERVAL : bursting.nextTickTick },
+  };
 }
 
 
@@ -1146,8 +1210,11 @@ function castCooldown(state, skillId) {
 // 전투 밖이면 체력을 한 틱만큼 채운다(최대 체력까지). 어그로를 붙인 바로 다음에 불려서, 새 팩에 들어선
 // 틱에는 차지 않는다. 몬스터를 죽이는 단계들보다 앞이라, 마지막 몬스터가 죽은 틱에도 차지 않고 다음 틱부터
 // 찬다. 회복 사건은 남기지 않는다 — 매 틱 +10이 뜨면 화면이 지저분해서, HP바가 차오르는 것으로 충분하다.
+//
+// 파열이 걸려 있는 동안에도 차지 않는다. WoW에서 도트에 맞으면 다시 전투 상태가 되는 것과 같다 — 이 줄이 없으면 팩을
+// 다 잡은 순간 회복(초당 100)이 켜져서 4중첩(초당 160)도 초당 60만 깎인다(J 결정, 2026-12-04).
 function regenStep(state) {
-  if (state.monsters.some((m) => m.aggro)) return state;
+  if (state.bursting || state.monsters.some((m) => m.aggro)) return state;
   const heal = Math.round((state.playerMaxHp * REST_HEAL_PER_SECOND) / TICKS_PER_SECOND);
   return { ...state, playerHp: Math.min(state.playerMaxHp, state.playerHp + heal) };
 }
@@ -1162,8 +1229,9 @@ function queuedSkillStep(state) {
 
 
 // 시간이 한 틱 흐른 뒤 전투 쪽에서 일어나는 일: 어그로를 붙이고, MOVE_TICKS 박자에는 걷고,
-// 보스가 돌진하고, 몬스터가 때리고, 채널이 한 틱 돌고, 출혈이 틱하고, 기억해 둔 스킬이 나가고, 마지막에 플레이어의
-// 자동공격이 나간다(이 순서). 채널이 기억해 둔 스킬보다 먼저라서, 채널의 마지막 틱이 끝난 뒤에야 입력이
+// 보스가 돌진하고, 몬스터가 때리고, 채널이 한 틱 돌고, 출혈이 틱하고, 파열이 틱하고, 기억해 둔 스킬이 나가고, 마지막에
+// 플레이어의 자동공격이 나간다(이 순서). 파열이 출혈 뒤라서 같은 틱에 출혈로 죽은 몹의 중첩도 그 틱의 피해에 들어가고,
+// 파열로 죽은 플레이어는 그 틱에 스킬도 자동공격도 쓰지 못한다. 채널이 기억해 둔 스킬보다 먼저라서, 채널의 마지막 틱이 끝난 뒤에야 입력이
 // 나간다. 출혈은 채널 뒤라서 같은 틱에 채널이 죽인 몬스터에게는 틱하지 않고, 출혈로 죽은 몬스터는 기억해
 // 둔 스킬의 대상 계산에서 이미 빠져 있다.
 //
@@ -1174,7 +1242,7 @@ function queuedSkillStep(state) {
 function advanceCombat(state) {
   const pulled = regenStep(pullPacks(state));
   const chased = pulled.tick % MOVE_TICKS === 0 ? spreadStep(chaseStep(pulled)) : pulled;
-  return playerAttackStep(queuedSkillStep(bleedStep(channelStep(attackStep(chargeStep(chased))))));
+  return playerAttackStep(queuedSkillStep(burstingStep(bleedStep(channelStep(attackStep(chargeStep(chased)))))));
 }
 
 

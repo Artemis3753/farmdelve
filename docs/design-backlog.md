@@ -355,7 +355,7 @@ Last updated: 2026-11-26
 
 ### Affixes (2026-12-03)
 
-Raging is built (2026-12-04); Bursting is not yet. Fixed per band of tiers, so tiers 1–4 have none:
+Both are built (2026-12-04). Fixed per band of tiers, so tiers 1–4 have none:
 
 | Tier | Affixes |
 |---|---|
@@ -367,8 +367,7 @@ Raging is built (2026-12-04); Bursting is not yet. Fixed per band of tiers, so t
   each monster that dies puts a 4-second damage-over-time on the player,
   stacking. Both are WoW affixes that were retired in patch 11.0.2
   ([Warcraft Wiki](https://warcraft.wiki.gg/wiki/Mythic%2B_affix), read
-  2026-12-03). Raging keeps its WoW name (the author, 2026-12-04); Bursting's
-  name is still the author's to pick.
+  2026-12-03). Both keep their WoW names (the author, 2026-12-04).
 - **Raging as built (2026-12-04):** a pack monster at **30% health or less**
   enrages and hits for double until it dies. "Or less" because the wiki says
   "at 30% health remaining". The boss is left out, as in WoW — a doubled
@@ -376,11 +375,11 @@ Raging is built (2026-12-04); Bursting is not yet. Fixed per band of tiers, so t
   at tier 5. The doubling is applied where every monster hit already meets
   armor, before armor, and rounded once at the end. The monster carries an
   `enraged` flag set the moment its health crosses the line, by a hit or by a
-  bleed tick; there is no `enrage` event, since nothing on screen reads one
-  yet. Which tiers get which affix is `affixesFor(tier)` in `rules.js`, next to
-  `tierScale`, so no database change is needed; tiers 9–10 return only
-  Raging until Bursting exists, so the start screen never names an affix
-  that does nothing.
+  bleed tick, and that moment records an `enrage` event for the screen's mark
+  and sound (added with the effects, below). Which tiers get which affix is `affixesFor(tier)` in `rules.js`, next to
+  `tierScale`, so no database change is needed. Until Bursting was built
+  the same day, tiers 9–10 returned only Raging, so the start screen never
+  named an affix that did nothing.
   - **Screen:** an enraged monster is drawn with a red wash over its sprite
     (half-transparent, so its markings still show). The author chose this over
     a red outline, which would blend into the red health bars and damage
@@ -392,6 +391,64 @@ Raging is built (2026-12-04); Bursting is not yet. Fixed per band of tiers, so t
     read 2026-12-04). An older WoW season had the bonus at 50% rather than
     100% ([Raider.IO](https://raider.io/news/438-dragonflight-affixes)); this
     project keeps the wiki's 100%.
+- **Bursting as built (2026-12-04):** each pack monster that dies, by a hit
+  or a bleed tick, adds a stack on the player. The boss is left out, as in
+  WoW; its death clears the run anyway. Every second the player takes **2%
+  of maximum health per stack**, ignoring armor, and the effect ends 4
+  seconds after the last death: four ticks for a single kill. One stack is
+  8%, so a pack of four killed together costs 32% over 4 seconds.
+  - **Stacks share one timer** (the author's choice, the older WoW way): a
+    new death adds one and restarts the 4 seconds, and the next tick keeps
+    its time, the same as a bleed refresh. Separate timers per death were
+    the alternative; they need a list and give the screen no single time
+    left to show.
+  - **A share of maximum health, not a flat number** (the author's choice).
+    Better armor would otherwise wear the threat down, and a damage over
+    time ignoring armor matches the bleed. The older WoW version dealt
+    3.5% of maximum health per tick for four ticks, and a forum post says a
+    new kill restarted every stack's ticks
+    ([Blizzard forums](https://eu.forums.blizzard.com/en/wow/t/96267));
+    patch 9.0.1 switched it to flat damage
+    ([Wowhead](https://ru.wowhead.com/news/bursting-affix-nerfed-in-shadowlands-pre-patch-scaling-damage-capped-at-mythic-318769)).
+    These two were read as search results, not opened.
+    Fellowship's closest curse hits every player for 2% of maximum health
+    when an enemy dies and grants a short Expertise buff in return
+    ([Method](https://www.method.gg/fellowship/fellowship-all-ascensions-and-curses),
+    search result, 2026-12-04). The 2%, the one-second tick and the 4 seconds are
+    Claude's numbers.
+  - **Resting does not heal while Bursting is on** (the author's choice).
+    Without this, killing a whole pack turns resting on at once, and its
+    100 a second would cancel most of four stacks' 160. In WoW a damage
+    over time pulls a player back into combat when it next deals damage
+    ([Warcraft Wiki](https://warcraft.wiki.gg/wiki/Out_of_combat)); no
+    source saying outright that it stops regeneration was found.
+  - Within a tick it comes after the bleed, so a monster the bleed kills
+    adds its stack to that tick's damage, and a player it kills does not
+    get the queued skill or the auto-attack that tick.
+  - **Screen:** the pack's Explosion icon with a red outline sits right of
+    the buff, toward the middle column, with the seconds left in the
+    middle, the stack count in the corner and the same sweep as the buff.
+    The first choice was above the health bar, but the band's height is
+    fixed and an icon there would cover the map. The start screen shows
+    `Raging` and `Bursting` for tiers 9 and 10.
+- **Effects and sounds (2026-12-04).** The author picked each one from a
+  mockup page of pixelfx drafts with the pack's sounds beside them. The
+  effects are pixelfx's `exclamation`, `magic-missile` and `burning`,
+  copied unchanged and recolored.
+  - **Raging:** a red exclamation mark pops over the monster the moment it
+    enrages and follows it, with `Alert4`. The red wash stays as the lasting
+    sign; the mark says when it happened.
+  - **Bursting, on a death:** an ember orb flies from the body to the hero,
+    and `Explosion` plays when it lands, 0.82 s later, not at the kill. The
+    orb shows where the stack comes from. The rules record a `burst` event
+    for each stack, from the monster that died.
+  - **Bursting, while it lasts:** orange flames burn around the hero until
+    the debuff ends. Each tick plays `Fire3` instead of the usual hurt
+    sound, so its damage sounds different from a monster's hit. The flames
+    are off once the run is lost or cleared, since the state stops there
+    with the stacks still on it.
+  - Sounds keep the rule that one moment plays a sound once: a Brutal
+    Swing that kills three sends three orbs and one `Explosion`.
 - **Why this pair:** they push in opposite directions. Raging asks for a
   fast finish once a pack is low; Bursting punishes killing a whole pack at
   once. At tiers 9–10 the two collide, which is a decision the Scythe's
@@ -1833,7 +1890,8 @@ Stepping on the dungeon's door used to open the run at once, so the clock was al
   shipped a built-in meter since Midnight). Damage counts what each event took off,
   crits and bleed ticks included. DPS divides by combat time only: a tick counts when an
   aggroed monster is alive at its start or its end, the same test that stops resting
-  regeneration, so the killing tick is in and resting is out (the author's choice). The
+  regeneration, so the killing tick is in and resting is out (the author's choice). Bursting
+  also stops regeneration but is not combat time here: the player deals no damage to it. The
   meter is added up in a wrapper around the combat reducer (`meteredReducer` in
   `meter.js`), not in the rules and not in an effect: events are cleared every tick, and
   an effect can miss the ones between two renders.

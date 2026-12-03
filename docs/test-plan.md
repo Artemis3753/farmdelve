@@ -244,7 +244,7 @@ what happened, the way the WoW combat log does next to the game state.
 
 - **Shape** (the author chose one shape for every event, following WoW's shared fields):
   `{ seq, type, source, target, ability, amount }`. `type` is `cast`, `damage`, `heal` or
-  `death`. `source` and `target` are `'player'` or a monster id. `ability` is
+  `death`, plus `enrage` and `burst` for the affixes (2026-12-04; see S and U). `source` and `target` are `'player'` or a monster id. `ability` is
   `'autoAttack'`, `'bleed'` or a skill key. A death has only `seq`, `type` and `target`
   (like WoW's `UNIT_DIED`); a cast has no target or amount.
 - **When it is cleared** (the author's choice): only at the start of a tick. Events from a
@@ -667,12 +667,15 @@ the generator and the crit stat not reaching the state, which is why CR1 and GS4
 
 | # | Case | Why |
 |---|---|---|
-| RG1 | `affixesFor` gives `[]` at tier 4 and `['raging']` at tiers 5, 8, 9 and 10 | The band edges, and that tiers 9–10 do not name Bursting before it exists |
+| RG1 | `affixesFor` gives `[]` at tier 4, `['raging']` at tiers 5 and 8, and `['raging', 'bursting']` at tiers 9 and 10 | The band edges. Until Bursting was built (2026-12-04) tiers 9–10 gave only Raging, so the start screen never named an affix that did nothing |
 | RG2 | At tier 5 a Furious Thrust taking a monster from 380 to 300 of 1000 sets `enraged`, and its next swing deals 20 instead of 10; 381 → 301 does not | "30% or less", and the 2× |
 | RG3 | The same hit at tier 4 leaves `enraged` false and the swing at 10 | Tiers without the affix are untouched |
 | RG4 | At tier 5 a bleed tick taking a monster from 350 to 300 sets `enraged` | The second place health drops (`bleedStep`) enrages too |
 | RG5 | At tier 5 the boss hit below 30% stays calm; its swing deals 10 and its charge 300 | Only pack monsters enrage |
 | RG6 | A tier-5 run starts with `affixes: ['raging']` and every monster calm; tier 4 starts with `[]` | The tier reaches the state |
+| RG7 | The Furious Thrust of RG2 records `{ type: 'enrage', target }`; one tick later a second thrust (300 → 220) records none | The screen draws the mark once, when the monster turns |
+| RG8 | The bleed tick of RG4 records the enrage event; the next bleed tick (tick 21, 300 → 250) records none | The bleed path records it too, and only on the crossing |
+| RG9 | No enrage event at tier 4, from the boss below 30%, or from a hit that takes 80 of 80 health | No mark where nothing turns red, and a monster that dies in one hit never stood enraged |
 
 The author approved RG1–RG6. The tests set the monster's maximum health to 1000 and its swing to 10:
 the tier-5 rat's own numbers (41 health, 14 per swing) would make the 30% line and the doubling hard
@@ -687,6 +690,11 @@ rule "round once, at the end" is therefore not pinned by a test.
 The screen side has no unit test. A headless run at 1440×800 showed the `Raging` row on the tier-5
 start screen and not on tier 4, and a low-health rat drawn red beside a full-health one. The author
 then checked in the browser that monsters turn red and that the boss does not.
+
+RG7–RG9 came with the affix effects (2026-12-04): an `enrage` event for the screen's mark and sound.
+The author approved the cases. `bossAfterRat(tier)` holds the boss setup RG5 used to build inline, so
+RG9 and BU12 share it. RG8 first checked only the crossing tick, so a bleed path that recorded the
+event on every tick of an enraged monster survived; it now also checks the next bleed tick.
 
 ### T. Damage meter — `meteredReducer` (2026-12-04)
 
@@ -707,6 +715,61 @@ count only happens when a second non-tick action lands in the same tick, so DM2 
 in between.
 
 Breakages added for this slice: 10, all caught after that change.
+
+### U. Bursting affix — `affixesFor`, `createInitialState`, `combatReducer` (2026-12-04)
+
+| # | Case | Why |
+|---|---|---|
+| BU1 | `affixesFor` gives `['raging']` at tier 8 and `['raging', 'bursting']` at tiers 9 and 10 | The band edge |
+| BU2 | With Bursting on, a pack monster killed at tick 0 leaves `bursting: { stacks: 1, endTick: 40, nextTickTick: 10 }` | A death adds a stack; first tick after 1 s, gone after 4 s |
+| BU3 | With tier 5's affixes the run starts with `bursting: null` and the same death leaves it `null` | Tiers without the affix are untouched |
+| BU4 | One second later the player takes 40 (2% of 2,000) as a `bursting` damage event, and still 40 with armor 1,000 | The percentage, the event shape, and that armor is ignored |
+| BU5 | Two monsters killed by one Brutal Swing make 2 stacks, and the next tick deals 80 | Stacks multiply the tick |
+| BU6 | A second death at tick 20 (by bleed) makes 2 stacks, moves `endTick` to 60, and leaves `nextTickTick` at 30; health is 2,000 − 40 − 80 | A new stack restarts the 4 seconds but not the tick timer, and a bleed kill in the same tick counts toward that tick |
+| BU7 | One stack ticks four times (40 each) over 60 ticks, and `bursting` is `null` from tick 40 | Exactly four ticks, then it ends |
+| BU8 | A monster the bleed kills at tick 1 leaves `{ stacks: 1, endTick: 41, nextTickTick: 11 }` | The second place monsters die (`bleedStep`) adds a stack too |
+| BU9 | At 30 health a tick of 40 leaves health at 0, `defeated` true and a player `death` event | Bursting can kill, and health does not go below 0 |
+| BU10 | Out of combat (the only monster left is far and calm), health is 1,840 at tick 40 and 1,850 at tick 41 | Resting does not heal while Bursting is on and starts the tick after it ends |
+| BU11 | Two monsters killed by one Brutal Swing record two `{ type: 'burst', source, target: 'player' }` events, one from each dead monster | The screen sends one orb from each body |
+| BU12 | No burst event at tier 8, or when the boss dies at tier 9 | No orb where no stack is added |
+
+The author approved BU1–BU9 and the rest rule behind BU10. RG1 changed with BU1: it expected only
+Raging at tiers 9–10. The tests use `swingWith` with `affixes` set to `['bursting']` alone, so Raging
+does not mix into the monster numbers, and keep one aggroed rat far away (30, 4): killing the last
+monster clears the run, which stops the fight, and with no aggroed monster resting would heal.
+
+Breakages added for this slice: 21. Eighteen were caught at first. BU9 first started at 40 health,
+where a tick of 40 lands on exactly 0, so dropping the "not below 0" clamp survived; it now starts at
+30. Two still survive. Dropping the boss check changes nothing, because the boss is the last monster
+and its death clears the run. Dropping the `defeated` check at the top of the Bursting tick only adds
+a second damage and death event when a monster kills the player earlier in the same tick; the bleed
+tick's check is untested in the same way.
+
+The screen side has no unit test. A headless run at 1440×800 on tier 9 showed `Raging` and `Bursting`
+on the start screen and, after the first kill, the Explosion icon with a red outline in the buff slot
+counting 4, 3, 2 with `1` in its corner while health fell by 40 a second. The stack number was first
+unreadable on the light icon (a one-way shadow had replaced the screen's four-way outline) and was
+fixed before the check above. The author then checked in the browser that the debuff appears, that the
+stack number rises with several kills, and that health does not refill until the icon is gone.
+
+**Effects and sounds (2026-12-04).** The author picked them from a mockup page of pixelfx drafts:
+an exclamation mark over a monster as it enrages (`Alert4`), an orb that flies from each Bursting
+body to the hero (`Explosion` when it lands), and a flame aura on the hero while the debuff is on
+(`Fire3` on each tick, in place of the hurt sound). BU11–BU12 and RG7–RG9 cover the events. In
+`sounds.test.js`, S14–S16: an enrage plays `enrage`, a Bursting tick plays `burstTick` and not
+`hurt`, and a burst event is silent (its sound comes from the orb). In `skillEffects.test.js`: the mark
+sits over the enraged monster and moves with it; an orb starts at the body and ends on the hero,
+going right and going diagonally; three kills in one tick send three orbs and one sound, since one
+moment plays a sound once.
+
+Breakages for the effects slice: 15. Fourteen were caught at first; the survivor is RG8's, above.
+
+A headless run at 1440×800 on tier 9 (the real game and server, a guest player) logged every sound
+the page started. Each kill's `Hit3` was followed by `Explosion` 0.82 s later (822 ms and 816 ms),
+`Fire3` came about once a second while the debuff lasted, and `Alert4` played once for each of the
+two monsters that turned. Screenshots showed the mark over the enraged rat, the orb's flash on the
+hero, and the flames around the hero. No console errors. Not checked: many orbs at once, a high-density
+display, and the aura stopping on defeat or a clear (the code passes `false` for both).
 
 ## Movement rule change (2026-11-17)
 
