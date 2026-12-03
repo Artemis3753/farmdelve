@@ -246,19 +246,33 @@ export function secondsToTicks(seconds) {
   return Math.round(seconds * TICKS_PER_SECOND);
 }
 
+// 단수가 하나 오를 때마다 몬스터 체력·피해가 8%씩 복리로 는다(백로그 Dungeon loop and rewards, 2026-08-26).
+// 10단이 1.08^9 ≈ 2.0배라 +10 강화가 플레이어 스탯에 주는 두 배와 천장이 맞는다. 서버는 1단 값을 모두에게
+// 똑같이 보내고 곱하는 것은 전투를 돌리는 여기다(templates.ts, 2026-09-30). 방어력은 곱하지 않는다 — 피해
+// 감소율로 들어가서 체력 배율과 겹치면 10단이 2배가 아니라 약 2.33배가 된다(2026-09-15).
+export function tierScale(tier) {
+  return Math.pow(1.08, tier - 1);
+}
+
 
 // 템플릿으로 몬스터 한 마리의 처음 값을 만든다. 자리와 id는 세우는 쪽이 붙인다.
-function createBody(template) {
+//
+// scale은 tierScale(tier)이다. 곱한 값은 반올림한다 — 체력과 피해는 정수로 다룬다. 기본값이 10 이상이면 반올림해도
+// 이웃한 두 단수가 같은 값이 되지 않는다(백로그 Tier-1 numbers).
+function createBody(template, scale) {
+  const hp = Math.round(template.hp * scale);
   return {
     monsterTemplateId: template.monsterTemplateId,
-    hp: template.hp,
+    hp,
+    // 처음 체력. 체력 막대가 템플릿의 hp를 최대로 쓰면 2단부터 막대가 100%를 넘는다.
+    maxHp: hp,
     armor: template.armor,
     // 어그로가 붙었는가. 한 번 붙으면 풀리지 않는다(leash 없음, 2026-11-17).
     aggro: false,
     // 템플릿의 자동공격 값을 개체에 복사해 둔다(hp와 같은 방식). 간격은 초를 틱으로
     // 바꿔 든다. nextAttackTick 0은 "처음부터 칠 수 있다"는 뜻이라 사거리에 닿는
     // 즉시 첫 공격이 나간다(2026-11-17).
-    attackDamage: template.autoAttack,
+    attackDamage: Math.round(template.autoAttack * scale),
     attackTicks: secondsToTicks(template.autoAttackSeconds),
     nextAttackTick: 0,
     // 걸려 있는 출혈. 없으면 null, 있으면 { endTick, nextTickTick }: 만료 시각과 다음 틱 시각.
@@ -270,10 +284,12 @@ function createBody(template) {
 // templates의 monsters·packs로 복도에 22마리를 세운 첫 상태를 만든다.
 // useReducer의 세 번째 인자(init)로 넘긴다.
 //
-// 체력은 아직 티어1 값 그대로다. 티어 배율은 싸움이 붙을 때 곱한다.
+// tier는 이 런의 단수다. 체력과 피해는 세울 때 한 번 tierScale을 곱해 둔다 — 싸우는 도중에는 단수가 바뀌지 않는다.
+// 기본값 1은 배율 1.0이라, 단수를 모르는 테스트는 템플릿 값 그대로 싸운다.
 // gateOpen이 false면 입구 세 칸에서 기다리는 상태로 시작한다. 기본값이 열림인 것은, Try again은 기다림 없이
 // 바로 시작하기 때문이다(J 결정, 2026-12-01).
-export function createInitialState(monsters, packs, gateOpen = true) {
+export function createInitialState(monsters, packs, gateOpen = true, tier = 1) {
+  const scale = tierScale(tier);
   const placed = [];
 
   // 팩마다 몇 번째 자리까지 찼는지. 같은 팩의 행이 둘 이상(스웜 행 + 엘리트 행)
@@ -289,7 +305,7 @@ export function createInitialState(monsters, packs, gateOpen = true) {
       filled[row.packNumber] = slot + 1;
 
       placed.push({
-        ...createBody(template),
+        ...createBody(template, scale),
         // 개체 id. 같은 Field Rat 두 마리를 구분하는 번호라 배열 순서를 쓴다.
         id: placed.length,
         packNumber: row.packNumber,
@@ -302,7 +318,14 @@ export function createInitialState(monsters, packs, gateOpen = true) {
   // 보스는 팩에 없다. 정의만 있고, 마지막 몬스터가 죽을 때 그 자리에 선다(settleKills).
   const bossTemplate = monsters.find((m) => m.isBoss);
   const boss = bossTemplate
-    ? { ...createBody(bossTemplate), id: placed.length, packNumber: null, reach: BOSS_REACH }
+    ? {
+        ...createBody(bossTemplate, scale),
+        id: placed.length,
+        packNumber: null,
+        reach: BOSS_REACH,
+        // 돌진 피해는 템플릿에 없는 상수라 몸에 단수를 곱한 값을 따로 들려 둔다. 자동공격과 같은 몬스터 피해다.
+        chargeDamage: Math.round(CHARGE_DAMAGE * scale),
+      }
     : null;
 
   return {
@@ -556,7 +579,7 @@ function chargeStep(state) {
   );
   const moved = changeMonster(state, boss.id, { ...end, charge: null });
   if (!inChargeLane(boss, state.player.x, state.player.y)) return moved;
-  return damagePlayer(moved, [{ source: boss.id, ability: 'charge', amount: CHARGE_DAMAGE }]);
+  return damagePlayer(moved, [{ source: boss.id, ability: 'charge', amount: boss.chargeDamage }]);
 }
 
 

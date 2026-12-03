@@ -101,7 +101,7 @@ function MonsterStack({ monsters, templateOf, targetId, withPlayer, scale, roomA
             key={m.id}
             data-body={m.id}
             hp={m.hp}
-            max={templateOf(m).hp}
+            max={m.maxHp}
             className={className}
             style={{ top: `${firstBar + lowered - i * barStep}px` }}
             title={templateOf(m).name}

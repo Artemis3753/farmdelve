@@ -84,6 +84,7 @@ describe('completeDungeon rewards', () => {
       status: 'cleared',
       overtime: false,
       highestTierCleared: 1,
+      openTiers: 3,
       stacks: [{ stackTemplateId: seedCrest, amount: 5 }],
       gold: 100,
       gained: { gold: 100, crests: 5 },
@@ -118,6 +119,7 @@ describe('completeDungeon rewards', () => {
       status: 'cleared',
       overtime: true,
       highestTierCleared: null,
+      openTiers: null,
       stacks: [],
       gold: 50,
       gained: { gold: 50, crests: 0 },
@@ -136,6 +138,7 @@ describe('completeDungeon rewards', () => {
       status: 'failed',
       overtime: false,
       highestTierCleared: null,
+      openTiers: null,
       stacks: [],
       gold: 0,
       gained: { gold: 0, crests: 0 },
@@ -175,8 +178,8 @@ describe('completeDungeon rewards', () => {
     expect(await readStacks(ownerId)).toEqual([]);
   });
 
-  // 5티어 행의 보상을 잠깐 바꿨다가 되돌린다. 시드는 모든 티어가 골드 100·문장 5라서, 코드에
-  // 100과 5를 박아 둬도 테스트가 구분하지 못한다(변이 검사에서 살아남았다). 다른 값으로 바꿔야
+  // 5티어 행의 보상을 잠깐 바꿨다가 되돌린다. 처음 만들 때는 시드의 모든 티어가 골드 100·문장 5라서, 코드에
+  // 100과 5를 박아 둬도 테스트가 구분하지 못했다(변이 검사에서 살아남았다). 시드에 없는 값으로 바꿔야
   // "표에서 읽는다"가 증명된다. 45는 홀수라 시간 초과의 절반이 내림인지도 함께 가른다.
   //
   // 테스트 파일들이 한 DB를 차례로 쓰므로(fileParallelism: false) 이 테스트 동안 다른 파일이
@@ -200,7 +203,7 @@ describe('completeDungeon rewards', () => {
   }
 
   it("R7: the reward comes from the run's tier row — tier 5 pays its own gold and Sprout Crests", async () => {
-    // 5티어 제한은 10분이라 1분 전에 시작한 런은 시간 안이다.
+    // 5티어 제한은 6분이라 1분 전에 시작한 런은 시간 안이다.
     const playerId = await createPlayer();
     const runId = await createRun(playerId, { tier: 5 });
     const sproutCrest = await stackIdOf('Sprout Crest');
@@ -217,7 +220,7 @@ describe('completeDungeon rewards', () => {
   });
 
   it('R8: half of an odd gold reward rounds down on an overtime clear', async () => {
-    // 5티어 제한 10분을 넘긴 런. 45의 절반 22.5는 내림해서 22다(올림이면 23).
+    // 5티어 제한 6분을 넘긴 런. 45의 절반 22.5는 내림해서 22다(올림이면 23).
     const playerId = await createPlayer();
     const runId = await createRun(playerId, { tier: 5, startedAgo: '11 minutes' });
 
@@ -227,6 +230,17 @@ describe('completeDungeon rewards', () => {
       expect(result.gained).toEqual({ gold: 22, crests: 0 });
       expect(await readGold(playerId)).toBe(22);
     });
+  });
+
+  it('R9: openTiers is the new record + 2, stopping at tier 10', async () => {
+    // 9단을 깨면 9 + 2 = 11이지만 표에는 10단까지만 있다. 7단을 깨면 9로 그대로 나온다.
+    const playerId = await createPlayer();
+
+    const seventh = await completeDungeon(playerId, await createRun(playerId, { tier: 7 }), true);
+    expect(seventh.openTiers).toBe(9);
+
+    const ninth = await completeDungeon(playerId, await createRun(playerId, { tier: 9 }), true);
+    expect(ninth.openTiers).toBe(10);
   });
 });
 

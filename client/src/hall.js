@@ -4,10 +4,6 @@
 export const HALL_WIDTH = 21
 export const HALL_HEIGHT = 5
 
-// 지금 들어갈 수 있는 가장 높은 단수. 2~10단은 완료 기준 밖이라 닫아 둔다 — 전투가 아직 단수 배율을 모른다.
-// 서버는 최고 클리어 + 2까지 받으므로, 올릴 때 두 값이 어긋나지 않는지 볼 것.
-export const OPEN_TIERS = 1
-
 // 문은 윗줄(y = 0)의 홀수 칸. 사이 칸은 벽이다.
 export const TIER_DOORS = Array.from({ length: 10 }, (_, i) => ({ tier: i + 1, x: i * 2 + 1, y: 0 }))
 
@@ -48,7 +44,10 @@ function canStand(x, y, openTiers) {
 }
 
 // 한 걸음 간 새 player. 막혀 있으면 제자리에서 그쪽을 보기만 한다(홈과 같다).
-export function stepInHall(player, direction, openTiers = OPEN_TIERS) {
+//
+// openTiers는 들어갈 수 있는 가장 높은 단수로, 서버가 /api/player에 실어 준다(2026-12-03). 기본값을 두지 않는다 —
+// 예전 상수(1단만)가 기본값으로 남으면 값을 빠뜨린 호출이 조용히 1단 방이 된다.
+export function stepInHall(player, direction, openTiers) {
   const { dx, dy } = STEPS[direction]
   const x = player.x + dx
   const y = player.y + dy

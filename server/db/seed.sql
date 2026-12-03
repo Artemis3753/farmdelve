@@ -139,7 +139,11 @@ VALUES ('The Fallow Deep');
 
 
 -- 7. 티어 10단의 제한 시간과 클리어 보상. 백로그 §1 Dungeon loop and rewards가 밴드로
---     정해놨다 — 1~4는 5분, 5~8은 10분, 9~10은 15분.
+--     정해놨다 — 1~4는 5분, 5~8은 6분, 9~10은 7분.
+--
+--     2026-12-03에 10·15분에서 6·7분으로 줄였다(J). 10단 모두 같은 22마리 복도라서, 몬스터가
+--     1단의 두 배(1.08^9)인 10단도 강화 없이 대략 6분이면 깬다. 15분이면 시간 초과가 사실상 없어서
+--     문장을 안 주는 벌칙이 의미를 잃는다.
 --
 --     오늘 아침에 "배율은 표에 안 넣는다"고 정했는데 제한 시간은 표에 넣는 것이
 --     어긋나 보일 수 있다. 둘의 성격이 다르다 — 배율은 1.08^(tier-1)이라 규칙
@@ -153,23 +157,26 @@ VALUES ('The Fallow Deep');
 --     계단이 어디서 꺾이는지가 눈에 먼저 들어온다.
 --
 --     클리어 보상(2026-11-27)도 같은 줄에 적는다. 문장 등급은 제한 시간과 같은 밴드를
---     따른다(1~4 Seed, 5~8 Sprout, 9~10 Harvest). 골드 100·문장 5는 1티어용 잠정값이고,
---     만들지 않는 2~10티어(DoD 밖)에도 NOT NULL이라 같은 값을 채워 둔다. 1티어 기준으로는
+--     따른다(1~4 Seed, 5~8 Sprout, 9~10 Harvest). 문장 5개는 잠정값이다. 1티어 기준으로는
 --     첫 클리어로 장비 하나를 +2까지(문장 1 + 2) 올리고 2개가 남는다. 골드는 밀 한 칸(20분에
 --     8)보다 확실히 많아서 던전이 주 수입원이라는 백로그 규칙을 지킨다.
+--
+--     골드는 100 × 1.08^(tier-1) 반올림이다(2026-12-03). 몬스터가 세지는 비율과 같은 비율로 늘려서
+--     1단 100, 10단 200이다. 식이지만 표에 넣는 이유: 보상은 서버가 주고 서버는 이 표를 읽는다.
+--     배율처럼 클라이언트가 곱하는 값이 아니다.
 --
 --     문장 번호는 이름으로 찾는다. 3번 블록(강화 비용표)이 문장을 찾는 방식과 같다.
 INSERT INTO dungeon_tier_template
   (tier, time_limit, reward_gold, reward_crest_stack_template_id, reward_crest_amount)
-SELECT v.tier, v.time_limit, 100,
+SELECT v.tier, v.time_limit, round(100 * power(1.08, v.tier - 1))::int,
        (SELECT stack_template_id FROM stack_template WHERE name = v.crest_name),
        5
 FROM (VALUES
   ( 1, INTERVAL '5 minutes', 'Seed Crest'), ( 2, INTERVAL '5 minutes', 'Seed Crest'),
   ( 3, INTERVAL '5 minutes', 'Seed Crest'), ( 4, INTERVAL '5 minutes', 'Seed Crest'),
-  ( 5, INTERVAL '10 minutes', 'Sprout Crest'), ( 6, INTERVAL '10 minutes', 'Sprout Crest'),
-  ( 7, INTERVAL '10 minutes', 'Sprout Crest'), ( 8, INTERVAL '10 minutes', 'Sprout Crest'),
-  ( 9, INTERVAL '15 minutes', 'Harvest Crest'), (10, INTERVAL '15 minutes', 'Harvest Crest')
+  ( 5, INTERVAL '6 minutes', 'Sprout Crest'), ( 6, INTERVAL '6 minutes', 'Sprout Crest'),
+  ( 7, INTERVAL '6 minutes', 'Sprout Crest'), ( 8, INTERVAL '6 minutes', 'Sprout Crest'),
+  ( 9, INTERVAL '7 minutes', 'Harvest Crest'), (10, INTERVAL '7 minutes', 'Harvest Crest')
 ) AS v(tier, time_limit, crest_name);
 
 

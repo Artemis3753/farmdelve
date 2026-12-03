@@ -139,7 +139,7 @@ function DungeonRun({ templates, run, tier, waits, nickname, onStart, onBack, on
   const [state, dispatch] = useReducer(
     combatReducer,
     templates,
-    (t) => createInitialState(t.monsters, t.packs, !waits),
+    (t) => createInitialState(t.monsters, t.packs, !waits, tier.tier),
   )
 
   // 타이머의 시계(2026-11-27). 틱 수(state.tick)가 아니라 벽시계(Date.now)로 잰다 —
@@ -351,10 +351,14 @@ function DungeonRun({ templates, run, tier, waits, nickname, onStart, onBack, on
         // 수확과 같은 모양이라 같은 방식으로 반영한다. gold·stacks는 서버가 계산한 "이제 얼마인가"를
         // 그대로 받는다 — 여기서 100을 더하면 보상 규칙이 두 곳에 생긴다. stacks는 문장을 못 받는
         // 시간 초과 클리어면 빈 배열이라, 줄 수만큼 mergeStack을 차례로 적용한다.
+        //
+        // highestTierCleared·openTiers는 기록이 오른 클리어에서만 숫자이고, 시간 초과나 실패면 null이다. null이면
+        // 전에 알던 값을 그대로 둔다 — 그대로 덮으면 단수 방이 문을 전부 닫는다.
         onPlayerChange((prev) => ({
           ...prev,
           gold: data.gold,
-          highestTierCleared: data.highestTierCleared,
+          highestTierCleared: data.highestTierCleared ?? prev.highestTierCleared,
+          openTiers: data.openTiers ?? prev.openTiers,
           stacks: data.stacks.reduce((stacks, updated) => mergeStack(stacks, updated), prev.stacks),
         }))
         setClearResult(data)
@@ -600,9 +604,9 @@ function DungeonRun({ templates, run, tier, waits, nickname, onStart, onBack, on
           <section className="boss-bar" style={{ top: Math.max(8, mapTop - 40) }}>
             <HudBar
               className="hud-bar-enemy"
-              ratio={boss.hp / templateOf(boss).hp}
+              ratio={boss.hp / boss.maxHp}
               left={nameOf(boss)}
-              right={percent(boss.hp / templateOf(boss).hp)}
+              right={percent(boss.hp / boss.maxHp)}
             />
           </section>
         )}
@@ -663,9 +667,9 @@ function DungeonRun({ templates, run, tier, waits, nickname, onStart, onBack, on
               <>
                 <HudBar
                   className="hud-bar-enemy"
-                  ratio={target.hp / templateOf(target).hp}
+                  ratio={target.hp / target.maxHp}
                   left={nameOf(target)}
-                  right={percent(target.hp / templateOf(target).hp)}
+                  right={percent(target.hp / target.maxHp)}
                 />
                 {/* 출혈을 거는 스킬(Whirling Slash)의 아이콘에 남은 초를 붙인다. */}
                 {target.bleed && (
