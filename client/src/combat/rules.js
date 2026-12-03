@@ -159,6 +159,55 @@ function spenderDamage(points) {
   return Math.round(SPENDER_BASE_DAMAGE * Math.pow(points, SPENDER_CURVE_EXPONENT));
 }
 
+// 스킬 툴팁이 보여 줄 숫자 묶음(2026-12-03 J 결정). 숫자를 새로 적지 않고 위의 상수를 가리키기만 한다 —
+// 툴팁용 값을 따로 적으면 수치를 바꿀 때 한쪽만 고쳐져서 툴팁이 거짓말을 하게 된다. 단위는 규칙서 그대로
+// (시간 = 틱, 분노 = 단위, 배율 = 곱하는 수)이고 글자로 바꾸는 일은 화면 쪽(skills.js)이 한다: 규칙서는
+// 화면을 모르게 둔다.
+const MAX_POINTS = RAGE_MAX / RAGE_PER_POINT;
+
+export const SKILL_NUMBERS = {
+  furiousThrust: {
+    damage: SKILLS.furiousThrust.damage,
+    rageGain: SKILLS.furiousThrust.rageGain,
+  },
+  brutalSwing: {
+    damage: SKILLS.brutalSwing.damage,
+    rageGain: SKILLS.brutalSwing.rageGain,
+    maxTargets: SWING_MAX_TARGETS,
+    // 범위 = 폭 × 깊이(내 줄 + 앞 SWING_ROWS줄).
+    width: SWING_HALF_WIDTH * 2 + 1,
+    depth: SWING_ROWS + 1,
+  },
+  overheadSlam: {
+    minPoints: 1,
+    maxPoints: MAX_POINTS,
+    // 포인트 수별 피해. [0]이 1포인트다. 곡선이라 "포인트당 몇"이 일정하지 않아서 다섯 값을 다 준다(2026-12-03 J).
+    damageByPoints: Array.from({ length: MAX_POINTS }, (_, i) => spenderDamage(i + 1)),
+  },
+  whirlingSlash: {
+    minPoints: 1,
+    maxPoints: MAX_POINTS,
+    // 포인트 하나가 채널 한 틱이라, 틱 간격이 곧 포인트당 채널 시간이다.
+    tickTicks: SPIN_TICK_INTERVAL,
+    tickDamage: SPIN_TICK_DAMAGE,
+    heal: SPIN_COMPLETION_HEAL,
+    bleedDamage: BLEED_TICK_DAMAGE,
+    bleedIntervalTicks: BLEED_TICK_INTERVAL,
+    bleedBaseTicks: BLEED_BASE_TICKS,
+    bleedTicksPerPoint: BLEED_TICKS_PER_POINT,
+  },
+  marketPriceRage: {
+    ...COOLDOWN_SKILLS.marketPriceRage,
+    multiplier: MARKET_PRICE_RAGE_MULTIPLIER,
+  },
+  tilling: {
+    ...COOLDOWN_SKILLS.tilling,
+    multiplier: TILLING_MULTIPLIER,
+    // 균열 = 쓴 자리를 가운데로 한 정사각형.
+    size: RIFT_RADIUS * 2 + 1,
+  },
+};
+
 // 보스(Rootmaw)의 반지름. 중심에서 1칸까지가 몸이라 3×3칸이고, 그림(약 4칸)과 비슷한 크기다.
 const BOSS_REACH = 1;
 
