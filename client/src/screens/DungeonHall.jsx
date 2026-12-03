@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import Avatar from '../components/Avatar.jsx'
 import FootDust from '../components/FootDust.jsx'
 import LoopEffects from '../components/LoopEffects.jsx'
+import SkillBar from '../components/SkillBar.jsx'
 import StartPanel from '../components/StartPanel.jsx'
 import TalentPanel from '../components/TalentPanel.jsx'
 import { WALL_HEIGHT } from '../barn.js'
@@ -19,6 +20,7 @@ import {
   TIER_DOORS,
 } from '../hall.js'
 import HALL_EFFECTS from '../hallEffects.json'
+import { HUD_HEIGHT } from '../skills.js'
 import { FRAME_SIZE } from '../sprites.js'
 import { useScale } from '../useScale.js'
 import { STEP_MS, useWalk } from '../useWalk.js'
@@ -76,12 +78,14 @@ function DungeonHall({ templates, fromTier, error, onStart, onLeave }) {
     setAskedTier(null)
   }
 
-  const { scale, width, height } = useScale(HALL_ART)
+  // 아래 띠(HUD_HEIGHT)를 빼고 남은 높이에 방을 맞추고, 그 남은 칸의 가운데에 놓는다. 방 그림은 가로가 배율을
+  // 정해서(336 아트 px) 흔한 창 크기에서는 띠가 있어도 배율이 그대로다.
+  const { scale, width, height } = useScale(HALL_ART, HUD_HEIGHT)
   const tile = FRAME_SIZE * scale
   const stageWidth = Math.max(width, HALL_ART.width * scale)
-  const stageHeight = Math.max(height, HALL_ART.height * scale)
+  const stageHeight = Math.max(height, HALL_ART.height * scale + HUD_HEIGHT)
   const left = Math.floor((stageWidth - HALL_ART.width * scale) / 2)
-  const top = Math.floor((stageHeight - HALL_ART.height * scale) / 2) + WALL_ABOVE * scale
+  const top = Math.floor((stageHeight - HUD_HEIGHT - HALL_ART.height * scale) / 2) + WALL_ABOVE * scale
 
   return (
     <div className="dungeon">
@@ -149,6 +153,12 @@ function DungeonHall({ templates, fromTier, error, onStart, onLeave }) {
           <Avatar player={player} walking={walking} scale={scale} />
           {error && <p className="hall-error overtime">{error}</p>}
         </div>
+
+        {/* 던전과 같은 아래 띠에 스킬 칸만 둔다. 칸이 두 화면에서 같은 자리에 오게, 던전 띠의 가운데 기둥처럼
+            분노·체력 높이(40px)만큼 내려서 시작한다(.hud-hall). */}
+        <section className="hud hud-hall" style={{ top: stageHeight - HUD_HEIGHT }}>
+          <SkillBar state={null} />
+        </section>
 
         {talentsOpen && (
           <div className="run-result-place hall-talent-place">

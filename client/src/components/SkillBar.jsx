@@ -1,17 +1,18 @@
-// 던전 아래 띠 가운데의 스킬 칸 6개와 GCD 막대. Dungeon.jsx에서 떼어 낸 것은 호버 툴팁이 이 칸에 붙기
-// 때문이다 — 툴팁 작업 때 이 파일만 고치면 되게 하려는 것이다(2026-12-03 J 결정, HUD C).
+// 아래 띠 가운데의 스킬 칸 6개와 GCD 막대. Dungeon.jsx에서 떼어 낸 것은 호버 툴팁이 이 칸에 붙기
+// 때문이다(2026-12-03 J 결정, HUD C). 단수 방도 같은 칸을 state 없이 그린다 — 싸우기 전에 툴팁을 보게 하려는
+// 것이다(2026-12-03 J 결정).
 import {
   COOLDOWN_SKILLS,
   GCD_TICKS,
   QUEUE_WINDOW_TICKS,
   RAGE_PER_POINT,
 } from '../combat/rules.js'
-import { SKILL_ICONS, SKILL_LABELS, secondsLeft } from '../skills.js'
+import { SKILL_ICONS, secondsLeft } from '../skills.js'
+import SkillTooltip from './SkillTooltip.jsx'
 
 const SKILL_SLOTS = [1, 2, 3, 4, 5, 6]
 
 // 칸 번호 → 그 칸에 놓인 스킬. 스펙의 스킬 번호를 그대로 쓴다.
-// 칸에 마우스를 올리면 이름이 보이게 title로 쓴다.
 const SLOT_SKILLS = {
   1: 'furiousThrust',
   2: 'brutalSwing',
@@ -35,8 +36,25 @@ const SLOT_KEY_LABELS = {
 // 분노를 쓰는 스킬. 1c도 없으면 눌러도 나가지 않아서 슬롯을 어둡게 한다.
 const SPENDER_SKILLS = ['overheadSlam', 'whirlingSlash']
 
-// state는 규칙서(combat/rules.js)의 전투 상태 그대로다. 칸마다 쿨·GCD·분노를 직접 읽는다.
+// state는 규칙서(combat/rules.js)의 전투 상태 그대로다. 칸마다 쿨·GCD·분노를 직접 읽는다. 단수 방처럼 싸움이
+// 없는 곳은 null을 넘기고, 그때는 아이콘·키 글자·툴팁만 그린다(쿨·GCD를 셀 상태가 없다).
 function SkillBar({ state }) {
+  if (state === null) {
+    return (
+      <div className="hud-skills">
+        <ul className="skill-row">
+          {SKILL_SLOTS.map((n) => (
+            <li key={n} className="skill-key">
+              <img className="skill-icon" src={`/art/${SKILL_ICONS[SLOT_SKILLS[n]]}.png`} alt="" />
+              <span className="skill-key-number">{SLOT_KEY_LABELS[n]}</span>
+              <SkillTooltip skill={SLOT_SKILLS[n]} />
+            </li>
+          ))}
+        </ul>
+      </div>
+    )
+  }
+
   // GCD가 끝날 때까지 남은 틱. 채널(Whirling Slash)은 GCD를 더 길게 잡으므로 막대는 가득 찬 채로 멈춰 있다가 준다.
   const gcdLeft = Math.max(0, state.gcdReadyTick - state.tick)
 
@@ -89,10 +107,9 @@ function SkillBar({ state }) {
             <li
               key={n}
               className={active ? 'skill-key skill-key-active' : 'skill-key'}
-              title={SKILL_LABELS[skill]}
             >
-              {/* alt는 비운다. 이름은 칸의 title이 이미 알려 주고, 그림이 안 뜰 때 이름이 칸 안에
-                  글자로 튀어나오면 칸이 깨진다. */}
+              {/* alt는 비운다. 이름은 툴팁이 알려 주고, 그림이 안 뜰 때 이름이 칸 안에 글자로 튀어나오면
+                  칸이 깨진다. 예전의 title(브라우저 기본 툴팁)은 뺐다 — 남겨 두면 1초 뒤 같은 자리에 겹쳐 뜬다. */}
               <img
                 className={noRage ? 'skill-icon skill-icon-dim' : 'skill-icon'}
                 src={`/art/${SKILL_ICONS[skill]}${greyIcon ? 'Disabled' : ''}.png`}
@@ -104,6 +121,7 @@ function SkillBar({ state }) {
               {timer !== null && <span className="skill-key-timer">{timer}</span>}
               {/* 누를 키. 아이콘이 칸을 다 차지해서 구석에 작게 얹는다. */}
               <span className="skill-key-number">{SLOT_KEY_LABELS[n]}</span>
+              <SkillTooltip skill={skill} />
             </li>
           )
         })}

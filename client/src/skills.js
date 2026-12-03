@@ -1,6 +1,13 @@
-// 스킬마다 화면에 보여 줄 것(이름·아이콘)과 남은 초 계산. 던전 아래 띠(SkillBar·Dungeon)가 함께 쓰고, 툴팁도
-// 여기서 읽게 된다. 규칙서(combat/rules.js)는 화면을 모르게 두려고 따로 뺐다(2026-12-03 J 결정).
-import { TICKS_PER_SECOND } from './combat/rules.js'
+// 스킬마다 화면에 보여 줄 것(이름·아이콘·툴팁 줄)과 남은 초 계산, 그리고 아래 띠의 높이. 던전과 단수 방의
+// 아래 띠(SkillBar·Dungeon·DungeonHall)가 함께 쓴다. 규칙서(combat/rules.js)는 화면을 모르게 두려고 따로
+// 뺐다(2026-12-03 J 결정).
+import { RAGE_PER_POINT, SKILL_NUMBERS, TICKS_PER_SECOND } from './combat/rules.js'
+
+// 아래 띠(분노·체력·스킬·버프·대상)의 높이(px). 아이콘이 고정 크기라 배율과 상관없다. 시안 C의 120px이다 —
+// 58px였을 때보다 배율이 한 단계 낮아지는 창 높이가 생긴다(J가 알고 고름, 2026-12-03). 단수 방도 같은 띠를
+// 깔아서 스킬 칸이 두 화면에서 같은 자리에 오게 하려고 여기 둔다(Dungeon.jsx에서 내보내면 lint의
+// react-refresh/only-export-components에 걸린다).
+export const HUD_HEIGHT = 120
 
 export const SKILL_LABELS = {
   furiousThrust: 'Furious Thrust',
@@ -31,4 +38,53 @@ export const SKILL_ICONS = {
 // 0.1초가 남아도 1로 보이고, 다 끝나는 틱에 숫자가 사라진다(WoW 액션바 숫자와 같은 방식).
 export function secondsLeft(tick, untilTick) {
   return Math.ceil((untilTick - tick) / TICKS_PER_SECOND)
+}
+
+// 틱 → "0.7s", 분노 단위 → "0.5", 배율 → "20%". 규칙서는 단위를 그대로 두므로 글자로 바꾸는 일은 여기서 한다.
+const seconds = (ticks) => `${ticks / TICKS_PER_SECOND}s`
+const points = (rage) => `${rage / RAGE_PER_POINT}`
+const percent = (multiplier) => `${Math.round((multiplier - 1) * 100)}%`
+
+// 스킬 툴팁의 줄들(이름 줄은 빼고). 줄 하나는 칸 1~2개의 배열이고, 칸이 둘이면 왼쪽·오른쪽 끝에 붙는다(WoW
+// 툴팁의 "자원 | 쿨" 줄 모양). 위 줄에 자원·쿨·지속을, 아래 줄에 효과 숫자를 둔다. 문장은 쓰지 않는다 —
+// 규칙 설명은 docs/design-backlog.md에 있다. 숫자는 모두 규칙서의 SKILL_NUMBERS에서 읽는다.
+export function tooltipLines(skill) {
+  const n = SKILL_NUMBERS[skill]
+  switch (skill) {
+    case 'furiousThrust':
+      return [[`Rage +${points(n.rageGain)}`], [`Damage ${n.damage}`]]
+    case 'brutalSwing':
+      return [
+        [`Rage +${points(n.rageGain)} / target`],
+        [`Damage ${n.damage} / target`, `${n.width}×${n.depth}`],
+        [`Max targets ${n.maxTargets}`],
+      ]
+    case 'overheadSlam':
+      // 포인트별 한 줄(2026-12-03 J). 곡선이라 포인트가 늘수록 덜 오르는 것이 숫자로 보이게 한다.
+      return [
+        [`Rage ${n.minPoints}–${n.maxPoints}`],
+        ...n.damageByPoints.map((damage, i) => [`${i + 1}  Damage ${damage}`]),
+      ]
+    case 'whirlingSlash':
+      return [
+        [`Rage ${n.minPoints}–${n.maxPoints}`, `${seconds(n.tickTicks)} / Rage`],
+        // 포인트 하나가 채널 한 바퀴다. 오른쪽은 1~5포인트를 다 썼을 때의 회전 피해 합(적 한 명당)이고, 출혈은
+        // 고른 대상 하나에만 걸려서 합에 넣지 않았다 — 바로 아래 줄에 따로 있다(2026-12-03 J).
+        [`Damage ${n.tickDamage} / spin`, `${n.tickDamage * n.minPoints}–${n.tickDamage * n.maxPoints}`],
+        [`Bleed ${n.bleedDamage} / ${seconds(n.bleedIntervalTicks)}`, `${seconds(n.bleedBaseTicks)} +${seconds(n.bleedTicksPerPoint)} / Rage`],
+        [`Heal ${n.heal}`],
+      ]
+    case 'marketPriceRage':
+      return [
+        [`Cooldown ${seconds(n.cooldownTicks)}`, `Duration ${seconds(n.durationTicks)}`],
+        [`Damage +${percent(n.multiplier)}`],
+      ]
+    case 'tilling':
+      return [
+        [`Cooldown ${seconds(n.cooldownTicks)}`, `Duration ${seconds(n.durationTicks)}`],
+        [`Damage taken +${percent(n.multiplier)}`, `${n.size}×${n.size}`],
+      ]
+    default:
+      return []
+  }
 }

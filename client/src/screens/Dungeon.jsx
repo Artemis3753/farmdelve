@@ -18,7 +18,7 @@ import { WALL_HEIGHT } from '../barn.js'
 import { KEY_DIRECTIONS } from '../moveKeys.js'
 import { FRAME_SIZE } from '../sprites.js'
 import { SLOW_MS } from '../slowMotion.js'
-import { SKILL_ICONS, secondsLeft } from '../skills.js'
+import { HUD_HEIGHT, SKILL_ICONS, secondsLeft } from '../skills.js'
 import { mergeStack } from '../stacks.js'
 import { useMotions } from '../useMotions.js'
 import { useScale } from '../useScale.js'
@@ -54,10 +54,6 @@ const MAP_ART = {
   width: MIN_VIEW_WIDTH * FRAME_SIZE,
   height: MIN_WALL + CORRIDOR_HEIGHT * FRAME_SIZE,
 }
-
-// 지도 아래 띠(분노·체력·스킬·버프·대상)의 높이(px). 아이콘이 고정 크기라 배율과 상관없다. 시안 C의
-// 120px이다 — 58px였을 때보다 배율이 한 단계 낮아지는 창 높이가 생긴다(J가 알고 고름, 2026-12-03).
-const HUD_HEIGHT = 120
 
 // 화면 양옆 밖에 더 그려 두는 칸 수. 걷는 동안 격자가 한 칸 남짓 밀려 있어서, 없으면 가장자리가 빈다.
 const VIEW_MARGIN = 2

@@ -1702,6 +1702,19 @@ Stepping on the dungeon's door used to open the run at once, so the clock was al
   - The skill icons stay 48 px, so on a large monitor they look small next to the map.
   - The run panel was 160 px and covered none of the 17 columns. The author found it too
     small; at 260 px it covers about a column and a half of the top right corner.
+- **Hovering a skill shows its numbers (2026-12-03).** The dungeon hall has the same band
+  with only the six skills, at the same height, so the numbers can be read before a run.
+  A tooltip is labels and numbers, no sentences, in the order of a WoW spell tooltip:
+  Rage, cooldown and duration first, effects below. The numbers come from the combat
+  rules (`SKILL_NUMBERS` in `rules.js`), so a balance change shows up without editing
+  the tooltip. Fellowship's tooltip layout could not be found by searching.
+  - Overhead Slam lists its damage for each point spent (200, 303, 387, 459, 525),
+    because the curve gives less for each extra point.
+  - Whirling Slash shows damage per spin and the total for 1–5 points (90–450), per
+    enemy. The bleed is on its own line and not in the total, since it hits one target.
+  - Known and left as is: in the dungeon an open tooltip covers Rage and health; the
+    hero's buff and the target sit 2 px higher than the skills; the row for 1 point is
+    3 px left of the others because "1" is narrower in the pixel font.
 - **A cooldown sweeps off the icon.** The GCD sweep ends when a press starts being
   remembered (`QUEUE_WINDOW_TICKS`), the moment the icon used to brighten.
 - **Market Price Rage draws a gold outline on the hero that pulses.** A glow around the

@@ -838,6 +838,48 @@
   line-height: 1;
 }
 
+/* 스킬 툴팁(SkillTooltip.jsx). 칸 안에 늘 있고 마우스가 칸 위에 있는 동안만 보인다. 칸의 왼쪽 끝에 맞춰 위로
+   띄운다 — 가운데 맞춤(translateX(-50%))은 폭이 홀수 px일 때 반 픽셀에 걸려 픽셀 글꼴이 번진다. 스킬 줄이
+   화면 가운데라 오른쪽 칸에서도 창 밖으로 나가지 않는다. pointer-events: none은 툴팁 위로 마우스가 옮겨 가도
+   칸 호버가 이어지지 않게, 즉 칸에서 벗어나면 바로 닫히게 한다. */
+.skill-tooltip {
+  display: none;
+  position: absolute;
+  left: 0;
+  bottom: calc(100% + 8px);
+  z-index: 20;
+  width: max-content;
+  min-width: 160px;
+  padding: 6px 8px;
+  background: rgba(14, 12, 18, 0.95);
+  outline: 1px solid #000;
+  box-shadow: inset 0 0 0 1px #4a3f36;
+  pointer-events: none;
+}
+
+.skill-key:hover .skill-tooltip {
+  display: block;
+}
+
+.skill-tooltip p {
+  margin: 0;
+}
+
+/* 선택자를 둘로 쓰는 것은 바로 위 .skill-tooltip p(margin 0)보다 우선하게 하려는 것이다. */
+.skill-tooltip .skill-tooltip-title {
+  margin-bottom: 4px;
+  font-weight: 700;
+}
+
+/* 칸이 둘인 줄은 왼쪽·오른쪽 끝에 붙인다(WoW 툴팁의 "자원 | 쿨" 줄). pre는 "1  Damage 200"의 두 칸 띄움이
+   HTML에서 한 칸으로 줄어들지 않게 한다. */
+.skill-tooltip-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  white-space: pre;
+}
+
 /* 쿨기 칸 가운데의 남은 초. */
 .skill-key-timer {
   position: absolute;
