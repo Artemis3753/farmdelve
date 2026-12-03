@@ -8,6 +8,7 @@ import Shelter from './screens/Shelter.jsx'
 import Greenhouse from './screens/Greenhouse.jsx'
 import Dungeon from './screens/Dungeon.jsx'
 import DungeonHall from './screens/DungeonHall.jsx'
+import { gearStats } from './stats.js'
 
 // 내 플레이어 상태를 받는다. 처음 온 방문자이거나 쿠키가 만료됐으면(서버가 30일
 // 안 온 게스트를 지운 경우) 서버가 401 guest_not_found로 답한다. 그때 게스트를 하나
@@ -223,6 +224,7 @@ function App() {
         <DungeonHall
           templates={templates}
           openTiers={player.openTiers}
+          attackPower={gearStats(player, templates).attackPower}
           fromTier={tier}
           error={enterError}
           onStart={(chosen) => {
@@ -248,6 +250,7 @@ function App() {
           templates={templates}
           run={run}
           tier={templates.tiers.find((t) => t.tier === tier)}
+          stats={gearStats(player, templates)}
           attempt={attempt}
           nickname={player.nickname}
           onPlayerChange={setPlayer}

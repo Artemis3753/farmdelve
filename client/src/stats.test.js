@@ -1,0 +1,50 @@
+import { describe, expect, test } from 'vitest'
+import { gearStats, upgradedStat } from './stats.js'
+
+// 케이스 목록과 이유는 docs/test-plan.md의 Q절(GS1~GS7)에 있다. 정답은 백로그 공식
+// base × (1 + 0.1 × 단계)에서 손으로 뽑은 숫자다.
+
+// /api/templates의 gear 모양에서 필요한 필드만. 값은 시드와 같다(낫 공격력 10, 방어구 체력 500·방어력 28).
+const TEMPLATES = {
+  gear: [
+    { gearTemplateId: 1, baseAttackPower: 10, baseHealth: 0, baseArmor: 0 },
+    { gearTemplateId: 2, baseAttackPower: 0, baseHealth: 500, baseArmor: 28 },
+    { gearTemplateId: 3, baseAttackPower: 0, baseHealth: 500, baseArmor: 28 },
+    { gearTemplateId: 4, baseAttackPower: 0, baseHealth: 500, baseArmor: 28 },
+    { gearTemplateId: 5, baseAttackPower: 0, baseHealth: 500, baseArmor: 28 },
+  ],
+}
+
+// /api/player의 gear·equipped 모양. 모자 +3, 바지 +10, 나머지 +0이 끼워져 있고, 가방에 여분 모자 +3(6번)이 있다.
+const PLAYER = {
+  gear: [
+    { gearInstanceId: 1, gearTemplateId: 1, upgradeLevel: 0 },
+    { gearInstanceId: 2, gearTemplateId: 2, upgradeLevel: 3 },
+    { gearInstanceId: 3, gearTemplateId: 3, upgradeLevel: 0 },
+    { gearInstanceId: 4, gearTemplateId: 4, upgradeLevel: 10 },
+    { gearInstanceId: 5, gearTemplateId: 5, upgradeLevel: 0 },
+    { gearInstanceId: 6, gearTemplateId: 2, upgradeLevel: 3 },
+  ],
+  equipped: { weapon: 1, head: 2, chest: 3, legs: 4, feet: 5 },
+}
+
+describe('gear stats (Q)', () => {
+  test('GS1: +0 keeps the base, +10 doubles it, and 28 at +7 (47.6) rounds to 48', () => {
+    expect(upgradedStat(500, 0)).toBe(500)
+    expect(upgradedStat(10, 10)).toBe(20)
+    expect(upgradedStat(28, 7)).toBe(48)
+  })
+
+  test('GS2: only the five equipped pieces count — the spare +3 hat in the bag does not', () => {
+    // 체력: 모자 500 × 1.3 = 650, 바지 500 × 2 = 1000, 셔츠·신발 500씩 → 2650.
+    // 방어력: 28 × 1.3 = 36.4 → 36, 28 × 2 = 56, 28 + 28 → 148. 여분 모자를 셌다면 3300·184가 된다.
+    expect(gearStats(PLAYER, TEMPLATES)).toEqual({ attackPower: 10, maxHp: 2650, armor: 148 })
+  })
+
+  test('GS3: an empty slot is skipped', () => {
+    const noHat = { ...PLAYER, equipped: { ...PLAYER.equipped, head: null } }
+
+    // GS2에서 모자 몫(650, 36)만 빠진다.
+    expect(gearStats(noHat, TEMPLATES)).toEqual({ attackPower: 10, maxHp: 2000, armor: 112 })
+  })
+})

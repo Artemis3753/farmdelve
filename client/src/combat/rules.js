@@ -42,10 +42,11 @@ export const MELEE_RANGE = 1;
 // 반폭과 같은 8로 둔다.
 const TAB_RANGE = 8;
 
-// 플레이어의 시작 체력(백로그 Tier-1 numbers, 잠정). 실제로는 장비의 base_health가
-// 더해진 값이 되겠지만, 장비 연결 전이라 상수로 둔다.
-// 2026-11-27 1000 → 2000(J): 첫 22마리 런에서 체력이 모자라 죽어서 일단 올렸다. 백로그 수치는 아직 1000이다.
-const PLAYER_MAX_HP = 2000;
+// 플레이어 능력치를 넘기지 않았을 때 쓰는 값. 게임 화면은 언제나 장착 장비에서 계산한 값(stats.js의 gearStats)을
+// 넘기므로, 이 값으로 싸우는 것은 테스트뿐이다. 장비를 전투에 잇기(2026-12-03) 전의 상수 그대로라 — 공격력 10,
+// 체력 2000(2026-11-27 1000 → 2000, J), 방어력 0 — 그 전에 손으로 뽑은 테스트 정답이 그대로 맞는다. 시작 장비
+// +0의 실제 값과는 방어력만 다르다(장비는 112).
+const DEFAULT_STATS = { attackPower: 10, maxHp: 2000, armor: 0 };
 
 // 전투 밖 회복(2026-11-27, J): 어그로 붙은 몬스터가 하나도 살아 있지 않으면 초당 최대 체력의 5%가 찬다.
 // 솔로라 힐러가 없고 포션도 아직 없어서, 회복 수단이 0이면 22마리 동안 받은 피해가 쌓이기만 했다.
@@ -58,9 +59,9 @@ const REST_HEAL_PER_SECOND = 0.05;
 // 플레이어 자동공격(2026-11-17, 숫자는 전부 잠정이고 나중에 조정한다). 백로그는 "무기 종류의
 // 고정 속도, medium"이라고만 하고 값을 정하지 않았다.
 //
-// 한 번에 주는 피해 = 공격력 × 계수. 공격력 10은 시작 낫의 자리표시 값(백로그 Still open)이다.
-// 자동공격만으로는 쥐 한 마리(hp 500, 2026-11-27 절반으로 내림)를 잡는 데 25초가 걸린다.
-const PLAYER_ATTACK_POWER = 10;
+// 한 번에 주는 피해 = 공격력 × 계수. 플레이어의 모든 피해가 이 모양이다(2026-12-03 J 결정 — WoW도 근접 스킬
+// 피해를 공격력 계수로 계산한다). 그래서 낫을 강화하면 자동공격만이 아니라 모든 스킬이 같은 비율로 세진다.
+// 시작 낫(공격력 10)이면 자동공격만으로 쥐 한 마리(hp 500, 2026-11-27 절반으로 내림)를 잡는 데 25초가 걸린다.
 const AUTO_ATTACK_COEFFICIENT = 4;
 const PLAYER_ATTACK_TICKS = 2 * TICKS_PER_SECOND;
 
@@ -81,17 +82,19 @@ export const GCD_TICKS = TICKS_PER_SECOND;
 // 화면도 이 값을 쓴다: 슬롯이 "눌러도 받아 주는 시점"에 밝아지게 하려는 것이다.
 export const QUEUE_WINDOW_TICKS = 3;
 
-// 스킬 표. 피해는 방어력 적용 전의 값이고, rageGain은 분노 단위다(10 = 1c). 숫자는 잠정이다:
-// 1초에 한 번 쓰면 80 + 자동공격 20 = 백로그의 기준 DPS 100이 되도록 맞췄다.
+// 스킬 표. coefficient는 공격력에 곱하는 계수이고(피해 = 공격력 × 계수, 방어력 적용 전), rageGain은 분노
+// 단위다(10 = 1c). 숫자는 잠정이다: 공격력 10이면 1초에 한 번 쓰는 80 + 자동공격 20 = 백로그의 기준 DPS
+// 100이 되도록 맞췄다. 계수로 바꿀 때(2026-12-03) 공격력 10에서 예전 피해가 그대로 나오게 잡았다 — 80 → 8.
+// 아래 주석의 피해 숫자들도 공격력 10 기준이다.
 //
-// 스펜더(spender)는 표에 피해를 적지 않는다. 가진 분노의 정수 포인트를 전부 쓰고, 피해는
+// 스펜더(spender)는 표에 계수를 적지 않는다. 가진 분노의 정수 포인트를 전부 쓰고, 피해는
 // spenderDamage가 쓴 포인트 수로 계산한다.
 //
-// 광역 빌더(area)는 한 명당 피해와 분노(rageGain)를 적는다. 대상 수에 비례해 쌓이는 값이다.
+// 광역 빌더(area)는 한 명당 계수와 분노(rageGain)를 적는다. 대상 수에 비례해 쌓이는 값이다.
 const SKILLS = {
-  furiousThrust: { damage: 80, rageGain: 10 },
+  furiousThrust: { coefficient: 8, rageGain: 10 },
   overheadSlam: { spender: true },
-  brutalSwing: { area: true, damage: 40, rageGain: 5 },
+  brutalSwing: { area: true, coefficient: 4, rageGain: 5 },
   whirlingSlash: { channel: true },
 };
 
@@ -104,14 +107,15 @@ const SWING_HALF_WIDTH = 1;
 const SWING_MAX_TARGETS = 5;
 
 // Whirling Slash(2026-11-17, 숫자는 잠정): 채널 스펜더. 포인트당 0.7초(스펙) 동안 돌고, 0.7초마다
-// 한 번(포인트당 한 틱) 사거리 1칸 안의 모든 적에게 SPIN_TICK_DAMAGE를 준다. 틱 간격이 지속 시간과
+// 한 번(포인트당 한 틱) 사거리 1칸 안의 모든 적에게 공격력 × SPIN_TICK_COEFFICIENT를 준다. 틱 간격이 지속 시간과
 // 같은 단위라서 n포인트는 정확히 n틱이다. 끝날 때 한 틱이라도 맞혔으면 체력을 SPIN_COMPLETION_HEAL
 // 만큼 회복한다(백로그 표의 20, 포션 600보다 훨씬 작다). 틱 피해는 처음엔 Brutal Swing과 같은 40이었는데,
 // 채널이 GCD를 3.5초나 잡는 값에 비해 약해서 2026-11-27 첫 클리어 뒤 90으로 올렸다: 적 4마리 기준으로
 // "다른 걸 눌렀을 때보다 GCD당 더 버는 양"이 Overhead Slam(약 445)과 같아지는 값이 약 88이다.
 // 대상이 하나면 여전히 Slam이 낫다(채널 약 149). 계산은 백로그 Whirling Slash 절.
+// 틱 피해는 공격력 × SPIN_TICK_COEFFICIENT(공격력 10이면 90). 회복량은 공격력과 상관없는 고정값이다.
 const SPIN_TICK_INTERVAL = secondsToTicks(0.7);
-const SPIN_TICK_DAMAGE = 90;
+const SPIN_TICK_COEFFICIENT = 9;
 const SPIN_COMPLETION_HEAL = 20;
 
 // Whirling Slash의 출혈(2026-11-18, 숫자는 잠정): 채널을 누르는 순간 선택한 대상(사거리 1칸 안)에게
@@ -121,7 +125,8 @@ const SPIN_COMPLETION_HEAL = 20;
 const BLEED_BASE_TICKS = secondsToTicks(4);
 const BLEED_TICKS_PER_POINT = secondsToTicks(2);
 const BLEED_TICK_INTERVAL = secondsToTicks(2);
-const BLEED_TICK_DAMAGE = 50;
+// 틱 피해 = 공격력 × 5(공격력 10이면 50).
+const BLEED_TICK_COEFFICIENT = 5;
 
 // pandemic(WoW, 2026-11-18): 이미 걸린 출혈을 다시 걸면 남은 시간을 새 지속시간에 이어 붙이되, 이어 붙이는
 // 양은 새 지속시간의 30%까지다. 그래서 막판에 갱신하면 손해가 없고 일찍 갱신하면 초과분만 버려진다.
@@ -152,61 +157,68 @@ const RIFT_RADIUS = 1;
 // 스펜더 1번이라 GCD가 n + 1개 드는데, 그 GCD당 평균 피해가 3c(157)에서 가장 높고 5c(154)는
 // 조금 낮다. 스펙의 "5c까지 모으는 것이 항상 정답이면 안 된다"를 맞추려는 모양이다. 숫자는
 // 잠정이고, 5c 보상 탈렌트(티어 3a, 5a)가 이 차이를 뒤집을지는 아직 열려 있다.
-const SPENDER_BASE_DAMAGE = 200;
+//
+// 200은 공격력 10 기준이다. 계수로는 20이고, 곡선 모양은 공격력과 상관없이 같다.
+const SPENDER_BASE_COEFFICIENT = 20;
 const SPENDER_CURVE_EXPONENT = 0.6;
 
-function spenderDamage(points) {
-  return Math.round(SPENDER_BASE_DAMAGE * Math.pow(points, SPENDER_CURVE_EXPONENT));
+function spenderDamage(points, attackPower) {
+  return Math.round(SPENDER_BASE_COEFFICIENT * attackPower * Math.pow(points, SPENDER_CURVE_EXPONENT));
 }
 
 // 스킬 툴팁이 보여 줄 숫자 묶음(2026-12-03 J 결정). 숫자를 새로 적지 않고 위의 상수를 가리키기만 한다 —
 // 툴팁용 값을 따로 적으면 수치를 바꿀 때 한쪽만 고쳐져서 툴팁이 거짓말을 하게 된다. 단위는 규칙서 그대로
 // (시간 = 틱, 분노 = 단위, 배율 = 곱하는 수)이고 글자로 바꾸는 일은 화면 쪽(skills.js)이 한다: 규칙서는
 // 화면을 모르게 둔다.
+//
+// 상수가 아니라 함수인 이유(2026-12-03): 피해가 공격력 × 계수라 공격력을 알아야 숫자가 나온다. 툴팁은 계수가
+// 아니라 지금 장비로 실제로 나가는 피해를 보여 준다(WoW 툴팁도 계산된 숫자를 보여 준다).
 const MAX_POINTS = RAGE_MAX / RAGE_PER_POINT;
 
-export const SKILL_NUMBERS = {
-  furiousThrust: {
-    damage: SKILLS.furiousThrust.damage,
-    rageGain: SKILLS.furiousThrust.rageGain,
-  },
-  brutalSwing: {
-    damage: SKILLS.brutalSwing.damage,
-    rageGain: SKILLS.brutalSwing.rageGain,
-    maxTargets: SWING_MAX_TARGETS,
-    // 범위 = 폭 × 깊이(내 줄 + 앞 SWING_ROWS줄).
-    width: SWING_HALF_WIDTH * 2 + 1,
-    depth: SWING_ROWS + 1,
-  },
-  overheadSlam: {
-    minPoints: 1,
-    maxPoints: MAX_POINTS,
-    // 포인트 수별 피해. [0]이 1포인트다. 곡선이라 "포인트당 몇"이 일정하지 않아서 다섯 값을 다 준다(2026-12-03 J).
-    damageByPoints: Array.from({ length: MAX_POINTS }, (_, i) => spenderDamage(i + 1)),
-  },
-  whirlingSlash: {
-    minPoints: 1,
-    maxPoints: MAX_POINTS,
-    // 포인트 하나가 채널 한 틱이라, 틱 간격이 곧 포인트당 채널 시간이다.
-    tickTicks: SPIN_TICK_INTERVAL,
-    tickDamage: SPIN_TICK_DAMAGE,
-    heal: SPIN_COMPLETION_HEAL,
-    bleedDamage: BLEED_TICK_DAMAGE,
-    bleedIntervalTicks: BLEED_TICK_INTERVAL,
-    bleedBaseTicks: BLEED_BASE_TICKS,
-    bleedTicksPerPoint: BLEED_TICKS_PER_POINT,
-  },
-  marketPriceRage: {
-    ...COOLDOWN_SKILLS.marketPriceRage,
-    multiplier: MARKET_PRICE_RAGE_MULTIPLIER,
-  },
-  tilling: {
-    ...COOLDOWN_SKILLS.tilling,
-    multiplier: TILLING_MULTIPLIER,
-    // 균열 = 쓴 자리를 가운데로 한 정사각형.
-    size: RIFT_RADIUS * 2 + 1,
-  },
-};
+export function skillNumbers(attackPower) {
+  return {
+    furiousThrust: {
+      damage: SKILLS.furiousThrust.coefficient * attackPower,
+      rageGain: SKILLS.furiousThrust.rageGain,
+    },
+    brutalSwing: {
+      damage: SKILLS.brutalSwing.coefficient * attackPower,
+      rageGain: SKILLS.brutalSwing.rageGain,
+      maxTargets: SWING_MAX_TARGETS,
+      // 범위 = 폭 × 깊이(내 줄 + 앞 SWING_ROWS줄).
+      width: SWING_HALF_WIDTH * 2 + 1,
+      depth: SWING_ROWS + 1,
+    },
+    overheadSlam: {
+      minPoints: 1,
+      maxPoints: MAX_POINTS,
+      // 포인트 수별 피해. [0]이 1포인트다. 곡선이라 "포인트당 몇"이 일정하지 않아서 다섯 값을 다 준다(2026-12-03 J).
+      damageByPoints: Array.from({ length: MAX_POINTS }, (_, i) => spenderDamage(i + 1, attackPower)),
+    },
+    whirlingSlash: {
+      minPoints: 1,
+      maxPoints: MAX_POINTS,
+      // 포인트 하나가 채널 한 틱이라, 틱 간격이 곧 포인트당 채널 시간이다.
+      tickTicks: SPIN_TICK_INTERVAL,
+      tickDamage: SPIN_TICK_COEFFICIENT * attackPower,
+      heal: SPIN_COMPLETION_HEAL,
+      bleedDamage: BLEED_TICK_COEFFICIENT * attackPower,
+      bleedIntervalTicks: BLEED_TICK_INTERVAL,
+      bleedBaseTicks: BLEED_BASE_TICKS,
+      bleedTicksPerPoint: BLEED_TICKS_PER_POINT,
+    },
+    marketPriceRage: {
+      ...COOLDOWN_SKILLS.marketPriceRage,
+      multiplier: MARKET_PRICE_RAGE_MULTIPLIER,
+    },
+    tilling: {
+      ...COOLDOWN_SKILLS.tilling,
+      multiplier: TILLING_MULTIPLIER,
+      // 균열 = 쓴 자리를 가운데로 한 정사각형.
+      size: RIFT_RADIUS * 2 + 1,
+    },
+  };
+}
 
 // 보스(Rootmaw)의 반지름. 중심에서 1칸까지가 몸이라 3×3칸이고, 그림(약 4칸)과 비슷한 크기다.
 const BOSS_REACH = 1;
@@ -288,7 +300,9 @@ function createBody(template, scale) {
 // 기본값 1은 배율 1.0이라, 단수를 모르는 테스트는 템플릿 값 그대로 싸운다.
 // gateOpen이 false면 입구 세 칸에서 기다리는 상태로 시작한다. 기본값이 열림인 것은, Try again은 기다림 없이
 // 바로 시작하기 때문이다(J 결정, 2026-12-01).
-export function createInitialState(monsters, packs, gateOpen = true, tier = 1) {
+// stats는 플레이어 능력치 { attackPower, maxHp, armor }다(stats.js의 gearStats가 만든다). 런 동안 장비를 바꿀
+// 수 없으므로 단수처럼 세울 때 한 번 받아 둔다. 넘기지 않으면 DEFAULT_STATS — 테스트용이다.
+export function createInitialState(monsters, packs, gateOpen = true, tier = 1, stats = DEFAULT_STATS) {
   const scale = tierScale(tier);
   const placed = [];
 
@@ -333,9 +347,11 @@ export function createInitialState(monsters, packs, gateOpen = true, tier = 1) {
     // 아직 나오지 않은 보스의 몸(자리만 없다). 나온 뒤나 보스가 없는 던전이면 null이다.
     boss,
     gateOpen,
-    // 플레이어 체력. player 객체는 위치 전용으로 두었다.
-    playerHp: PLAYER_MAX_HP,
-    playerMaxHp: PLAYER_MAX_HP,
+    // 플레이어 체력·공격력·방어력. player 객체는 위치 전용으로 두었다. 체력은 가득 찬 채로 시작한다.
+    playerHp: stats.maxHp,
+    playerMaxHp: stats.maxHp,
+    playerAttackPower: stats.attackPower,
+    playerArmor: stats.armor,
     // 체력이 0이 되면 true. 그 뒤로는 전투가 멈춘다(백로그: 죽으면 "try again"만).
     defeated: false,
     // 마지막 몬스터(보스가 있으면 보스)가 죽으면 true. defeated와 같이 그 뒤로는 전투가 멈추고, 화면은 이걸 보고 서버에
@@ -591,11 +607,18 @@ function changeMonster(state, id, changes) {
 
 // 플레이어가 맞는다. 체력은 합쳐서 한 번에 깎고 0 아래로 내려가지 않지만, 사건은 누가 무엇으로 때렸는지 보이게
 // 하나씩 남긴다.
+//
+// 방어력은 몬스터가 맞을 때와 같은 식이다: armor / (armor + ARMOR_K)만큼 줄인다(2026-12-03). 몬스터가 플레이어를
+// 때리는 길은 전부 여기로 모이므로 자동공격·돌진·장판·일제 사격이 모두 줄어든다. WoW는 방어도가 물리 피해만
+// 줄이지만, 여기는 피해에 물리·마법 구분이 없어서 나눌 기준이 없다. 반올림은 맞을 때마다 한다 — 사건에 적는
+// amount가 실제로 깎인 체력이어야 해서다.
 function damagePlayer(state, hits) {
-  const playerHp = Math.max(0, state.playerHp - hits.reduce((sum, hit) => sum + hit.amount, 0));
+  const kept = 1 - state.playerArmor / (state.playerArmor + ARMOR_K);
+  const taken = hits.map((hit) => ({ ...hit, amount: Math.round(hit.amount * kept) }));
+  const playerHp = Math.max(0, state.playerHp - taken.reduce((sum, hit) => sum + hit.amount, 0));
 
   let next = state;
-  for (const hit of hits) next = record(next, { type: 'damage', target: 'player', ...hit });
+  for (const hit of taken) next = record(next, { type: 'damage', target: 'player', ...hit });
   if (playerHp === 0) next = record(next, { type: 'death', target: 'player' });
 
   return { ...next, playerHp, defeated: playerHp === 0 };
@@ -765,7 +788,7 @@ function playerAttackStep(state) {
   if (state.tick < state.nextPlayerAttackTick) return state;
 
   return {
-    ...hitTarget(state, target, PLAYER_ATTACK_POWER * AUTO_ATTACK_COEFFICIENT, 'autoAttack'),
+    ...hitTarget(state, target, state.playerAttackPower * AUTO_ATTACK_COEFFICIENT, 'autoAttack'),
     nextPlayerAttackTick: state.tick + PLAYER_ATTACK_TICKS,
   };
 }
@@ -788,7 +811,9 @@ function castSkill(state, skillId) {
   const points = Math.floor(state.rage / RAGE_PER_POINT);
   if (skill.spender && points < 1) return state;
 
-  const rawDamage = skill.spender ? spenderDamage(points) : skill.damage;
+  const rawDamage = skill.spender
+    ? spenderDamage(points, state.playerAttackPower)
+    : skill.coefficient * state.playerAttackPower;
   const rage = skill.spender
     ? state.rage - points * RAGE_PER_POINT
     : Math.min(RAGE_MAX, state.rage + skill.rageGain);
@@ -869,7 +894,7 @@ function castAreaSkill(state, skill, skillId) {
   const hit = swingTargets(turned);
 
   let next = record(turned, { type: 'cast', source: 'player', ability: skillId });
-  for (const monster of hit) next = damageMonster(next, monster, skill.damage, skillId);
+  for (const monster of hit) next = damageMonster(next, monster, skill.coefficient * state.playerAttackPower, skillId);
 
   return {
     ...retargetIfLost(next),
@@ -944,7 +969,7 @@ function bleedStep(state) {
     const ticks = state.tick >= nextTickTick;
     // 쿨기 배율은 거는 순간이 아니라 틱이 나가는 순간에 본다(현행 WoW처럼 스냅샷 없음). 출혈마다 배율을
     // 저장할 필요가 없고, 버프가 꺼지면 이미 걸린 출혈도 바로 약해진다.
-    const amount = Math.round(BLEED_TICK_DAMAGE * damageMultiplier(state, m));
+    const amount = Math.round(BLEED_TICK_COEFFICIENT * state.playerAttackPower * damageMultiplier(state, m));
     const hp = ticks ? m.hp - amount : m.hp;
     if (ticks) {
       next = record(next, {
@@ -980,7 +1005,7 @@ function channelStep(state) {
 
   const inRange = state.monsters.filter((m) => distanceBetween(m, state.player) <= MELEE_RANGE);
   let next = state;
-  for (const monster of inRange) next = damageMonster(next, monster, SPIN_TICK_DAMAGE, 'whirlingSlash');
+  for (const monster of inRange) next = damageMonster(next, monster, SPIN_TICK_COEFFICIENT * state.playerAttackPower, 'whirlingSlash');
   next = retargetIfLost(next);
 
   const connected = channel.connected || inRange.length > 0;

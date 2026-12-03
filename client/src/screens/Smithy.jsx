@@ -4,6 +4,7 @@ import ItemIcon from '../components/ItemIcon.jsx'
 import LoopEffects from '../components/LoopEffects.jsx'
 import SMITHY_EFFECTS from '../smithyEffects.json'
 import { useScale } from '../useScale.js'
+import { upgradedStat } from '../stats.js'
 import './smithy.css'
 
 const SLOTS = ['weapon', 'head', 'chest', 'legs', 'feet']
@@ -29,17 +30,22 @@ const ITEM_TOP = 110
 
 const NO_OUTCOME = { count: 0, upgraded: false }
 
-// 이 장비가 주는 것만 적는다. 0인 능력치까지 적으면 모자가 "Attack power 0"이 된다.
-function statsOf(template) {
+// 이 장비가 주는 것만 적는다. 0인 능력치까지 적으면 모자가 "Attack power 0"이 된다. 기본 수치가 아니라 강화
+// 단계를 반영한 값이다 — 던전이 실제로 쓰는 숫자와 같은 함수(stats.js)로 계산한다. 0인지는 기본 수치로 본다:
+// 0은 몇 단계를 올려도 0이다.
+function statsOf(template, level) {
   return [
     ['Attack power', template.baseAttackPower],
     ['Health', template.baseHealth],
     ['Armor', template.baseArmor],
-  ].filter(([, value]) => value > 0)
+  ]
+    .filter(([, base]) => base > 0)
+    .map(([name, base]) => [name, upgradedStat(base, level)])
 }
 
 // 대장간. 레일에 걸린 다섯 장비에서 강화할 것을 고르면 작업대에 "지금 → 강화 후" 단계와 비용이 나온다. 강화 후의
-// 능력치는 규칙이 정해지지 않아 그리지 않는다.
+// 능력치는 그리지 않고 지금 값만 쓴다. 종이가 한 줄(108px)이고 방어구는 능력치가 둘이라, "지금 → 다음"까지
+// 넣을지는 화면을 보고 정하기로 미뤘다(2026-12-03).
 //
 // 데이터는 받아서 쓰기만 한다. 서버에 다녀오는 일은 여기서 하지만, 그 결과로
 // 바뀐 player를 어떻게 보관할지는 App이 정한다 — onPlayerChange로 올려보낸다.
@@ -232,7 +238,7 @@ function Smithy({ templates, player, onPlayerChange, onLeave }) {
           <span className="smithy-paper smithy-stats" style={place(126, 169, 108, 11)} role="status">
             {message ??
               (gearTemplate &&
-                statsOf(gearTemplate).map(([name, value]) => <span key={name}>{name} {value}</span>))}
+                statsOf(gearTemplate, gear.upgradeLevel).map(([name, value]) => <span key={name}>{name} {value}</span>))}
           </span>
 
           {needed.map((m, i) => {

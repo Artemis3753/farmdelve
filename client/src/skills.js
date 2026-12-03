@@ -1,7 +1,7 @@
 // 스킬마다 화면에 보여 줄 것(이름·아이콘·툴팁 줄)과 남은 초 계산, 그리고 아래 띠의 높이. 던전과 단수 방의
 // 아래 띠(SkillBar·Dungeon·DungeonHall)가 함께 쓴다. 규칙서(combat/rules.js)는 화면을 모르게 두려고 따로
 // 뺐다(2026-12-03 J 결정).
-import { RAGE_PER_POINT, SKILL_NUMBERS, TICKS_PER_SECOND } from './combat/rules.js'
+import { RAGE_PER_POINT, TICKS_PER_SECOND, skillNumbers } from './combat/rules.js'
 
 // 아래 띠(분노·체력·스킬·버프·대상)의 높이(px). 아이콘이 고정 크기라 배율과 상관없다. 시안 C의 120px이다 —
 // 58px였을 때보다 배율이 한 단계 낮아지는 창 높이가 생긴다(J가 알고 고름, 2026-12-03). 단수 방도 같은 띠를
@@ -47,9 +47,10 @@ const percent = (multiplier) => `${Math.round((multiplier - 1) * 100)}%`
 
 // 스킬 툴팁의 줄들(이름 줄은 빼고). 줄 하나는 칸 1~2개의 배열이고, 칸이 둘이면 왼쪽·오른쪽 끝에 붙는다(WoW
 // 툴팁의 "자원 | 쿨" 줄 모양). 위 줄에 자원·쿨·지속을, 아래 줄에 효과 숫자를 둔다. 문장은 쓰지 않는다 —
-// 규칙 설명은 docs/design-backlog.md에 있다. 숫자는 모두 규칙서의 SKILL_NUMBERS에서 읽는다.
-export function tooltipLines(skill) {
-  const n = SKILL_NUMBERS[skill]
+// 규칙 설명은 docs/design-backlog.md에 있다. 숫자는 모두 규칙서의 skillNumbers에서 읽는다. 피해가 공격력 × 계수라
+// 지금 장비의 공격력을 받는다 — 낫을 강화하면 툴팁 숫자도 같이 오른다.
+export function tooltipLines(skill, attackPower) {
+  const n = skillNumbers(attackPower)[skill]
   switch (skill) {
     case 'furiousThrust':
       return [[`Rage +${points(n.rageGain)}`], [`Damage ${n.damage}`]]
