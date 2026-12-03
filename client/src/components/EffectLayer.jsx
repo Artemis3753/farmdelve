@@ -82,6 +82,28 @@ const PLAYER_HIT_TEXT = '#FF6B5A'
 // 출혈은 직접 맞힌 게 아니라 틱마다 새는 피해라, 흰 숫자보다 어두운 핏빛에 글자도 작게 해서 구분한다.
 const BLEED_TEXT = '#E0162B'
 const HEAL_TEXT = '#4ADE80'
+// 직접 피해의 치명타. 게임의 강조 금색(SpriteLayer GLOW_COLOR, game.css)과 같은 색이라 새 색을 늘리지 않는다.
+const CRIT_TEXT = '#FFD24A'
+
+// 치명타 숫자 왼쪽에 붙는 터지는 별(13×12 아트 픽셀, J 결정 2026-12-03). 직접 피해는 금색, 출혈은 핏빛 — 숫자 색과
+// 짝을 맞춘다. 숫자와 같은 canvas에 그려야 같이 떠오르고 같이 흐려지므로 <img>가 아니라 그림으로 불러 둔다.
+const CRIT_ICON_FILES = { gold: 'CritBurst', bleed: 'CritBurstBleed' }
+const critIcons = new Map()
+let critIconsRequested = false
+
+// 아이콘과 숫자 사이 틈(아트 픽셀).
+const CRIT_ICON_GAP = 1
+
+function loadCritIcons() {
+  if (critIconsRequested) return
+  critIconsRequested = true
+  for (const [key, file] of Object.entries(CRIT_ICON_FILES)) {
+    const image = new Image()
+    // 다 받기 전에는 그리는 쪽이 아이콘 없이 숫자만 그린다(SpriteLayer의 시트와 같은 방식).
+    image.onload = () => critIcons.set(key, image)
+    image.src = `/art/${file}.png`
+  }
+}
 
 // 사건 하나 → 떠오르는 숫자나 번쩍임 0개 이상. 이들은 복도 좌표(x, y)와 시작 시각만 들고 있고, 화면 위치는
 // 매 프레임 그때의 카메라로 계산한다(아래 draw). 그래야 이펙트가 도는 중에 카메라가 움직여도 이펙트가
@@ -98,11 +120,22 @@ function numbersFor(event, start, positionOf) {
         { kind: 'number', ...pos, start, duration: NUMBER_MS, offset, text: String(event.amount), color: PLAYER_HIT_TEXT, steps: 2 },
       ]
     }
+    // 치명타는 두 단계 큰 글자(평타 24px → 48px, 출혈 12px → 36px)에 터지는 별을 붙인다. 직접 피해는 금색으로
+    // 바꾸고, 출혈은 핏빛 그대로 둔다(J 결정) — 출혈까지 금색이면 출혈 치명타와 직접 치명타가 색으로 구분되지 않는다.
+    const critStep = event.crit ? 2 : 0
     if (event.ability === 'bleed') {
-      return [{ kind: 'number', ...pos, start, duration: NUMBER_MS, offset, text: String(event.amount), color: BLEED_TEXT, steps: 1 }]
+      return [
+        {
+          kind: 'number', ...pos, start, duration: NUMBER_MS, offset, text: String(event.amount),
+          color: BLEED_TEXT, steps: 1 + critStep, icon: event.crit ? 'bleed' : null,
+        },
+      ]
     }
     return [
-      { kind: 'number', ...pos, start, duration: NUMBER_MS, offset, text: String(event.amount), color: HIT_TEXT, steps: 2 },
+      {
+        kind: 'number', ...pos, start, duration: NUMBER_MS, offset, text: String(event.amount),
+        color: event.crit ? CRIT_TEXT : HIT_TEXT, steps: 2 + critStep, icon: event.crit ? 'gold' : null,
+      },
     ]
   }
 
@@ -132,10 +165,16 @@ function spreadNumbers(effects) {
   for (const numbers of byTile.values()) {
     if (numbers.length === 1) continue
     const columns = Math.min(numbers.length, 3)
+    // 격자는 무리에서 가장 큰 글자를 기준으로 잡는다. 숫자마다 제 글자 크기로 벌리면, 48px 치명타 옆의 24px 숫자가
+    // 절반 간격만 비켜서 치명타에 덮인다.
+    const gridSteps = Math.max(...numbers.map((e) => e.steps))
+    // offset 1이 글자 크기의 절반이라 4면 글자 크기의 2배 — 세 자리 숫자가 서로 닿지 않는 간격이다. 아이콘이 붙은
+    // 숫자가 끼면 별 폭(글자 하나 남짓)만큼 더 벌려 6(3배)으로 한다.
+    const spacing = numbers.some((e) => e.icon) ? 6 : 4
     numbers.forEach((e, i) => {
-      // offset 1이 글자 크기의 절반이라 4면 글자 크기의 2배 — 세 자리 숫자가 서로 닿지 않는 간격이다.
-      e.offset = ((i % 3) - (columns - 1) / 2) * 4
+      e.offset = ((i % 3) - (columns - 1) / 2) * spacing
       e.row = Math.floor(i / 3)
+      e.gridSteps = gridSteps
     })
   }
   return effects
@@ -201,6 +240,7 @@ function EffectLayer({ events, player, channel, tick, motionsRef, slowFromRef, w
   useEffect(() => {
     const canvas = canvasRef.current
     const ctx = canvas.getContext('2d')
+    loadCritIcons()
 
     // 화면 1px에 실제 화소가 2~3개인 디스플레이(레티나)에서는 canvas를 CSS 크기 그대로 만들면 늘려
     // 그려져 글자가 흐려진다. 속 크기를 배율만큼 키우고, 그릴 때는 CSS 픽셀 단위로 그리게 배율을 건다.
@@ -279,9 +319,22 @@ function EffectLayer({ events, player, channel, tick, motionsRef, slowFromRef, w
           ctx.lineJoin = 'round'
           ctx.lineWidth = 4
           ctx.globalAlpha = 1 - t * t
-          const cx = left + tile / 2 + e.offset * size * 0.5
+          const grid = numberSize(e.gridSteps ?? e.steps, scale)
+          const icon = e.icon ? critIcons.get(e.icon) : undefined
+          // 별까지 합친 폭의 가운데가 칸 가운데에 오도록 숫자를 별 폭의 절반만큼 오른쪽으로 민다.
+          const iconWidth = icon ? (CRIT_ICON_GAP + icon.width) * scale : 0
+          const cx = left + tile / 2 + e.offset * grid * 0.5 + iconWidth / 2
           // 칸 가운데에서 시작해 한 칸의 0.6만큼 떠오른다.
-          const cy = top + tile / 2 - tile * 0.6 * t - (e.row ?? 0) * size
+          const cy = top + tile / 2 - tile * 0.6 * t - (e.row ?? 0) * grid
+          if (icon) {
+            // 별은 숫자 왼쪽 끝에서 한 아트 픽셀 띄우고, 세로는 cy보다 한 아트 픽셀 위에 둔다. middle 기준선의 cy는
+            // 숫자 잉크의 가운데가 아니다 — Galmuri11 Bold 숫자는 cy 위로 0.56em, 아래로 0.36em이라 잉크 가운데가
+            // 약 0.1em(48px에서 5px) 위에 있다(시안 스크립트에서 잰 값).
+            const textWidth = ctx.measureText(e.text).width
+            const x = Math.round(cx - textWidth / 2 - iconWidth)
+            const y = Math.round(cy - (icon.height / 2 + 1) * scale)
+            ctx.drawImage(icon, x, y, icon.width * scale, icon.height * scale)
+          }
           // 어두운 테두리를 먼저 그린다. 밝은 칸·어두운 칸·흰 번쩍임 어디 위에서도 숫자가 읽히게 하려는 것이다.
           ctx.strokeStyle = 'rgba(0, 0, 0, 0.85)'
           ctx.strokeText(e.text, cx, cy)

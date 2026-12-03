@@ -137,10 +137,13 @@ function DungeonRun({ templates, run, tier, stats, waits, nickname, onStart, onB
   //
   // 돌려받는 배열의 둘째 칸 dispatch가 "무슨 일이 일어났다"를 규칙서에 알리는
   // 창구다. 아래 타이머가 이걸 부른다.
+  //
+  // 마지막 인자는 치명타 난수의 시드다. 규칙서 안에서는 Math.random을 쓰지 않으므로(같은 입력 → 같은 결과), 무작위는
+  // 여기 한 곳에서 런마다 한 번만 뽑는다. 빠뜨리면 치명타가 조용히 꺼진다(시드 null = 굴리지 않음).
   const [state, dispatch] = useReducer(
     combatReducer,
     templates,
-    (t) => createInitialState(t.monsters, t.packs, !waits, tier.tier, stats),
+    (t) => createInitialState(t.monsters, t.packs, !waits, tier.tier, stats, Math.floor(Math.random() * 2 ** 32)),
   )
 
   // 타이머의 시계(2026-11-27). 틱 수(state.tick)가 아니라 벽시계(Date.now)로 잰다 —

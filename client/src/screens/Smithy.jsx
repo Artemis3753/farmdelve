@@ -33,6 +33,10 @@ const NO_OUTCOME = { count: 0, upgraded: false }
 // 이 장비가 주는 것만 적는다. 0인 능력치까지 적으면 모자가 "Attack power 0"이 된다. 기본 수치가 아니라 강화
 // 단계를 반영한 값이다 — 던전이 실제로 쓰는 숫자와 같은 함수(stats.js)로 계산한다. 0인지는 기본 수치로 본다:
 // 0은 몇 단계를 올려도 0이다.
+//
+// 치명타(Crit)는 적지 않는다(2026-12-03 J 결정). 1280×720(배율 3)에서 방어구 줄이 "Health 1000 / Armor 56 /
+// Crit 20"이 되면 종이(324px)보다 82px 넓다 — 글자는 24px 고정이고 종이만 배율을 따라 커진다. 지금은 다섯 칸이
+// 같은 10이라 비교할 거리도 없어서, "지금 → 다음" 표시를 미뤄 둔 종이 배치를 다시 짤 때 같이 넣는다.
 function statsOf(template, level) {
   return [
     ['Attack power', template.baseAttackPower],

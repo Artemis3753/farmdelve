@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { combatReducer, createInitialState, skillNumbers, tierScale } from './rules.js'
+import { combatReducer, createInitialState, critChance, skillNumbers, tierScale } from './rules.js'
 
 // 케이스 목록과 각 케이스를 왜 두는지는 docs/test-plan.md에 있다(A1~A5, B1~B7).
 // 이 파일은 그 목록에 승인된 케이스만 담는다.
@@ -1758,7 +1758,7 @@ describe('combatReducer — combat events (seam I)', () => {
     const state = { ...swingWith([{ x: 6, y: 4, armor: 250 }], { targetId: 0 }), nextPlayerAttackTick: 1 }
 
     expect(eventsOf(runTicks(state, 1))).toEqual([
-      { type: 'damage', source: 'player', target: 0, ability: 'autoAttack', amount: 32 },
+      { type: 'damage', source: 'player', target: 0, ability: 'autoAttack', amount: 32, crit: false },
     ])
   })
 
@@ -1782,7 +1782,7 @@ describe('combatReducer — combat events (seam I)', () => {
 
     expect(cast.events).toEqual([
       { seq: 0, type: 'cast', source: 'player', ability: 'furiousThrust' },
-      { seq: 1, type: 'damage', source: 'player', target: 0, ability: 'furiousThrust', amount: 80 },
+      { seq: 1, type: 'damage', source: 'player', target: 0, ability: 'furiousThrust', amount: 80, crit: false },
     ])
 
     // 틱이 아닌 다른 입력(걷기 시작)으로는 비지 않는다. 화면이 그리기 전에 지워지면 안 되기 때문이다.
@@ -1809,8 +1809,8 @@ describe('combatReducer — combat events (seam I)', () => {
   test('I7: Brutal Swing and each Whirling Slash tick record one damage event per enemy hit', () => {
     expect(eventsOf(castSwing(swingWith([{ x: 6, y: 4 }, { x: 6, y: 5 }])))).toEqual([
       { type: 'cast', source: 'player', ability: 'brutalSwing' },
-      { type: 'damage', source: 'player', target: 0, ability: 'brutalSwing', amount: 40 },
-      { type: 'damage', source: 'player', target: 1, ability: 'brutalSwing', amount: 40 },
+      { type: 'damage', source: 'player', target: 0, ability: 'brutalSwing', amount: 40, crit: false },
+      { type: 'damage', source: 'player', target: 1, ability: 'brutalSwing', amount: 40, crit: false },
     ])
 
     // 1c 채널: 누를 때는 cast만, 틱 7에 범위 안의 두 명이 한 번씩 맞는다. 체력이 꽉 차 있어서 회복
@@ -1818,8 +1818,8 @@ describe('combatReducer — combat events (seam I)', () => {
     const spin = castSpin(spinWith([{ x: 6, y: 4 }, { x: 4, y: 4 }], { rage: 10 }))
     expect(eventsOf(spin)).toEqual([{ type: 'cast', source: 'player', ability: 'whirlingSlash' }])
     expect(eventsOf(runTicks(spin, 7))).toEqual([
-      { type: 'damage', source: 'player', target: 0, ability: 'whirlingSlash', amount: 90 },
-      { type: 'damage', source: 'player', target: 1, ability: 'whirlingSlash', amount: 90 },
+      { type: 'damage', source: 'player', target: 0, ability: 'whirlingSlash', amount: 90, crit: false },
+      { type: 'damage', source: 'player', target: 1, ability: 'whirlingSlash', amount: 90, crit: false },
     ])
   })
 
@@ -1828,10 +1828,10 @@ describe('combatReducer — combat events (seam I)', () => {
     const cast = castBleed([{ x: 6, y: 4, armor: 250 }], 10)
 
     expect(eventsOf(runTicks(cast, 7))).toEqual([
-      { type: 'damage', source: 'player', target: 0, ability: 'whirlingSlash', amount: 72 },
+      { type: 'damage', source: 'player', target: 0, ability: 'whirlingSlash', amount: 72, crit: false },
     ])
     expect(eventsOf(runTicks(cast, 20))).toEqual([
-      { type: 'damage', source: 'player', target: 0, ability: 'bleed', amount: 50 },
+      { type: 'damage', source: 'player', target: 0, ability: 'bleed', amount: 50, crit: false },
     ])
   })
 
@@ -1839,14 +1839,14 @@ describe('combatReducer — combat events (seam I)', () => {
     // hp 50에 80이 들어가도 amount는 80이다(남은 hp를 넘는 초과 피해는 따로 적지 않는다).
     expect(eventsOf(castFurious(swingWith([{ x: 6, y: 4, hp: 50 }], { targetId: 0 })))).toEqual([
       { type: 'cast', source: 'player', ability: 'furiousThrust' },
-      { type: 'damage', source: 'player', target: 0, ability: 'furiousThrust', amount: 80 },
+      { type: 'damage', source: 'player', target: 0, ability: 'furiousThrust', amount: 80, crit: false },
       { type: 'death', target: 0 },
     ])
 
     // H10과 같은 배치: 채널 틱(7)에 hp 50이 되고 출혈 틱(20)에 죽는다.
     const bled = castBleed([{ x: 6, y: 4, hp: 140 }, { x: 6, y: 3 }], 10)
     expect(eventsOf(runTicks(bled, 20))).toEqual([
-      { type: 'damage', source: 'player', target: 0, ability: 'bleed', amount: 50 },
+      { type: 'damage', source: 'player', target: 0, ability: 'bleed', amount: 50, crit: false },
       { type: 'death', target: 0 },
     ])
   })
@@ -1857,7 +1857,7 @@ describe('combatReducer — combat events (seam I)', () => {
 
     // 1c 채널은 틱 7에 맞히고 바로 끝난다. 회복 사건은 그 틱의 피해 사건 뒤에 온다.
     expect(eventsOf(runTicks(hurt(500), 7))).toEqual([
-      { type: 'damage', source: 'player', target: 0, ability: 'whirlingSlash', amount: 90 },
+      { type: 'damage', source: 'player', target: 0, ability: 'whirlingSlash', amount: 90, crit: false },
       { type: 'heal', source: 'player', target: 'player', ability: 'whirlingSlash', amount: 20 },
     ])
     // 1990에서는 최대 체력까지 10만 오른다.
@@ -1886,7 +1886,7 @@ describe('combatReducer — combat events (seam I)', () => {
 
     expect(runTicks(queued, 2).events).toEqual([
       { seq: 2, type: 'cast', source: 'player', ability: 'furiousThrust' },
-      { seq: 3, type: 'damage', source: 'player', target: 0, ability: 'furiousThrust', amount: 80 },
+      { seq: 3, type: 'damage', source: 'player', target: 0, ability: 'furiousThrust', amount: 80, crit: false },
     ])
   })
 })
@@ -2687,10 +2687,12 @@ describe('combatReducer — the charge (seam P)', () => {
 const withAttackPower = (state, attackPower) => ({ ...state, playerAttackPower: attackPower })
 
 describe('gear stats in combat (Q)', () => {
-  test('GS4: the stats passed in set full health, attack power and armor', () => {
-    const state = createInitialState([], [], true, 1, { attackPower: 20, maxHp: 4000, armor: 224 })
+  test('GS4: the stats passed in set full health, attack power, armor and crit', () => {
+    const state = createInitialState([], [], true, 1, { attackPower: 20, maxHp: 4000, armor: 224, crit: 63 })
 
-    expect(state).toMatchObject({ playerHp: 4000, playerMaxHp: 4000, playerAttackPower: 20, playerArmor: 224 })
+    expect(state).toMatchObject({
+      playerHp: 4000, playerMaxHp: 4000, playerAttackPower: 20, playerArmor: 224, playerCrit: 63,
+    })
   })
 
   test('GS5: doubling attack power doubles every source of player damage', () => {
@@ -2738,5 +2740,99 @@ describe('gear stats in combat (Q)', () => {
 
   test('GS7: the tooltip numbers follow attack power — Furious Thrust shows 160 at 20', () => {
     expect(skillNumbers(20).furiousThrust.damage).toBe(160)
+  })
+})
+
+
+// 치명타(2026-12-03, docs/test-plan.md R절). 확률이 1을 넘게 crit을 아주 크게 주면 언제나 치명타라서, 시드를 바꿔 가며
+// 우연을 기다리지 않고 "치명타일 때"를 고정해 본다. 피해 정답은 GS5와 같은 공격력 10 기준 숫자의 두 배다.
+const alwaysCrit = (state) => ({ ...state, playerCrit: 1e9, rngState: 1 })
+
+// n틱 동안 플레이어가 준 피해 사건을 모은다. 사건은 틱마다 비워져서 runTicks의 마지막 상태만으로는 못 본다.
+// 이미 본 일련번호는 건너뛴다 — 런이 끝나면 전투가 멈춰 마지막 사건이 비워지지 않고 남기 때문이다(화면과 같은 방식).
+function playerHitsOver(state, n) {
+  const hits = []
+  let next = state
+  let lastSeq = -1
+  for (let i = 0; i < n; i++) {
+    next = combatReducer(next, { type: 'tick' })
+    for (const e of next.events) {
+      if (e.seq <= lastSeq) continue
+      lastSeq = e.seq
+      if (e.type === 'damage' && e.source === 'player') hits.push(e)
+    }
+  }
+  return hits
+}
+
+describe('critical strikes (R)', () => {
+  test('CR1: the same seed gives the same hits, and at 55% auto-attacks and bleed ticks both mix crits and plain hits', () => {
+    // crit 1000 → 5% + 50% = 55%. 400틱이면 자동공격 20번이다.
+    const fight = (seed) =>
+      playerHitsOver({ ...huntingOne(1000000, 9, 4), nextPlayerAttackTick: 0, playerCrit: 1000, rngState: seed }, 400)
+
+    const first = fight(12345)
+    expect(fight(12345)).toEqual(first)
+    expect(first.some((e) => e.crit)).toBe(true)
+    expect(first.some((e) => !e.crit)).toBe(true)
+
+    // 출혈 틱도 주사위를 한 칸씩 넘긴다. 5c 출혈은 4초 + 10초 = 14초라 틱 20·40·…·140의 일곱 번이고, 회전이
+    // 끝난 틱 35 뒤의 다섯 번은 출혈 혼자 굴린다. 넘기지 않으면 그 다섯 번이 같은 난수를 되풀이한다.
+    const spin = castSpin({
+      ...spinWith([{ x: 6, y: 4, hp: 100000 }], { rage: 50, targetId: 0 }), playerCrit: 1000, rngState: 12345,
+    })
+    const bleeds = playerHitsOver(spin, 200).filter((e) => e.ability === 'bleed')
+    expect(bleeds).toHaveLength(7)
+    expect(bleeds.some((e) => e.crit)).toBe(true)
+    expect(bleeds.some((e) => !e.crit)).toBe(true)
+  })
+
+  test('CR2: a crit deals double damage and the event says crit', () => {
+    // Furious Thrust 80 × 2 = 160.
+    const after = castFurious(alwaysCrit(skillReady()))
+
+    expect(after.monsters[0].hp).toBe(840)
+    expect(eventsOf(after).at(-1)).toEqual(
+      { type: 'damage', source: 'player', target: 0, ability: 'furiousThrust', amount: 160, crit: true },
+    )
+  })
+
+  test('CR3: without a seed nothing crits, even at a chance above 100%', () => {
+    const after = castFurious({ ...skillReady(), playerCrit: 1e9 })
+
+    expect(after.monsters[0].hp).toBe(920)
+    expect(eventsOf(after).at(-1).crit).toBe(false)
+  })
+
+  test('CR4: every bleed tick rolls its own crit', () => {
+    // 회전 1c(틱 7에 90 × 2 = 180) 뒤에 걸린 출혈의 첫 틱(틱 20)은 50 × 2 = 100. 1c 출혈은 4초 + 2초 = 6초, 2초마다
+    // 한 번이라 틱 20·40·60의 세 번이다.
+    const spin = castSpin(alwaysCrit(spinWith([{ x: 6, y: 4 }], { rage: 10, targetId: 0 })))
+    const firstTick = runTicks(spin, 20)
+    expect(eventsOf(firstTick).at(-1)).toMatchObject({ ability: 'bleed', amount: 100, crit: true })
+
+    // 첫 틱 뒤에 치명타를 끄면(시드 없음) 남은 두 틱은 50이다. 걸 때 한 번 굴려 모든 틱에 들고 가는 구현이었다면
+    // 이미 걸린 출혈은 계속 100이었을 것이다 — 이 줄이 "틱마다"를 확인한다.
+    const rest = playerHitsOver({ ...firstTick, rngState: null }, 60).filter((e) => e.ability === 'bleed')
+    expect(rest.map((e) => [e.amount, e.crit])).toEqual([[50, false], [50, false]])
+  })
+
+  test('CR5: monster hits never crit', () => {
+    // GS6과 같은 엘리트(한 방 20)가 곁에 있다. 플레이어 쪽이 언제나 치명타여도 받는 피해는 20 그대로다.
+    const base = createInitialState(MONSTERS, [{ packNumber: 1, monsterTemplateId: 2, amount: 1 }])
+    const state = alwaysCrit({
+      ...base,
+      player: { x: 5, y: 4, facing: 'right' },
+      monsters: [{ ...base.monsters[0], x: 6, y: 4, aggro: true }],
+    })
+    const hit = runTicks(state, 1)
+
+    expect(hit.playerHp).toBe(1980)
+    expect(hit.events.find((e) => e.target === 'player')).not.toHaveProperty('crit')
+  })
+
+  test('CR6: crit chance is 5% plus crit / (crit + 1000)', () => {
+    expect(critChance(0)).toBeCloseTo(0.05)
+    expect(critChance(1000)).toBeCloseTo(0.55)
   })
 })

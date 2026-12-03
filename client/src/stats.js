@@ -20,7 +20,8 @@ export function upgradedStat(base, level) {
 // 칸이 비어 있으면(null) 건너뛴다. 지금은 해제가 없어 칸이 비지 않지만, 시작 때 방어구 칸이 비는 설계(백로그
 // Character progression)가 남아 있어서 막아 둔다.
 export function gearStats(player, templates) {
-  const stats = { attackPower: 0, maxHp: 0, armor: 0 }
+  // crit은 치명타 수치(원래 숫자)다. 확률로 바꾸는 일은 방어력처럼 전투 규칙서가 한다(combat/rules.js critChance).
+  const stats = { attackPower: 0, maxHp: 0, armor: 0, crit: 0 }
 
   for (const gearInstanceId of Object.values(player.equipped)) {
     if (gearInstanceId === null) continue
@@ -30,6 +31,7 @@ export function gearStats(player, templates) {
     stats.attackPower += upgradedStat(template.baseAttackPower, gear.upgradeLevel)
     stats.maxHp += upgradedStat(template.baseHealth, gear.upgradeLevel)
     stats.armor += upgradedStat(template.baseArmor, gear.upgradeLevel)
+    stats.crit += upgradedStat(template.baseCrit, gear.upgradeLevel)
   }
 
   return stats
