@@ -17,14 +17,16 @@ import * as critHit from '../pixelfx/fx/impacts/crit-hit.js'
 import * as hitSpark from '../pixelfx/fx/impacts/hit-spark.js'
 import * as spinSlash from '../pixelfx/fx/melee/spin-slash.js'
 import * as swordSlash from '../pixelfx/fx/melee/sword-slash.js'
+import * as manaBurst from '../pixelfx/fx/arcane/mana-burst.js'
 import * as thrust from '../pixelfx/fx/melee/thrust.js'
 import * as poof from '../pixelfx/fx/spawn/poof.js'
 import * as bleeding from '../pixelfx/fx/status/bleeding.js'
 import * as burning from '../pixelfx/fx/status/burning.js'
+import * as rage from '../pixelfx/fx/status/rage.js'
 import * as exclamation from '../pixelfx/fx/ui/exclamation.js'
 import * as magicMissile from '../pixelfx/fx/projectiles/magic-missile.js'
 import { soundsFor } from '../sounds.js'
-import { burstAuraEffect, effectsFor, spinCue, spinEffect, EFFECT_SCALE } from '../skillEffects.js'
+import { burstAuraEffect, effectsFor, rageAuraEffect, spinCue, spinEffect, EFFECT_SCALE } from '../skillEffects.js'
 import { slowedNow } from '../slowMotion.js'
 import { FRAME_SIZE } from '../sprites.js'
 
@@ -38,6 +40,8 @@ const EFFECTS = {
   hit: { meta: hitSpark.meta, create: hitSpark.create },
   poof: { meta: poof.meta, create: poof.create },
   bleed: { meta: bleeding.meta, draw: bleeding.draw, drawBack: bleeding.drawBack },
+  rageBurst: { meta: manaBurst.meta, create: manaBurst.create },
+  rageAura: { meta: rage.meta, draw: rage.draw, drawBack: rage.drawBack },
   enrage: { meta: exclamation.meta, create: exclamation.create },
   burstOrb: { meta: magicMissile.meta, create: magicMissile.create },
   burstAura: { meta: burning.meta, draw: burning.draw, drawBack: burning.drawBack },
@@ -45,7 +49,8 @@ const EFFECTS = {
 
 // 출혈 이펙트는 몸의 윤곽에서 상처 자리를 찾는다. 원본은 사람 윤곽이라 몬스터 크기의 타원을 대신 넘긴다.
 const BLEED_BODY = ovalBody(22, 20)
-// 파열 불꽃은 몸의 윤곽에서 불이 붙을 자리를 찾는다. 주인공 한 칸(16×20)이다.
+// 주인공 한 칸(16×20)의 몸. 분노 오라는 여기서 분노 마크(머리 오른쪽 위)와 발밑 균열의 자리를 재고,
+// 파열 불꽃은 불이 붙을 자리를 찾는다.
 const HERO_BODY = ovalBody(16, 20)
 
 function ovalBody(w, h) {
@@ -188,7 +193,7 @@ function spreadNumbers(effects) {
   return effects
 }
 
-function EffectLayer({ events, player, channel, tick, bursting, motionsRef, slowFromRef, width, heroLeft, tile }) {
+function EffectLayer({ events, player, channel, tick, raging, bursting, motionsRef, slowFromRef, width, heroLeft, tile }) {
   const canvasRef = useRef(null)
   // 지금 도는 이펙트 목록. 그리기는 React 렌더가 아니라 requestAnimationFrame이 하므로, 바뀌어도
   // 화면을 다시 렌더할 필요가 없는 ref에 둔다.
@@ -197,6 +202,8 @@ function EffectLayer({ events, player, channel, tick, bursting, motionsRef, slow
   const skillsRef = useRef([])
   // 마지막으로 돌린 고리의 번호(spinCue). 같은 고리를 렌더마다 다시 돌리지 않는다.
   const lastSpinRef = useRef(null)
+  // 지금 켜져 있는 분노 오라(skillsRef 안의 한 항목). 버프가 끝나면 이것을 멈춘다.
+  const auraRef = useRef(null)
   // 지금 켜져 있는 파열 불꽃(skillsRef 안의 한 항목). 디버프가 끝나면 이것을 멈춘다.
   const burstAuraRef = useRef(null)
   // 마지막으로 이펙트를 만든 사건 번호. 키로 쓴 스킬의 사건은 다음 틱까지 state에 남아서, 그 사이
@@ -240,6 +247,16 @@ function EffectLayer({ events, player, channel, tick, bursting, motionsRef, slow
       specs.push(spinEffect())
       playSound('spin')
     }
+    // 오라는 사건이 아니라 상태(버프가 도는가)를 따른다. 켜질 때 한 번 만들고, 꺼지면 멈춰서 0.3초에 걸쳐 사라진다.
+    if (raging && !auraRef.current) {
+      const spec = rageAuraEffect()
+      const options = { x: spec.x, y: spec.y, actor: HERO_BODY, ...spec.options }
+      auraRef.current = { spec, fx: createFx(EFFECTS[spec.effect], options), wait: 0 }
+      skillsRef.current.push(auraRef.current)
+    } else if (!raging && auraRef.current) {
+      auraRef.current.fx.stop()
+      auraRef.current = null
+    }
     // 불꽃은 사건이 아니라 상태(디버프가 걸려 있는가)를 따른다. 걸릴 때 한 번 만들고, 끝나면 멈춰서 잦아든다.
     if (bursting && !burstAuraRef.current) {
       const spec = burstAuraEffect()
@@ -253,9 +270,11 @@ function EffectLayer({ events, player, channel, tick, bursting, motionsRef, slow
 
     for (const spec of specs) {
       const options = { x: spec.x, y: spec.y, scale: EFFECT_SCALE, actor: BLEED_BODY, ...spec.options }
-      skillsRef.current.push({ spec, fx: createFx(EFFECTS[spec.effect], options), wait: spec.delay, sounded: false })
+      const fx = createFx(EFFECTS[spec.effect], options)
+      if (spec.skip > 0) fx.update(spec.skip)
+      skillsRef.current.push({ spec, fx, wait: spec.delay, sounded: false })
     }
-  }, [events, player, channel, tick, bursting, motionsRef, slowFromRef, tile])
+  }, [events, player, channel, tick, raging, bursting, motionsRef, slowFromRef, tile])
 
   // canvas 크기와 그리기 루프.
   useEffect(() => {

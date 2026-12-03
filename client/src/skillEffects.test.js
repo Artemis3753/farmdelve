@@ -1,7 +1,7 @@
 // 사건을 이펙트로 바꾸는 계산의 테스트. 그리는 것(canvas)은 여기서 보지 않는다.
 
 import { describe, expect, test } from 'vitest'
-import { effectsFor, spinCue, BURST_ORB_HIT, EFFECT_SCALE } from './skillEffects.js'
+import { effectsFor, rageAuraEffect, spinCue, BURST_ORB_HIT, EFFECT_SCALE } from './skillEffects.js'
 
 // 칸 (x, y)의 왼쪽 위(아트 픽셀).
 const at = (x, y) => ({ x: x * 16, y: y * 16 })
@@ -31,15 +31,26 @@ describe('effectsFor', () => {
     expect(name(damage({ ability: 'bleed' }))).toEqual(['bleed'])
     expect(name({ type: 'death', target: 1 })).toEqual(['poof'])
     expect(name({ type: 'cast', source: 'player', ability: 'brutalSwing' })).toEqual(['swing'])
+    expect(name({ type: 'cast', source: 'player', ability: 'marketPriceRage' })).toEqual(['rageBurst'])
   })
 
-  // 시전은 맞은 피해가 대신 그린다. 쿨기와 회복은 이펙트가 없다.
+  // 시전은 맞은 피해가 대신 그린다. 땅 갈기 쿨기와 회복은 이펙트가 없다.
   test('other events draw nothing', () => {
-    for (const ability of ['furiousThrust', 'overheadSlam', 'whirlingSlash', 'tilling', 'marketPriceRage']) {
+    for (const ability of ['furiousThrust', 'overheadSlam', 'whirlingSlash', 'tilling']) {
       expect(run([{ type: 'cast', source: 'player', ability }], {})).toEqual([])
     }
     expect(run([{ type: 'heal', source: 'player', target: 'player', ability: 'whirlingSlash', amount: 20 }], {})).toEqual([])
     expect(run([{ type: 'death', source: 1, target: 'player' }], { 1: at(6, 5) })).toEqual([])
+  })
+
+  // 폭발은 주인공의 발밑(칸 바닥 가운데)에서 터지고 따라다니며, 빛을 모으는 앞부분(0.18초)은 건너뛴다.
+  test('the rage burst starts under the hero and skips its gather', () => {
+    const [spec] = run([{ type: 'cast', source: 'player', ability: 'marketPriceRage', seq: 3 }], {})
+    expect(spec).toMatchObject({ x: 8, y: 16, body: 'player', skip: 0.18 })
+  })
+
+  test('the rage aura follows the hero at full size', () => {
+    expect(rageAuraEffect()).toMatchObject({ effect: 'rageAura', x: 8, y: 16, body: 'player', options: { scale: 1 } })
   })
 
   test('a body nobody has seen draws nothing', () => {

@@ -47,6 +47,20 @@ const ENRAGE_MARK_DROP = 13
 // 구슬 원본이 빛을 모으고(0.2초) 날아가(0.62초) 닿기까지의 시간(초). 처치 소리를 이때 낸다.
 export const BURST_ORB_HIT = 0.82
 
+// Market Price Rage(J 결정 2026-12-04, 목업에서 B와 "오라 그대로"를 골랐다). 시전할 때 금·빨강 폭발과 고리, 버프가
+// 도는 15초 동안 분노 오라. 금은 버프의 금색 테두리, 빨강은 분노 막대와 맞춘다.
+const RAGE_BURST = ['#1e0606', '#5a0c10', '#a8181c', '#e0401c', '#ff8a2a', '#ffc84a', '#fff0a0', '#ffffff']
+const RAGE_AURA = {
+  palette: ['#1a0208', '#4a0612', '#8a0c1c', '#c81828', '#ff3a30', '#ff9a5a', '#ffe0a0', '#ffffff'],
+  heat: ['#5a2a0a', '#c8641a', '#ffb42a', '#ffe68a'],
+  // 원본의 흰 김은 금·빨강 사이에서 혼자 튀어서 주황 열기로 바꿨다.
+  steam: '#ff9a50',
+  // 빛 세기. 원본 값(1)은 어두운 바닥에 맞춰져 있어서, 등불이 비추는 던전 바닥에서는 붉은 빛이 거의 안 보였다.
+  light: 2,
+}
+// 폭발 원본은 0.22초 동안 빛을 모은 뒤 터진다. 키를 누른 순간 터져야 해서 모으는 앞부분을 건너뛴다(초).
+const RAGE_BURST_SKIP = 0.18
+
 const HALF = FRAME_SIZE / 2
 
 const FACINGS = {
@@ -84,9 +98,10 @@ function anchor(point, height, angle = 0) {
 }
 
 // body가 null이면 x, y는 복도의 자리이고, 아니면 그 몸의 왼쪽 위에서 잰 값이라 몸을 따라다닌다.
+// skip은 처음부터가 아니라 그만큼 흐른 데서 시작하는 시간(초)이다.
 // sound가 있으면 그리는 쪽이 이펙트가 soundAt초 흘렀을 때 그 소리를 낸다 — 사건 순간이 아니라 그림에 맞춰 나야 하는 소리다.
-function spec(effect, { x, y }, options = {}, { body = null, delay = 0, stopAfter = null, sound = null, soundAt = 0 } = {}) {
-  return { effect, x, y, body, delay, stopAfter, sound, soundAt, options }
+function spec(effect, { x, y }, options = {}, { body = null, delay = 0, stopAfter = null, skip = 0, sound = null, soundAt = 0 } = {}) {
+  return { effect, x, y, body, delay, stopAfter, skip, sound, soundAt, options }
 }
 
 // 맞은 자리에서 때린 방향으로 튀는 것(불꽃, 내려치기). 통째로 돌리면 바닥까지 돌아가서 튀는 방향(aim)만 준다.
@@ -101,6 +116,13 @@ function effectFor(event, player, positionOf) {
     return spec('swing', { x: HALF, y: HALF }, {
       ...turn(FACINGS[player.facing]), radius: AREA_RADIUS / EFFECT_SCALE, palette: STEEL,
     }, { body: 'player' })
+  }
+
+  // 발밑(칸 바닥 가운데)에서 터진다. 주인공을 따라다닌다.
+  if (event.type === 'cast' && event.ability === 'marketPriceRage') {
+    return spec('rageBurst', { x: HALF, y: FRAME_SIZE }, { palette: RAGE_BURST, seed: event.seq }, {
+      body: 'player', skip: RAGE_BURST_SKIP,
+    })
   }
 
   // 분노가 켜진 몬스터의 머리 위 느낌표. 몬스터를 따라다닌다.
@@ -194,6 +216,12 @@ export function spinEffect() {
   return spec('spin', anchor({ x: HALF, y: HALF }, SPIN_HEIGHT), {
     radius: AREA_RADIUS / EFFECT_SCALE, palette: WHEAT,
   }, { body: 'player' })
+}
+
+// Market Price Rage가 도는 동안 주인공의 발밑에 까는 오라. 끝나지 않는 이펙트라, 버프가 끝나면 그리는 쪽이 멈춘다.
+// 모양을 줄이지 않는다(scale 1) — 원본의 분노 마크와 균열이 주인공(16×20)과 비슷한 크기의 몸에 맞춰져 있다.
+export function rageAuraEffect() {
+  return spec('rageAura', { x: HALF, y: FRAME_SIZE }, { ...RAGE_AURA, scale: 1 }, { body: 'player' })
 }
 
 // 파열 디버프가 걸린 동안 주인공의 몸에서 이는 주황 불꽃. 끝나지 않는 이펙트라, 디버프가 끝나면 그리는 쪽이 멈춘다.

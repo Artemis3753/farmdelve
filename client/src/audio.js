@@ -12,7 +12,7 @@ const SOUND_FILES = {
   slam: 'Impact',
   spin: 'Whoosh2',
   heal: 'Heal',
-  rage: 'Fx',
+  rage: 'Fire',
   till: 'Explosion2',
   hurt: 'Voice10',
   enrage: 'Alert4',

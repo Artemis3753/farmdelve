@@ -600,6 +600,7 @@ function DungeonRun({ templates, run, tier, stats, waits, nickname, onStart, onB
             player={state.player}
             channel={state.channel}
             tick={state.tick}
+            raging={buffed && !state.defeated}
             // 끝난 판(죽음·클리어)은 상태가 멈춰서 디버프가 남아 있어도 불꽃을 끈다.
             bursting={state.bursting !== null && !state.defeated && !state.cleared}
             motionsRef={motionsRef}
