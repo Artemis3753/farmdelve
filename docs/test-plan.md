@@ -663,6 +663,31 @@ Player damage events now always carry `crit`, so twelve expected events in secti
 too. Breakages added for this slice: 15, all caught (two were missed at first, the bleed not moving
 the generator and the crit stat not reaching the state, which is why CR1 and GS4 were extended).
 
+### S. Raging affix — `affixesFor`, `createInitialState`, `combatReducer` (2026-12-04)
+
+| # | Case | Why |
+|---|---|---|
+| RG1 | `affixesFor` gives `[]` at tier 4 and `['raging']` at tiers 5, 8, 9 and 10 | The band edges, and that tiers 9–10 do not name Bursting before it exists |
+| RG2 | At tier 5 a Furious Thrust taking a monster from 380 to 300 of 1000 sets `enraged`, and its next swing deals 20 instead of 10; 381 → 301 does not | "30% or less", and the 2× |
+| RG3 | The same hit at tier 4 leaves `enraged` false and the swing at 10 | Tiers without the affix are untouched |
+| RG4 | At tier 5 a bleed tick taking a monster from 350 to 300 sets `enraged` | The second place health drops (`bleedStep`) enrages too |
+| RG5 | At tier 5 the boss hit below 30% stays calm; its swing deals 10 and its charge 300 | Only pack monsters enrage |
+| RG6 | A tier-5 run starts with `affixes: ['raging']` and every monster calm; tier 4 starts with `[]` | The tier reaches the state |
+
+The author approved RG1–RG6. The tests set the monster's maximum health to 1000 and its swing to 10:
+the tier-5 rat's own numbers (41 health, 14 per swing) would make the 30% line and the doubling hard
+to count by hand. A1 compares a whole monster, so it gained `enraged: false`; no number changed.
+
+Breakages added for this slice: 14. Twelve were caught. Two survived, and neither is a missing test of
+a live rule. Dropping the line that keeps `enraged` once set changes nothing, because monsters never
+heal, so health cannot climb back over 30%. Moving the rounding after the doubling changes nothing
+here because the player's armor is 0 in these tests, so the two orders give the same numbers; the
+rule "round once, at the end" is therefore not pinned by a test.
+
+The screen side has no unit test. A headless run at 1440×800 showed the `Raging` row on the tier-5
+start screen and not on tier 4, and a low-health rat drawn red beside a full-health one. The author
+then checked in the browser that monsters turn red and that the boss does not.
+
 ## Movement rule change (2026-11-17)
 
 The author changed the rule from "the first step comes on the next tick" to "a key

@@ -355,7 +355,7 @@ Last updated: 2026-11-26
 
 ### Affixes (2026-12-03)
 
-Planned, not built yet. Fixed per band of tiers, so tiers 1–4 have none:
+Raging is built (2026-12-04); Bursting is not yet. Fixed per band of tiers, so tiers 1–4 have none:
 
 | Tier | Affixes |
 |---|---|
@@ -367,7 +367,31 @@ Planned, not built yet. Fixed per band of tiers, so tiers 1–4 have none:
   each monster that dies puts a 4-second damage-over-time on the player,
   stacking. Both are WoW affixes that were retired in patch 11.0.2
   ([Warcraft Wiki](https://warcraft.wiki.gg/wiki/Mythic%2B_affix), read
-  2026-12-03). The names are placeholders until the author picks names.
+  2026-12-03). Raging keeps its WoW name (the author, 2026-12-04); Bursting's
+  name is still the author's to pick.
+- **Raging as built (2026-12-04):** a pack monster at **30% health or less**
+  enrages and hits for double until it dies. "Or less" because the wiki says
+  "at 30% health remaining". The boss is left out, as in WoW — a doubled
+  charge on top of a doubled swing in the last fight would leave little room
+  at tier 5. The doubling is applied where every monster hit already meets
+  armor, before armor, and rounded once at the end. The monster carries an
+  `enraged` flag set the moment its health crosses the line, by a hit or by a
+  bleed tick; there is no `enrage` event, since nothing on screen reads one
+  yet. Which tiers get which affix is `affixesFor(tier)` in `rules.js`, next to
+  `tierScale`, so no database change is needed; tiers 9–10 return only
+  Raging until Bursting exists, so the start screen never names an affix
+  that does nothing.
+  - **Screen:** an enraged monster is drawn with a red wash over its sprite
+    (half-transparent, so its markings still show). The author chose this over
+    a red outline, which would blend into the red health bars and damage
+    numbers. A hit's white flash still wins over the red for its 120 ms. The
+    start screen shows `Raging` on its own row for tiers 5 and up.
+  - **Fellowship** has no matching curse that could be found; the closest is
+    an ascension where non-boss enemies explode on death, which is nearer to
+    Bursting ([Method](https://www.method.gg/fellowship/fellowship-all-ascensions-and-curses),
+    read 2026-12-04). An older WoW season had the bonus at 50% rather than
+    100% ([Raider.IO](https://raider.io/news/438-dragonflight-affixes)); this
+    project keeps the wiki's 100%.
 - **Why this pair:** they push in opposite directions. Raging asks for a
   fast finish once a pack is low; Bursting punishes killing a whole pack at
   once. At tiers 9–10 the two collide, which is a decision the Scythe's
