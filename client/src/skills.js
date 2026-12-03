@@ -16,6 +16,9 @@ export const SKILL_LABELS = {
   whirlingSlash: 'Whirling Slash',
   marketPriceRage: 'Market Price Rage',
   tilling: 'Tilling',
+  // 딜 미터의 줄 이름(2026-12-04). 스킬 칸에는 없지만 피해 사건의 ability로 남는 둘이다.
+  autoAttack: 'Auto Attack',
+  bleed: 'Bleed',
 }
 
 // 스킬 id → 그림 팩(Ninja Adventure, CC0)의 아이콘 파일 이름. 확장자와 "Disabled"를 붙이지 않은

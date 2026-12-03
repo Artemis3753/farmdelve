@@ -688,6 +688,26 @@ The screen side has no unit test. A headless run at 1440×800 showed the `Raging
 start screen and not on tier 4, and a low-health rat drawn red beside a full-health one. The author
 then checked in the browser that monsters turn red and that the boss does not.
 
+### T. Damage meter — `meteredReducer` (2026-12-04)
+
+| # | Case | Why |
+|---|---|---|
+| DM1 | A Furious Thrust hit of 80 adds 80 to `total` and to `bySkill.furiousThrust` | The basic sum, keyed by the event's `ability` |
+| DM2 | A Furious Thrust between two ticks, then a move key, then the next tick, counts the hit once | Non-tick actions append to the tick's event list without clearing it; counting the whole list would count earlier events again (`seq` decides what is new) |
+| DM3 | A crit hit and a bleed tick add the amount written on their events, the bleed under `bleed` | Crits and bleeds are counted at what they actually took off |
+| DM4 | A monster hitting the player and a Whirling Slash heal change nothing | Only damage the player deals |
+| DM5 | A tick with an aggroed monster adds one combat tick; a resting tick with none adds nothing | Combat time is the time health does not regenerate |
+| DM6 | The tick that kills the last aggroed monster still adds a combat tick, and so does the tick that pulls a pack | "Aggroed at the start or the end of the tick" |
+| DM7 | Non-tick actions add no combat tick; after defeat the same state object comes back with the meter unchanged | Combat time moves with ticks only, and a frozen fight does not redraw |
+
+The author approved DM1–DM7. An auto-attack at attack power 10 deals 40 (× 4), not 10; DM2's first
+draft had the wrong number. Its first draft also put the skill directly before the tick, which
+proved nothing: the tick clears the event list, so dropping the `seq` filter survived. The double
+count only happens when a second non-tick action lands in the same tick, so DM2 now sends a move key
+in between.
+
+Breakages added for this slice: 10, all caught after that change.
+
 ## Movement rule change (2026-11-17)
 
 The author changed the rule from "the first step comes on the next tick" to "a key
