@@ -1372,6 +1372,10 @@ Chosen by the author from two mockups (late afternoon; the other was dusk).
 - **The scale counts the title's 8 pixels above the grid and as many below.** Counting the grid alone, a
   1440×800 window drew at ×5 with no margin: the title covered the monument and the stream was gone.
   Some windows are one step smaller because of it (1440×800: ×5 to ×4, 2560×1300: ×8 to ×7).
+  - **Since 2026-12-04 it also counts the stream: 8 above, the 160 grid and 40 below,** and that
+    box is centered instead of the grid. With 8 below, a 1920 px wide window showed only the top
+    edge of the stream (1920×947 at ×5) or none of it (1920×1080 at ×6). Those windows are now one
+    step smaller (×4 and ×5), the author's choice.
 - **No smoke in the picture.** It moves, so it is drawn on top (see *The village effects*).
 - The Greenhouse still uses the picture, darkened, as its background until it is redrawn. The Smithy and the
   Shelter were redrawn on 2026-12-02.

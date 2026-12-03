@@ -35,9 +35,13 @@ const PICTURE = { width: 544, height: 352, marginLeft: 128, marginTop: 96 }
 // 그림자 3px이 있어서 그림의 가운데가 간판의 가운데가 아니다 — 가운데 정렬하지 않고 왼쪽을 준다.
 const TITLE = { left: 97, top: -8 }
 
-// 배율을 정할 때는 격자의 위아래로 제목이 나간 만큼을 더 본다. 격자만 재면 세로가 딱 맞는 창에서 여백이 0이 되어
-// 제목이 기념비를 덮고 개울이 사라진다.
-const FIT_ART = { width: VILLAGE_ART.width, height: VILLAGE_ART.height - 2 * TITLE.top }
+// 격자 아랫변에서 개울 아래쪽 둑까지의 높이(아트 px). 물은 격자 아래 8~34px 줄에 있다(Village.png를 재서 얻음).
+const RIVER_BOTTOM = 40
+
+// 배율을 정할 때 꼭 보여야 하는 상자: 위로 나간 제목 + 격자 + 아래의 개울. 예전에는 제목 몫(8px)만 위아래로
+// 똑같이 더해서, 1920 폭 창(배율 5·6)에서 개울이 잘리거나 아예 안 보였다(J 확인, 2026-12-04). 개울까지
+// 넣으면 그런 창에서 배율이 한 단계 내려간다 — J가 알고 골랐다.
+const FIT_ART = { width: VILLAGE_ART.width, height: -TITLE.top + VILLAGE_ART.height + RIVER_BOTTOM }
 
 function MainScreen({ lastDoor, onEnter }) {
   const [boardOpen, setBoardOpen] = useState(false)
@@ -73,10 +77,13 @@ function MainScreen({ lastDoor, onEnter }) {
   const { scale, width, height } = useScale(FIT_ART)
   const tile = FRAME_SIZE * scale
   const stageWidth = Math.max(width, VILLAGE_ART.width * scale)
-  const stageHeight = Math.max(height, VILLAGE_ART.height * scale)
+  // 세로도 FIT_ART로 잰다. 격자 높이로 재면 ×3보다 낮은 창에서 아래 villageTop이 음수가 되어 격자 윗줄이 잘린다.
+  const stageHeight = Math.max(height, FIT_ART.height * scale)
   // 내림은 픽셀 그림이 반 픽셀에 걸리지 않게 하려는 것이다.
   const villageLeft = Math.floor((stageWidth - VILLAGE_ART.width * scale) / 2)
-  const villageTop = Math.floor((stageHeight - VILLAGE_ART.height * scale) / 2)
+  // 격자가 아니라 FIT_ART 상자를 가운데에 둔다. 격자를 가운데 두면 위아래 여백이 같아져서, 개울이 있는 아래쪽이
+  // 먼저 모자란다.
+  const villageTop = Math.floor((stageHeight - FIT_ART.height * scale) / 2) - TITLE.top * scale
   // 그림(격자보다 큼)의 왼쪽 위. 배경과 그 위의 덮개가 같은 자리를 써야 어긋나지 않는다.
   const pictureLeft = villageLeft - PICTURE.marginLeft * scale
   const pictureTop = villageTop - PICTURE.marginTop * scale
