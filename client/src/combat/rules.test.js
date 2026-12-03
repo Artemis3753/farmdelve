@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { combatReducer, createInitialState, critChance, skillNumbers, tierScale } from './rules.js'
+import { affixesFor, combatReducer, createInitialState, critChance, skillNumbers, tierScale } from './rules.js'
 
 // 케이스 목록과 각 케이스를 왜 두는지는 docs/test-plan.md에 있다(A1~A5, B1~B7).
 // 이 파일은 그 목록에 승인된 케이스만 담는다.
@@ -84,6 +84,8 @@ describe('createInitialState — initial layout (seam A)', () => {
         nextAttackTick: 0,
         // 출혈은 아직 걸리지 않았다.
         bleed: null,
+        // 1단이라 분노 어픽스가 없고, 체력도 가득이다.
+        enraged: false,
       },
     ])
   })
@@ -2834,5 +2836,93 @@ describe('critical strikes (R)', () => {
   test('CR6: crit chance is 5% plus crit / (crit + 1000)', () => {
     expect(critChance(0)).toBeCloseTo(0.05)
     expect(critChance(1000)).toBeCloseTo(0.55)
+  })
+})
+
+
+// 분노 어픽스(2026-12-04, docs/test-plan.md S절). tier 단수로 세운 쥐 한 마리가 플레이어 (9, 4) 바로 오른쪽에 있다.
+// 체력은 최대 1000 중 hp, 한 방은 10으로 고쳐 둔다 — 단수 배율이 곱해진 값(5단 쥐는 체력 41·한 방 14)으로는 30% 경계와
+// 2배를 손으로 세기 어렵다. 평타는 양쪽 다 틱 1000으로 미뤄 두어 스킬만 따로 본다(skillReady와 같다).
+function ragingRat(tier, hp) {
+  const base = createInitialState(MONSTERS, [{ packNumber: 1, monsterTemplateId: 1, amount: 1 }], true, tier)
+  return {
+    ...base,
+    player: { x: 9, y: 4, facing: 'right' },
+    targetId: 0,
+    nextPlayerAttackTick: 1000,
+    monsters: base.monsters.map((m) => ({
+      ...m, x: 10, y: 4, hp, maxHp: 1000, attackDamage: 10, aggro: true, nextAttackTick: 1000,
+    })),
+  }
+}
+
+// 몬스터 평타를 지금 당겨 한 틱 흘린다. 플레이어 방어력이 0이라 받은 피해 = 2000 - playerHp.
+const monsterSwings = (state) =>
+  runTicks({ ...state, monsters: state.monsters.map((m) => ({ ...m, nextAttackTick: 0 })) }, 1)
+
+describe('Raging affix (S)', () => {
+  test('RG1: tiers 1–4 have no affix and tiers 5–10 have Raging', () => {
+    expect([4, 5, 8, 9, 10].map((tier) => affixesFor(tier))).toEqual(
+      [[], ['raging'], ['raging'], ['raging'], ['raging']],
+    )
+  })
+
+  test('RG2: at 30% health or below a monster enrages and hits twice as hard', () => {
+    // Furious Thrust 80. 380 → 300은 정확히 30%라 분노하고, 381 → 301은 아직이다.
+    const enraged = castFurious(ragingRat(5, 380))
+    expect(enraged.monsters[0]).toMatchObject({ hp: 300, enraged: true })
+    expect(monsterSwings(enraged).playerHp).toBe(1980)
+
+    const calm = castFurious(ragingRat(5, 381))
+    expect(calm.monsters[0]).toMatchObject({ hp: 301, enraged: false })
+    expect(monsterSwings(calm).playerHp).toBe(1990)
+  })
+
+  test('RG3: below tier 5 the same hit changes nothing', () => {
+    const after = castFurious(ragingRat(4, 380))
+    expect(after.monsters[0]).toMatchObject({ hp: 300, enraged: false })
+    expect(monsterSwings(after).playerHp).toBe(1990)
+  })
+
+  test('RG4: a bleed tick that crosses 30% enrages too', () => {
+    // 출혈 한 틱은 5 × 10 = 50. 350 → 300.
+    const base = ragingRat(5, 350)
+    const bleeding = { ...base, monsters: base.monsters.map((m) => ({ ...m, bleed: { endTick: 60, nextTickTick: 1 } })) }
+    expect(runTicks(bleeding, 1).monsters[0]).toMatchObject({ hp: 300, enraged: true })
+  })
+
+  test('RG5: the boss never enrages, so its swings and its charge stay the same', () => {
+    // 5단 쥐(체력 10으로 고침)를 Furious Thrust로 죽여 (20, 4)에 보스를 세운다.
+    const base = createInitialState(WITH_BOSS, [{ packNumber: 1, monsterTemplateId: 1, amount: 1 }], true, 5)
+    const spawned = castFurious({
+      ...base,
+      player: { x: 19, y: 4, facing: 'right' },
+      targetId: 0,
+      nextPlayerAttackTick: 1000,
+      monsters: base.monsters.map((m) => ({ ...m, x: 20, y: 4, hp: 10, aggro: true, nextAttackTick: 1000 })),
+    })
+    // 최대 10000 중 1000(10%)이라 일반 몹이었다면 맞는 순간 분노한다. 피해는 손으로 셀 수 있게 평타 10·돌진 300.
+    const boss = {
+      ...spawned,
+      gcdReadyTick: 0,
+      player: { x: 22, y: 4, facing: 'left' },
+      monsters: spawned.monsters.map((m) => ({
+        ...m, hp: 1000, maxHp: 10000, attackDamage: 10, chargeDamage: 300, nextAttackTick: 1000,
+      })),
+    }
+
+    // 보스 방어력 250이라 80 × 0.8 = 64.
+    const hit = castFurious(boss)
+    expect(hit.monsters[0]).toMatchObject({ hp: 936, enraged: false })
+    expect(monsterSwings(hit).playerHp).toBe(1990)
+    // 등장한 틱 0에서 60틱 뒤 예고, 80틱에 돌진이 나간다(C1·C4).
+    expect(runTicks(hit, 80).playerHp).toBe(1700)
+  })
+
+  test('RG6: a tier-5 run starts with Raging on and every monster calm', () => {
+    const state = createInitialState(MONSTERS, [{ packNumber: 1, monsterTemplateId: 1, amount: 3 }], true, 5)
+    expect(state.affixes).toEqual(['raging'])
+    expect(state.monsters.map((m) => m.enraged)).toEqual([false, false, false])
+    expect(createInitialState(MONSTERS, [], true, 4).affixes).toEqual([])
   })
 })
