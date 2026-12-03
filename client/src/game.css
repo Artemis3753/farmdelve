@@ -289,50 +289,96 @@
 .hud-bar-hp .hud-bar-fill { background: linear-gradient(#5fae4b, #3f7f31); }
 .hud-bar-enemy .hud-bar-fill { background: linear-gradient(#c9523f, #8f2f24); }
 
-/* 지도 아래 한 줄. 스킬이 정확히 가운데 오게 양옆을 같은 폭으로 나눈다. 양 끝 120px은 Abandon run의 자리이고,
-   좁은 창에서는 양옆 막대가 줄어든다. 맨 아랫줄 몬스터의 막대나 숫자가 걸쳐도 클릭을 가로채지 않는다. */
+/* 지도 아래 띠(HUD C). 가운데 기둥(분노·체력·스킬)이 정확히 가운데 오게 양옆을 같은 폭으로 나눈다. 양 끝
+   120px은 Abandon run과 소리 버튼의 자리이고, 좁은 창에서는 양옆이 줄어든다. 띠를 창 맨 아래까지 칠하는 것은
+   창이 커서 지도가 위아래로 떠 있을 때도 띠가 끊겨 보이지 않게 하려는 것이다. */
 .hud {
   position: absolute;
   left: 0;
+  bottom: 0;
   /* 창 폭이 홀수여도 가운데가 반 픽셀에 걸리지 않게 짝수로 맞춘다. */
   width: round(down, 100%, 2px);
   box-sizing: border-box;
-  padding: 4px 120px 0;
+  padding: 6px 120px 0;
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: start;
   gap: 20px;
+  border-top: 1px solid #000;
+  background: #121317;
 }
 
-/* 스킬 아이콘(48px)의 세로 가운데에 맞춘다. */
-.hud-side {
+/* 가운데 기둥. 폭은 스킬 줄(312px)이 정한다. */
+.hud-center {
+  display: grid;
+  gap: 3px;
+}
+
+.hud-bar-hp {
+  justify-content: center;
+  font-weight: 700;
+}
+
+/* 양옆은 스킬 줄과 같은 높이에서 시작한다. 38px = 분노 칸(12) + 간격(3) + 체력 막대(20) + 간격(3). */
+.hud-buffs,
+.hud-target {
+  margin-top: 38px;
+}
+
+.hud-buffs {
+  justify-self: end;
+  display: flex;
+  gap: 3px;
+}
+
+/* 대상이 있다가 없어져도, 출혈이 붙어도 막대가 움직이지 않게 위에 붙인다. 막대(20) + 간격(4) + 디버프(24)가
+   스킬 칸 높이(48)와 같다. */
+.hud-target {
   width: 100%;
   max-width: 260px;
+  display: grid;
+  gap: 4px;
+}
+
+.hud-debuffs {
+  display: flex;
+  gap: 3px;
+}
+
+/* 버프·디버프 아이콘. 그림(24×24)을 정수배로만 키워야 픽셀 폭이 고르다 — 버프는 ×2(스킬 칸과 같은 48px),
+   대상 밑 디버프는 ×1이다. */
+.aura-icon {
+  position: relative;
+  width: 48px;
   height: 48px;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 4px;
+  background: #26201c;
+  outline: 1px solid #000;
 }
 
-.hud-player {
-  justify-self: end;
+.aura-icon img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  image-rendering: pixelated;
 }
 
-/* 대상이 있다가 없어져도, 출혈이 붙어도 막대가 움직이지 않게 위에 붙인다. */
-.hud-target {
-  justify-content: flex-start;
+.aura-icon-seconds {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1;
 }
 
-.hud-bleed {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.hud-bleed img {
+.hud-debuffs .aura-icon {
   width: 24px;
   height: 24px;
-  image-rendering: pixelated;
+}
+
+.hud-debuffs .aura-icon-seconds {
+  font-size: 12px;
 }
 
 .hud-button {
