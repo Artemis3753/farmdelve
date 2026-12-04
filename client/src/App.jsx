@@ -70,6 +70,9 @@ function App() {
   // 이번 입장에서 몇 번째 도전인가. 0은 울타리 뒤에서 기다렸다 시작하고, 다시 하기는 바로 시작한다.
   const [attempt, setAttempt] = useState(0)
 
+  // 연습장(허수아비 방)에 들어갔다 나온 참인가. 단수 방이 연습장 문 앞에 세우는 데 쓴다.
+  const [fromTraining, setFromTraining] = useState(false)
+
   // 마지막으로 들어간 문. 돌아왔을 때 그 문 앞에 세운다.
   const [lastDoor, setLastDoor] = useState(null)
 
@@ -219,6 +222,18 @@ function App() {
       )
     }
 
+    if (screen === 'training') {
+      return (
+        <Dungeon
+          training
+          templates={templates}
+          stats={gearStats(player, templates)}
+          attempt={0}
+          onBack={() => go('hall')}
+        />
+      )
+    }
+
     if (screen === 'hall') {
       return (
         <DungeonHall
@@ -226,8 +241,16 @@ function App() {
           openTiers={player.openTiers}
           attackPower={gearStats(player, templates).attackPower}
           fromTier={tier}
+          fromTraining={fromTraining}
           error={enterError}
+          onTrain={() => {
+            setEnterError(null)
+            setFromTraining(true)
+            playSound('door')
+            go('training')
+          }}
           onStart={(chosen) => {
+            setFromTraining(false)
             setEnterError(null)
             setTier(chosen)
             setRun(null)
@@ -275,6 +298,7 @@ function App() {
           }
           setEnterError(null)
           setTier(null)
+          setFromTraining(false)
           go('hall')
         }}
       />

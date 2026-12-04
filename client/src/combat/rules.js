@@ -365,6 +365,9 @@ function createBody(template, scale) {
     bleed: null,
     // 분노 어픽스로 피해가 2배가 됐는가(enragedAfter). 화면은 이걸 보고 몸을 붉게 칠한다.
     enraged: false,
+    // 연습장 허수아비(src/training.js)인가. 움직이지도 때리지도 않고 체력이 줄지 않는다. 허수아비에게만 붙이는
+    // 칸이라 던전 몬스터의 모양은 그대로다.
+    ...(template.dummy ? { dummy: true } : {}),
   };
 }
 
@@ -591,7 +594,7 @@ function chaseStep(state) {
     ...state,
     monsters: state.monsters.map((m) => {
       // 예고 중인 보스는 서 있는다. 쫓아오면 칠해 둔 칸과 실제로 맞는 칸이 어긋난다.
-      if (!m.aggro || m.charge || distanceBetween(m, player) <= MELEE_RANGE) return m;
+      if (!m.aggro || m.dummy || m.charge || distanceBetween(m, player) <= MELEE_RANGE) return m;
 
       const dx = player.x - m.x;
       const dy = player.y - m.y;
@@ -732,7 +735,7 @@ function attackStep(state) {
 
   const swinging = state.monsters.filter(
     (m) =>
-      !m.charge && distanceBetween(m, state.player) <= MELEE_RANGE && state.tick >= m.nextAttackTick,
+      !m.dummy && !m.charge && distanceBetween(m, state.player) <= MELEE_RANGE && state.tick >= m.nextAttackTick,
   );
   if (swinging.length === 0) return state;
 
@@ -804,7 +807,8 @@ function damageMonster(state, monster, rawDamage, ability) {
   const damage = Math.round(
     rawDamage * damageMultiplier(state, monster) * critMultiplier * (1 - monster.armor / (monster.armor + ARMOR_K)),
   );
-  const hp = monster.hp - damage;
+  // 허수아비는 맞은 만큼 사건(숫자·미터)은 남기고 체력은 그대로 둔다.
+  const hp = monster.dummy ? monster.hp : monster.hp - damage;
 
   // 사건의 crit은 화면이 숫자를 크게 그릴지 보는 칸이다. 플레이어 피해에만 있다 — 몬스터는 치명타가 없다(J 결정).
   const hit = record(rolled.state, {
@@ -1100,7 +1104,7 @@ function bleedStep(state) {
         BLEED_TICK_COEFFICIENT * state.playerAttackPower * damageMultiplier(state, m)
           * (rolled.crit ? CRIT_MULTIPLIER : 1),
       );
-      hp = m.hp - amount;
+      hp = m.dummy ? m.hp : m.hp - amount;
       next = record(rolled.state, {
         type: 'damage', source: 'player', target: m.id, ability: 'bleed', amount, crit: rolled.crit,
       });
@@ -1228,6 +1232,27 @@ function queuedSkillStep(state) {
 }
 
 
+// 연습장의 Reset: 대상·분노·GCD·채널·쿨기·출혈·자동공격 타이머를 런을 처음 시작한 값으로 되돌린다. 자리는
+// 그대로다. 대상까지 푸는 이유: 남겨 두면 초기화한 다음 틱에 자동공격이 나가서 미터가 0이 된 것을 볼 수 없고,
+// 다음 시도가 플레이어가 고르기 전에 시작된다. 허수아비가 없는 판(던전)에서는 아무 일도 없다 — 런 도중에 쿨기를
+// 돌려받는 길이 생기면 안 된다.
+function resetPractice(state) {
+  if (!state.monsters.some((m) => m.dummy)) return state;
+  return {
+    ...state,
+    targetId: null,
+    rage: 0,
+    gcdReadyTick: 0,
+    queuedSkill: null,
+    channel: null,
+    nextPlayerAttackTick: 0,
+    marketPriceRage: { endTick: 0, readyTick: 0 },
+    tilling: { endTick: 0, readyTick: 0, x: 0, y: 0 },
+    monsters: state.monsters.map((m) => ({ ...m, bleed: null })),
+  };
+}
+
+
 // 시간이 한 틱 흐른 뒤 전투 쪽에서 일어나는 일: 어그로를 붙이고, MOVE_TICKS 박자에는 걷고,
 // 보스가 돌진하고, 몬스터가 때리고, 채널이 한 틱 돌고, 출혈이 틱하고, 파열이 틱하고, 기억해 둔 스킬이 나가고, 마지막에
 // 플레이어의 자동공격이 나간다(이 순서). 파열이 출혈 뒤라서 같은 틱에 출혈로 죽은 몹의 중첩도 그 틱의 피해에 들어가고,
@@ -1264,6 +1289,9 @@ export function combatReducer(state, action) {
     // 문을 연다. 자리와 누르고 있던 방향은 그대로라, 문을 밀고 있었으면 다음 틱에 걸어 나간다.
     case 'openGate':
       return { ...state, gateOpen: true };
+
+    case 'reset':
+      return resetPractice(state);
 
     // 시간이 한 틱 흐르고, 플레이어는 걸음 간격이 지났으면 한 걸음 간다. 그 뒤에
     // 몬스터 쪽이 움직인다(플레이어가 먼저, 몬스터가 나중).

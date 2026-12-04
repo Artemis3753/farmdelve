@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   isHallExit,
   nearTalentStand,
+  onTrainingLadder,
   spotInFront,
   stepInHall,
   tierDoorAt,
@@ -10,6 +11,8 @@ import {
   HALL_WIDTH,
   TALENT_STAND,
   TIER_DOORS,
+  TRAINING_LADDER,
+  TRAINING_RETURN,
 } from './hall.js'
 
 // 시작 칸에서 걸어서 닿는 칸 전부. village.test.js와 같은 이유로 지도를 읽지 않고 stepInHall로 걷는다.
@@ -101,5 +104,16 @@ describe('dungeon hall', () => {
     expect(nearTalentStand(x + 1, y + 1)).toBe(false)
     expect(nearTalentStand(x - 1, y - 1)).toBe(false)
     expect(nearTalentStand(x + 2, y)).toBe(false)
+  })
+
+  it('DH8: the training ladder is one walkable tile, and the return spot is on it', () => {
+    expect(reachable(1).has(`${TRAINING_LADDER.x},${TRAINING_LADDER.y}`)).toBe(true)
+    expect(onTrainingLadder(TRAINING_RETURN.x, TRAINING_RETURN.y)).toBe(true)
+
+    const found = []
+    for (let y = 0; y < HALL_HEIGHT; y++) {
+      for (let x = 0; x < HALL_WIDTH; x++) if (onTrainingLadder(x, y)) found.push(`${x},${y}`)
+    }
+    expect(found).toEqual(['8,3'])
   })
 })

@@ -17,6 +17,18 @@ export const HALL_START = { x: HALL_EXIT.x, y: HALL_EXIT.y - 1, facing: 'up' }
 // 출구 줄에서 떨어져 있어서 어느 문으로 가는 길도 막지 않는다(DH1·DH5).
 export const TALENT_STAND = { x: HALL_START.x + 2, y: HALL_START.y }
 
+// 연습장(허수아비 방)으로 내려가는 사다리(2026-12-05 J). 특성 받침대와 좌우 대칭인 자리다. 밟는 것만으로는 들어가지
+// 않고 위에 서서 E를 눌러야 한다 — 시작 자리에서 낮은 단 문 쪽으로 걸을 때 지나가는 칸이라, 밟으면 들어가게 두면
+// 가던 길에 빠진다.
+export const TRAINING_LADDER = { x: HALL_START.x - 2, y: HALL_START.y }
+
+// 연습장에서 올라오면 내려갔던 칸에 선다.
+export const TRAINING_RETURN = { ...TRAINING_LADDER, facing: 'down' }
+
+export function onTrainingLadder(x, y) {
+  return x === TRAINING_LADDER.x && y === TRAINING_LADDER.y
+}
+
 const STEPS = {
   up: { dx: 0, dy: -1 },
   down: { dx: 0, dy: 1 },

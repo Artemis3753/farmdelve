@@ -9,6 +9,7 @@ import { WALL_HEIGHT } from '../barn.js'
 import {
   isHallExit,
   nearTalentStand,
+  onTrainingLadder,
   spotInFront,
   stepInHall,
   tierDoorAt,
@@ -17,6 +18,8 @@ import {
   HALL_WIDTH,
   TALENT_STAND,
   TIER_DOORS,
+  TRAINING_LADDER,
+  TRAINING_RETURN,
 } from '../hall.js'
 import HALL_EFFECTS from '../hallEffects.json'
 import { HUD_HEIGHT } from '../skills.js'
@@ -39,14 +42,18 @@ const HALL_ART = { width: HALL_WIDTH * FRAME_SIZE, height: WALL_ABOVE + HALL_HEI
 
 // fromTier는 방금 물러난 문의 단수(없으면 null), error는 런을 열지 못한 이유다. openTiers는 들어갈 수 있는
 // 가장 높은 단수로, 서버가 계산해 준 값을 App이 넘긴다. attackPower는 스킬 툴팁의 피해 숫자용이다.
-function DungeonHall({ templates, openTiers, attackPower, fromTier, error, onStart, onLeave }) {
+// fromTraining이면 연습장에서 올라온 것이라 사다리 칸에 선다.
+function DungeonHall({ templates, openTiers, attackPower, fromTier, fromTraining, error, onStart, onTrain, onLeave }) {
   // 확인을 기다리는 단수. 문 칸에 서 있는 동안만 값이 있다.
   const [askedTier, setAskedTier] = useState(null)
   const timerRef = useRef(null)
   useEffect(() => () => clearTimeout(timerRef.current), [])
 
   const { player, walking, resume, puffs, clearPuff } = useWalk({
-    start: () => (fromTier === null ? HALL_START : spotInFront(fromTier)),
+    start: () => {
+      if (fromTraining) return TRAINING_RETURN
+      return fromTier === null ? HALL_START : spotInFront(fromTier)
+    },
     step: (from, direction) => stepInHall(from, direction, openTiers),
     onStep: ({ x, y }) => {
       const tier = tierDoorAt(x, y)
@@ -72,6 +79,22 @@ function DungeonHall({ templates, openTiers, attackPower, fromTier, error, onSta
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [atStand])
+
+  // 사다리 위에서 E를 누르면 확인 창 없이 바로 내려간다. 런도 비용도 없다.
+  const onLadder = onTrainingLadder(player.x, player.y)
+  const onTrainRef = useRef(onTrain)
+  useEffect(() => {
+    onTrainRef.current = onTrain
+  })
+  useEffect(() => {
+    if (!onLadder) return
+    function handleKeyDown(event) {
+      if (event.metaKey || event.ctrlKey || event.altKey) return
+      if (event.code === 'KeyE' && !event.repeat) onTrainRef.current()
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [onLadder])
 
   function handleCancel() {
     resume(spotInFront(askedTier))
@@ -125,6 +148,22 @@ function DungeonHall({ templates, openTiers, attackPower, fromTier, error, onSta
               </span>
             </div>
           ))}
+          {/* 연습장 사다리. 바닥에 뚫린 구멍이라 몸보다 아래에 깔린다. 이름표는 받침대 이름표와 같은 모양·높이다. */}
+          <div
+            className="hall-training-ladder"
+            style={{ left: TRAINING_LADDER.x * tile, top: TRAINING_LADDER.y * tile }}
+          />
+          <span
+            className="hall-stand-label"
+            style={{
+              left: (TRAINING_LADDER.x + 0.5) * tile,
+              top: (TRAINING_LADDER.y + 1) * tile + 6 * scale,
+              fontSize: 12 * Math.max(2, Math.floor(scale / 2)),
+            }}
+          >
+            {onLadder && <kbd className="main-key">E</kbd>}
+            Training
+          </span>
           {/* 받침대는 발을 칸 바닥에 맞추고 위로 솟는다(주인공과 같다). 앞줄에 있는 것이 앞에 보여야 하므로, 몸이
               받침대 뒤 칸(위)에 서면 받침대를 몸(.avatar, z-index 1) 위로 올린다. 그 밖에는 몸 아래에 깔린다 — 아래
               칸에 선 몸의 머리가 받침대 밑동에 걸친다. */}

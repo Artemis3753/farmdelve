@@ -1780,6 +1780,32 @@ Stepping on the dungeon's door used to open the run at once, so the clock was al
   yet, and talent points are not shown because nothing can spend them. A button in the shelter was
   built first and dropped the same day for this.
 
+### Training room (2026-12-05)
+
+- **A ladder in the floor of the dungeon hall leads down to a training room** with one dummy and
+  a cluster of five. The dummies do not die, attack or move. There is no run, timer, reward or
+  server request. WoW puts its dummies in cities and class halls, Fellowship in the
+  Stronghold: outside the dungeon.
+- **The ladder is two tiles left of the exit, mirroring the talent lectern, and needs E.** Walking
+  across it does nothing, because it lies on the way from the start to the low tier doors.
+- **A side door on the leftmost tile was built first and dropped the same day:** on screen it read
+  as part of the wall (the author). A door in the side wall itself was ruled out earlier, since
+  the walls are outside the grid and are cut off at common window sizes.
+- **It is the dungeon screen with a flag** (`training`), over the same combat rules. The
+  first state comes from `training.js`; a dummy is a monster body with `dummy: true`.
+- **Nothing resets by itself.** R or the Reset button clears the meter, Rage, GCD, cooldowns
+  and bleeds, and drops the target; position stays. Keeping the target let the auto-attack
+  hit on the next tick, so the meter never showed empty. An automatic end after a few seconds without damage
+  (AzerothCore, an unofficial WoW server, uses 5) was designed and then dropped by the author
+  as unnecessary for practice.
+- **Meter time runs from the first hit to the last hit.** A dummy never dies, so the
+  dungeon's rule (count while a monster is aggroed) would keep counting after the player
+  stops. A pause in the middle still counts once the player hits again.
+- **Known and left as is:** after a single hit the time is one tick, so DPS reads ten times
+  the hit until a second one lands. The room is the full 90-tile corridor with nothing past the
+  cluster, and the dummies have no armor, so the numbers match the tooltips and are higher
+  than against an armored monster.
+
 ### Skill effects (2026-12-01)
 
 - **pixelfx's own effects at 60% of their shape, with pixels the size of a monster's**
