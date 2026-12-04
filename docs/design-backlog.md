@@ -1372,7 +1372,9 @@ by the same `bodyOffset` that places the drawing.
 - **Darkness and the hero's lantern are one canvas** (`LightLayer.jsx`) above the barn and below the
   tiles and bodies, so nothing that fights is darkened. Its pixels are art pixels, and the steps of
   light are dithered: plain ellipses showed as rings. The hero's column on screen never changes, so
-  it is repainted only when the hero moves up or down.
+  the light only moves vertically. It is painted once per window size, on a canvas longer than the
+  screen by that travel, and moved with `translateY` (2026-12-05). Repainting every frame of a vertical
+  step dropped frames on a throttled CPU.
 - **Every body has a contact shadow** (`drawShadow`), drawn before any body.
 - ~~**No lines between tiles** (the author's choice).~~ Replaced the same day, see *The plank floor*.
 - **At least 18 art pixels of wall are always on screen.** Height left over goes to the wall first. Before,
