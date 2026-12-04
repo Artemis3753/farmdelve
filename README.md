@@ -43,6 +43,12 @@ reports the clear, and the server pays gold and Seed Crests that the smithy
 can spend. The first full 22-monster run played by hand cleared in 2:57,
 inside the 5-minute limit.
 
+A ladder in the room with the tier doors leads down to a training room (press
+E on it): one dummy and a cluster of five that never die, move or attack. The
+damage meter there counts from the first hit to the last, and R resets it
+along with Rage and the cooldowns. It runs in the browser only, with no run on
+the server.
+
 A leaderboard on the main screen and the clear screen ranks each player's
 fastest in-time tier 1 clear. A nickname can be set on the clear screen.
 
@@ -250,7 +256,7 @@ colors of the pack's sickle icon. The hero's legs were
 drawn the same way, in the colors of the hero's own sprite, and so were the straw
 hat, the scarf, the resting poses of the hero and the monsters, the dungeon's barn
 and the monsters' glowing eyes. The village on the main
-screen and its moving effects, the room with the tier doors, the fence, the smithy, the shelter, the greenhouse and its crops, and the item icons were drawn with Claude Code too. The monsters are brighter than in the pack.
+screen and its moving effects, the room with the tier doors, the fence, the smithy, the shelter, the greenhouse and its crops, and the item icons were drawn with Claude Code too, as were the training room's dummy and ladder. The monsters are brighter than in the pack.
 
 The skill effects are [pixelfx](https://github.com/patch-gg/pixelfx) by **Patch**
 and **Hugo Duprez**, under the [MIT License](client/src/pixelfx/LICENSE), copied

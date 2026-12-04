@@ -771,6 +771,22 @@ two monsters that turned. Screenshots showed the mark over the enraged rat, the 
 hero, and the flames around the hero. No console errors. Not checked: many orbs at once, a high-density
 display, and the aura stopping on defeat or a clear (the code passes `false` for both).
 
+### V. Training room — `createTrainingState`, `meteredReducer`, `stepInHall` (2026-12-05)
+
+| # | Case | Why |
+|---|---|---|
+| TR1 | After 100 ticks next to a dummy, every dummy is where it started, health is unchanged and no event was recorded | Dummies neither move nor attack (a 0-damage hit would still draw a "0") |
+| TR2 | A 5-point Whirling Slash records 450 spin and 350 bleed damage and every dummy keeps 1,000 health | Both places that take health |
+| TR3 | Hits at ticks 1 and 21 make 21 meter ticks, still 21 after 100 idle ticks | Time ends at the last hit |
+| TR4 | `reset` empties the meter, Rage, GCD, channel, cooldowns, auto-attack timer, bleeds and target, keeps position, stays empty over 40 idle ticks, and a new target's first hit counts from 1 | Each thing a new attempt needs |
+| TR5 | `reset` in a dungeon state returns the same object | It must not refresh cooldowns in a run |
+| TR6 | Brutal Swing from (7, 4) damages all five cluster dummies | The cluster's shape |
+| TR7 | One Whirling Slash tick from (7, 4) damages all five | Same |
+| DH8 | The training ladder is the one tile (8, 3), walkable from the start, and the return spot is on it | Walking onto it must stay possible: it lies on the way to the low doors |
+
+Breakages: 11. Ten were caught at first. The survivor let dummies attack for 0 damage; TR1 now
+also checks that no event was recorded.
+
 ## Movement rule change (2026-11-17)
 
 The author changed the rule from "the first step comes on the next tick" to "a key
