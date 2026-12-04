@@ -125,8 +125,9 @@ export const GCD_TICKS = TICKS_PER_SECOND;
 export const QUEUE_WINDOW_TICKS = 3;
 
 // 스킬 표. coefficient는 공격력에 곱하는 계수이고(피해 = 공격력 × 계수, 방어력 적용 전), rageGain은 분노
-// 단위다(10 = 1c). 숫자는 잠정이다: 공격력 10이면 1초에 한 번 쓰는 80 + 자동공격 20 = 백로그의 기준 DPS
-// 100이 되도록 맞췄다. 계수로 바꿀 때(2026-12-03) 공격력 10에서 예전 피해가 그대로 나오게 잡았다 — 80 → 8.
+// 단위다(10 = 1c). 숫자는 잠정이다. 찌르기는 2026-12-05에 80에서 50으로 낮췄다 — 피해의 무게를 스펜더로 옮기려는
+// 것이다(아래 SPENDER_COEFFICIENT_PER_POINT). 그래서 찌르기만 누를 때의 DPS는 70(50 + 자동공격 20)이고, 모아서 쓰는
+// 사이클이 예전과 비슷한 값을 낸다.
 // 아래 주석의 피해 숫자들도 공격력 10 기준이다.
 //
 // 스펜더(spender)는 표에 계수를 적지 않는다. 가진 분노의 정수 포인트를 전부 쓰고, 피해는
@@ -134,15 +135,15 @@ export const QUEUE_WINDOW_TICKS = 3;
 //
 // 광역 빌더(area)는 한 명당 계수와 분노(rageGain)를 적는다. 대상 수에 비례해 쌓이는 값이다.
 const SKILLS = {
-  furiousThrust: { coefficient: 8, rageGain: 10 },
+  furiousThrust: { coefficient: 5, rageGain: 10 },
   overheadSlam: { spender: true },
-  brutalSwing: { area: true, coefficient: 4, rageGain: 5 },
+  brutalSwing: { area: true, coefficient: 2.5, rageGain: 5 },
   whirlingSlash: { channel: true },
 };
 
 // Brutal Swing의 범위(백로그 Skill shapes in tiles): 내가 선 줄과 바라보는 쪽 앞 1줄, 폭 3칸(좌우
 // 1칸씩)의 여섯 칸. 앞 2줄이던 때는 두 칸 뒤를 쫓아오는 몬스터까지 닿아서, 물러나며 휘두르면 거의 안 맞고
-// 매번 맞힐 수 있었다(2026-11-30). 몬스터가 한 칸에 겹치므로 여섯 칸에도 5명이 넘게 서고, 상한이 의미를 갖는다. 한 명당 피해 40은 Furious Thrust(80)의 절반이다:
+// 매번 맞힐 수 있었다(2026-11-30). 몬스터가 한 칸에 겹치므로 여섯 칸에도 5명이 넘게 서고, 상한이 의미를 갖는다. 한 명당 피해 25는 Furious Thrust(50)의 절반이다:
 // 백로그의 "AoE 효율 0.5"로, 2명을 맞히면 단일 빌더와 같아진다(분노 0.5c × 2 = 1c도 같은 지점).
 const SWING_ROWS = 1;
 const SWING_HALF_WIDTH = 1;
@@ -155,15 +156,16 @@ const SWING_MAX_TARGETS = 5;
 // 채널이 GCD를 3.5초나 잡는 값에 비해 약해서 2026-11-27 첫 클리어 뒤 90으로 올렸다: 적 4마리 기준으로
 // "다른 걸 눌렀을 때보다 GCD당 더 버는 양"이 Overhead Slam(약 445)과 같아지는 값이 약 88이다.
 // 대상이 하나면 여전히 Slam이 낫다(채널 약 149). 계산은 백로그 Whirling Slash 절.
-// 틱 피해는 공격력 × SPIN_TICK_COEFFICIENT(공격력 10이면 90). 회복량은 공격력과 상관없는 고정값이다.
+// 2026-12-05에 Brutal Swing을 40에서 25로 낮추면서 광역 사이클의 총량이 줄지 않게 100으로 올렸다.
+// 틱 피해는 공격력 × SPIN_TICK_COEFFICIENT(공격력 10이면 100). 회복량은 공격력과 상관없는 고정값이다.
 const SPIN_TICK_INTERVAL = secondsToTicks(0.7);
-const SPIN_TICK_COEFFICIENT = 9;
+const SPIN_TICK_COEFFICIENT = 10;
 const SPIN_COMPLETION_HEAL = 20;
 
 // Whirling Slash의 출혈(2026-11-18, 숫자는 잠정): 채널을 누르는 순간 선택한 대상(사거리 1칸 안)에게
 // 건다. 지속시간은 4초 + 쓴 포인트당 2초라서 1c 6초, 5c 14초이고 틱 간격(2초)의 배수라 틱이 딱 떨어진다.
-// 틱 피해 50은 방어력을 무시한다(백로그 Stats). 5c 한 번이면 대상 하나에 채널 450 + 출혈 350 = 800이지만,
-// 그동안 GCD를 3.5초 잡으므로 단일 대상에서는 Overhead Slam(5c 525, GCD 1초)보다 손해다.
+// 틱 피해 50은 방어력을 무시한다(백로그 Stats). 5c 한 번이면 대상 하나에 채널 500 + 출혈 350 = 850이지만,
+// 그동안 GCD를 3.5초 잡으므로 단일 대상에서는 Overhead Slam(5c 700, GCD 1초)보다 손해다.
 const BLEED_BASE_TICKS = secondsToTicks(4);
 const BLEED_TICKS_PER_POINT = secondsToTicks(2);
 const BLEED_TICK_INTERVAL = secondsToTicks(2);
@@ -194,18 +196,16 @@ const MARKET_PRICE_RAGE_MULTIPLIER = 1.2;
 const TILLING_MULTIPLIER = 1.1;
 const RIFT_RADIUS = 1;
 
-// Overhead Slam의 피해 곡선(2026-11-17 합의): 200 × n^0.6, n = 쓴 포인트, 반올림. 포인트를
-// 하나 더 모을 때마다 늘어나는 양이 줄어드는 오목 곡선이다. 사이클 하나는 Furious Thrust n번과
-// 스펜더 1번이라 GCD가 n + 1개 드는데, 그 GCD당 평균 피해가 3c(157)에서 가장 높고 5c(154)는
-// 조금 낮다. 스펙의 "5c까지 모으는 것이 항상 정답이면 안 된다"를 맞추려는 모양이다. 숫자는
-// 잠정이고, 5c 보상 탈렌트(티어 3a, 5a)가 이 차이를 뒤집을지는 아직 열려 있다.
+// Overhead Slam의 피해(2026-12-05 J 결정): 140 × 쓴 포인트. 포인트마다 같은 만큼 늘어서 5c까지 모으는 것이 가장
+// 세다. 이전의 오목 곡선(200 × n^0.6)은 "5c가 항상 정답이면 안 된다"를 맞추려던 것이었는데, 4번째 포인트가 더해
+// 주는 피해(72)가 그 포인트를 만든 찌르기(80)보다 작아서 모으는 보람이 없었다. WoW의 Eviscerate와 Fellowship Mara의
+// Queen's Fang도 포인트당 일정하게 늘어난다. 찌르기를 80에서 50으로 낮춰 지속 DPS는 그대로 두었다.
 //
-// 200은 공격력 10 기준이다. 계수로는 20이고, 곡선 모양은 공격력과 상관없이 같다.
-const SPENDER_BASE_COEFFICIENT = 20;
-const SPENDER_CURVE_EXPONENT = 0.6;
+// 140은 공격력 10 기준이다. 계수로는 14다.
+const SPENDER_COEFFICIENT_PER_POINT = 14;
 
 function spenderDamage(points, attackPower) {
-  return Math.round(SPENDER_BASE_COEFFICIENT * attackPower * Math.pow(points, SPENDER_CURVE_EXPONENT));
+  return SPENDER_COEFFICIENT_PER_POINT * points * attackPower;
 }
 
 // 스킬 툴팁이 보여 줄 숫자 묶음(2026-12-03 J 결정). 숫자를 새로 적지 않고 위의 상수를 가리키기만 한다 —
@@ -224,7 +224,8 @@ export function skillNumbers(attackPower) {
       rageGain: SKILLS.furiousThrust.rageGain,
     },
     brutalSwing: {
-      damage: SKILLS.brutalSwing.coefficient * attackPower,
+      // 계수가 2.5라 공격력이 홀수면 .5가 남는다. 실제 피해(damageMonster)와 같이 반올림해 보여 준다.
+      damage: Math.round(SKILLS.brutalSwing.coefficient * attackPower),
       rageGain: SKILLS.brutalSwing.rageGain,
       maxTargets: SWING_MAX_TARGETS,
       // 범위 = 폭 × 깊이(내 줄 + 앞 SWING_ROWS줄).
@@ -234,7 +235,7 @@ export function skillNumbers(attackPower) {
     overheadSlam: {
       minPoints: 1,
       maxPoints: MAX_POINTS,
-      // 포인트 수별 피해. [0]이 1포인트다. 곡선이라 "포인트당 몇"이 일정하지 않아서 다섯 값을 다 준다(2026-12-03 J).
+      // 포인트 수별 피해. [0]이 1포인트다. 툴팁이 다섯 줄로 보여 준다(2026-12-03 J).
       damageByPoints: Array.from({ length: MAX_POINTS }, (_, i) => spenderDamage(i + 1, attackPower)),
     },
     whirlingSlash: {

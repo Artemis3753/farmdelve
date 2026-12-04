@@ -149,6 +149,9 @@ file is `client/src/combat/rules.test.js`; run it with `npm test` in `client/`.
 
 ## Skill, Rage and GCD rules (decided 2026-11-17)
 
+- **Damage numbers changed on 2026-12-05** (Furious Thrust 80 → 50, Overhead Slam 140 per point,
+  Brutal Swing 40 → 25, Whirling Slash 90 → 100 per spin; see the design backlog). The case tables
+  have the new values. The paragraphs below were written with the old ones.
 - **Four skills so far:** Furious Thrust, the single-target builder on key 1, Brutal
   Swing, the area builder on key 2, Overhead Slam, the single-target spender on key 3,
   and Whirling Slash, the channeled area spender on key 4, which also puts a bleed on the
@@ -399,28 +402,28 @@ the rest arrived.
 
 | ID | Behavior | Why it is needed | What it does not catch |
 |----|----------|------------------|------------------------|
-| F1 | Furious Thrust hits the target at once for 80 and adds 1c of Rage | Builders make the Rage that spenders will use, and the DPS anchor assumes one per GCD | Whether 80 is a good number |
+| F1 | Furious Thrust hits the target at once for 50 and adds 1c of Rage | Builders make the Rage that spenders will use, and the DPS anchor assumes one per GCD | Whether 50 is a good number |
 | F2 | With no target, or a target out of range, nothing happens: no damage, no Rage, no GCD | A failed press must not cost the player a second of GCD | Feedback for the failed press (none yet) |
 | F3 | During the GCD an early press (5 ticks before the end) does nothing; the cast works on the exact tick the GCD ends | The GCD paces the whole rotation | — |
 | F4 | A press in the last 3 ticks is remembered and cast when the GCD ends; a press 4 ticks before the end is dropped; mashing the key casts once | Tick-sized timing and browser jitter would otherwise swallow slightly early presses | Whether 3 ticks (0.3 s) feels right |
 | F5 | A remembered skill is dropped if it cannot be used when the GCD ends, the GCD is not spent, and the dropped press does not fire later | A stale press must not fire at a surprising moment | — |
-| F6 | Armor cuts skill damage and the result is rounded: 0 → 80, 250 → 64, 100 → 73, 500 → 53 | Skills and auto-attacks share one armor rule | Bleeds, which ignore armor (not built) |
+| F6 | Armor cuts skill damage and the result is rounded: 0 → 50, 250 → 40, 200 → 42, 500 → 33 | Skills and auto-attacks share one armor rule | Bleeds, which ignore armor (not built) |
 | F7 | Rage stops at 5c | The bar has five cells | — (spending is F11–F17) |
 | F8 | A kill by skill removes the monster and moves the target on | Skills end fights too | — |
 | F9 | A defeated player cannot use skills, and a remembered skill does not fire on the tick the player dies | Nothing may keep happening to a dead player | — |
 | F10 | The auto-attack keeps swinging during the GCD | The spec says the auto-attack costs no button and no GCD | — |
-| F11 | Overhead Slam spends all whole points and deals 200, 303, 387, 459, 525 for 1c to 5c; it spends the GCD | The curve is the design decision of this slice; the values are hand-computed, and 387, 459 and 525 tell rounding from flooring and ceiling | Whether the curve feels right |
-| F12 | 2.5c spends 2c, deals 303 and leaves 0.5c | The spec says leftover half points stay on the bar | Not tried by hand: Brutal Swing now makes half points in play, but the two skills were checked separately |
+| F11 | Overhead Slam spends all whole points and deals 140, 280, 420, 560, 700 for 1c to 5c; it spends the GCD | The per-point value is the design decision here; the values are hand-computed | Whether the curve feels right |
+| F12 | 2.5c spends 2c, deals 280 and leaves 0.5c | The spec says leftover half points stay on the bar | Not tried by hand: Brutal Swing now makes half points in play, but the two skills were checked separately |
 | F13 | With under 1c (0 or 0.5c) nothing happens, and the GCD is not spent | A failed press must not cost the player a second of GCD | — |
 | F14 | With no target, or a target out of range, nothing happens and the Rage is kept | A failed press must not waste the points the player built | — |
-| F15 | Armor cuts the damage and it is rounded: 3c vs 250 armor gives 310, 1c vs 100 gives 182, 2c vs 300 gives 233 | The Slam shares the armor rule; each value separates rounding from flooring or ceiling | — |
+| F15 | Armor cuts the damage and it is rounded: 3c vs 250 armor gives 336, 3c vs 100 gives 382, 2c vs 300 gives 215 | The Slam shares the armor rule; the last two separate rounding from flooring or ceiling | — |
 | F16 | A key press in the last 3 ticks of the GCD is remembered and spends the Rage held when it fires; with under 1c at that moment it is dropped; an earlier press is dropped | The queue must work for the spender, whose result depends on the Rage at fire time | — |
 | F17 | A kill by Slam removes the monster, spends the Rage and moves the target on | Spenders end fights too | — |
 | F18 | The auto-attack keeps swinging after a Slam | The auto-attack uses no button and no GCD | — |
 | F19 | Brutal Swing facing right hits each of the six tiles (own row and row ahead) and none of ten tiles around them, and three enemies add 1.5c | The shape is the skill; each outside spot is one way the area could be wrong by a tile | Anything beyond the one position |
 | F20 | Facing up, down and left, a corner of the row ahead and a tile of the own row are hit, and two ahead and right behind are not | The area must turn with the player; facing is the reason the skill is not a circle | Diagonal facing (the game only has four directions) |
 | F21 | Each enemy hit makes 0.5c of Rage: 1 hit 0.5c, 2 hits 1c, 5 hits 2.5c, and Rage stops at 5c | Builders make the Rage the spenders use | — |
-| F22 | Armor cuts each hit and it is rounded: 250 gives 32, 100 gives 36, 300 gives 31 | The same armor rule as every other hit | — |
+| F22 | Armor cuts each hit and it is rounded: 250 gives 20, 100 gives 23, 300 gives 19 | The same armor rule as every other hit | — |
 | F23 | With nobody in the area the swing still happens: no damage, no Rage, the GCD is spent; the same with no monsters and no target. The target stands three tiles away, since a nearer one would be hit after turning | The author's rule: a miss costs the GCD | Feedback for the miss (none yet) |
 | F24 | With six enemies in the area only five are hit: the target first when it is in the area, then the nearest (only the player's own tile is nearer), then the lower id | The cap is what makes the six tiles mean something | Targets standing on the same tile (M5 covers it) |
 | F25 | A press in the last 3 ticks of the GCD is remembered and hits whoever is in the area when it fires; an earlier press is dropped | The queue must read the world when the skill fires | — |
@@ -431,11 +434,11 @@ the rest arrived.
 
 | ID | Behavior | Why it is needed | What it does not catch |
 |----|----------|------------------|------------------------|
-| G1 | 3c spends all the Rage, deals nothing at once, then 90 at ticks 7, 14 and 21 and stops | The tick schedule is the skill: one tick per point, 0.7 s apart | — |
-| G2 | 1c to 5c deal 90, 180, 270, 360, 450 in total; 5c has four ticks done at tick 34 and five at tick 35 | Duration and tick count must both scale with the points | Whether 90 per tick is a good number |
+| G1 | 3c spends all the Rage, deals nothing at once, then 100 at ticks 7, 14 and 21 and stops | The tick schedule is the skill: one tick per point, 0.7 s apart | — |
+| G2 | 1c to 5c deal 100, 200, 300, 400, 500 in total; 5c has four ticks done at tick 34 and five at tick 35 | Duration and tick count must both scale with the points | Whether 100 per tick is a good number |
 | G3 | The range is checked on every tick: a tick spent out of range is lost, and coming back resumes (two of three ticks hit) | The spec says walking away wastes ticks and walking back resumes them, with no separate rule | — |
 | G4 | Every enemy within range 1 is hit, diagonals included, with no cap (eight around the player), and one at range 2 is not | "Every enemy in range 1" is the area; the ring is full, so the outer enemy cannot walk in | — |
-| G5 | Armor cuts each tick and it is rounded: 250 gives 72, 100 gives 82, 300 gives 69 | Ticks share the one armor rule (the bleed will ignore it later) | The bleed |
+| G5 | Armor cuts each tick and it is rounded: 250 gives 80, 100 gives 91, 300 gives 77 | Ticks share the one armor rule (the bleed will ignore it later) | The bleed |
 | G6 | On completion it heals 20 if any tick connected, never past full health, not before the end, and not if no tick connected; one early tick is enough | The spec: the heal lands only if at least one tick connected | Whether 20 is a good number |
 | G7 | It starts even with nobody in range (Rage spent, GCD held 35 ticks); under 1c nothing happens; 2.5c spends 2c, leaves 0.5c and ticks twice | An empty channel is the cost of bad positioning; the usual spender rules | — |
 | G8 | The channel holds the GCD to its end: an early press is dropped, one in the last 3 ticks fires after the final tick, 1c holds 10 ticks not 7, and a remembered second Whirling Slash starts after the first one finishes | "Other skills not pressed during the channel" comes out of the GCD; the order of the last tick and the remembered skill matters | — |
@@ -453,8 +456,8 @@ the bleed ticks (their comments say how many).
 |----|----------|------------------|------------------------|
 | H1 | Pressing with the target in range puts a bleed on it, timed from the tick of the press (1c at tick 0: ends 60, first tick 20; pressed at tick 3: 63 and 23) | The bleed is state with its own clock | — |
 | H2 | The duration is 4 s plus 2 s per point: 1c 6 s, 3c 10 s, 5c 14 s | The author chose that more Rage means a longer bleed | Whether these numbers are good |
-| H3 | 50 every 20 ticks, the last tick lands on the end, then the bleed is null and nothing more is dealt (5c: 450 + 350 in total) | Schedule and expiry | — |
-| H4 | The bleed ignores armor while the channel tick beside it does not (armor 500: 60 + 3 × 50) | Backlog: bleeds ignore armor | — |
+| H3 | 50 every 20 ticks, the last tick lands on the end, then the bleed is null and nothing more is dealt (5c: 500 + 350 in total) | Schedule and expiry | — |
+| H4 | The bleed ignores armor while the channel tick beside it does not (armor 500: 67 + 3 × 50) | Backlog: bleeds ignore armor | — |
 | H5 | Only the selected target is bled, even if others stand in range | The bleed goes to the primary target | — |
 | H6 | No target, a target at distance 4 or 2, or a far target with another enemy near: nobody is bled and the channel still runs | The skill needs no target, the bleed does | — |
 | H7 | After it is applied, the bleed keeps ticking when the target leaves the range | Range is checked only when applied | Whether that feels right to play |
@@ -478,7 +481,7 @@ the bleed ticks (their comments say how many).
 | I5 | A skill pressed between ticks records cast then damage; another action (walking) does not clear them, the next tick does | Key-press events must survive until drawn | Whether React really draws between actions |
 | I6 | A Brutal Swing that hits no one records only the cast; a skill that cannot go (no target, out of range, no Rage) leaves the state unchanged | The whiff is still drawn; a failed press draws nothing | — |
 | I7 | Brutal Swing and each Whirling Slash tick record one damage event per enemy hit; the channel press records only the cast | One effect per enemy | — |
-| I8 | A bleed tick records damage from the player with ability `bleed`, ignoring armor (50 beside a channel tick of 72) | The bleed has its own effect | — |
+| I8 | A bleed tick records damage from the player with ability `bleed`, ignoring armor (50 beside a channel tick of 80) | The bleed has its own effect | — |
 | I9 | A kill records death right after the damage, by a hit or by a bleed; `amount` is not cut down to the health left | The death effect follows the hit | — |
 | I10 | The Whirling Slash heal records the amount actually restored (20, or 10 from 990) after the tick's damage, and nothing at full health | No "+0" on screen | — |
 | I11 | A player killed by a monster records death after the damage | The defeat effect | — |
@@ -510,13 +513,13 @@ the bleed ticks (their comments say how many).
 |----|----------|------------------|------------------------|
 | L1 | A new fight starts with both cooldowns ready and neither effect on | The starting point | — |
 | L2 | Market Price Rage lasts 150 ticks with a 600-tick cooldown, works during the GCD and a channel without touching either, and is ignored on cooldown | The off-GCD rule and the cooldown | — |
-| L3 | With it on, the auto-attack hits 48 and Furious Thrust 96; through 250 armor, 77 | The multiplier reaches every hit, armor still applies | — |
+| L3 | With it on, the auto-attack hits 48 and Furious Thrust 60; through 250 armor, 48 | The multiplier reaches every hit, armor still applies | — |
 | L4 | A bleed tick with it on deals 60; after it ends, the same bleed deals 50 | No snapshot: the tick reads the buff when it lands | — |
 | L5 | Damage on the end tick is not boosted | The boundary | — |
 | L6 | Tilling fixes a rift on the player's tile for 150 ticks with a 300-tick cooldown, without the GCD | Where the rift goes, and its timing | — |
 | L7 | Only a monster inside the rift takes 10% more; the rift stays when the player walks off; an expired rift no longer counts | The rift is fixed, sized and timed | — |
 | L8 | Brutal Swing, a channel tick and a bleed tick each check the rift per monster | Every damage path reads the rift | — |
-| L9 | With both on, 106, or 84 through 250 armor | Multiply, and round once at the end | — |
+| L9 | With both on, 66, or 53 through 250 armor; at attack power 11 through 500 armor, 48 | Multiply, and round once at the end | — |
 | L10 | Each cooldown records a cast; one pressed on cooldown records nothing | The screen can draw the cast | — |
 
 ### M. Sharing tiles, auto-facing and Tab — `combatReducer`
@@ -636,7 +639,7 @@ Breakages added for both: 24, all caught. The server's `TT1` checks the `tiers` 
 | GS4 | Stats passed to `createInitialState` set full health, attack power, armor and crit | Crit added 2026-12-03 |
 | GS5 | Doubling attack power doubles the auto-attack, Furious Thrust, Brutal Swing, Overhead Slam, the spin and the bleed | Damage leaves from six places; one missed would not scale |
 | GS6 | Player armor 1000 halves a hit of 20 to 10, and 112 turns 20 into 18, in health and in the event | The player-side formula and its rounding |
-| GS7 | `skillNumbers(20)` shows Furious Thrust at 160 | A tooltip must not show a number the fight does not use |
+| GS7 | `skillNumbers(20)` shows Furious Thrust at 100, and Brutal Swing at attack power 11 as 28 | A tooltip must not show a number the fight does not use |
 | GS8 | `gearStats` sums crit from all five slots, the weapon included, with upgrades | Crit is the one stat every slot carries |
 
 The author approved these seven cases. Breakages added for this slice: 17, all caught.
@@ -648,7 +651,7 @@ Tests written before this slice keep passing unchanged because `createInitialSta
 | # | Case | Why |
 |---|---|---|
 | CR1 | The same seed gives the same hits; at 55% both auto-attacks and the bleed ticks of a 5c bleed mix crits and plain hits | The fight stays reproducible, and every hit, bleed ticks included, moves the generator on |
-| CR2 | A crit Furious Thrust deals 160 instead of 80 and its event says `crit: true` | The 2× hit and the field the screen reads |
+| CR2 | A crit Furious Thrust deals 100 instead of 50 and its event says `crit: true` | The 2× hit and the field the screen reads |
 | CR3 | Without a seed nothing crits, even at a chance above 100% | What keeps the older tests' numbers valid |
 | CR4 | A bleed's first tick crits for 100; with crits turned off after it, the next two ticks deal 50 | Bleeds roll per tick, not once when they land |
 | CR5 | A monster hit stays 20 while the player always crits, and its event has no `crit` | Only the player crits |
@@ -668,14 +671,14 @@ the generator and the crit stat not reaching the state, which is why CR1 and GS4
 | # | Case | Why |
 |---|---|---|
 | RG1 | `affixesFor` gives `[]` at tier 4, `['raging']` at tiers 5 and 8, and `['raging', 'bursting']` at tiers 9 and 10 | The band edges. Until Bursting was built (2026-12-04) tiers 9–10 gave only Raging, so the start screen never named an affix that did nothing |
-| RG2 | At tier 5 a Furious Thrust taking a monster from 380 to 300 of 1000 sets `enraged`, and its next swing deals 20 instead of 10; 381 → 301 does not | "30% or less", and the 2× |
+| RG2 | At tier 5 a Furious Thrust taking a monster from 350 to 300 of 1000 sets `enraged`, and its next swing deals 20 instead of 10; 351 → 301 does not | "30% or less", and the 2× |
 | RG3 | The same hit at tier 4 leaves `enraged` false and the swing at 10 | Tiers without the affix are untouched |
 | RG4 | At tier 5 a bleed tick taking a monster from 350 to 300 sets `enraged` | The second place health drops (`bleedStep`) enrages too |
 | RG5 | At tier 5 the boss hit below 30% stays calm; its swing deals 10 and its charge 300 | Only pack monsters enrage |
 | RG6 | A tier-5 run starts with `affixes: ['raging']` and every monster calm; tier 4 starts with `[]` | The tier reaches the state |
-| RG7 | The Furious Thrust of RG2 records `{ type: 'enrage', target }`; one tick later a second thrust (300 → 220) records none | The screen draws the mark once, when the monster turns |
+| RG7 | The Furious Thrust of RG2 records `{ type: 'enrage', target }`; one tick later a second thrust (300 → 250) records none | The screen draws the mark once, when the monster turns |
 | RG8 | The bleed tick of RG4 records the enrage event; the next bleed tick (tick 21, 300 → 250) records none | The bleed path records it too, and only on the crossing |
-| RG9 | No enrage event at tier 4, from the boss below 30%, or from a hit that takes 80 of 80 health | No mark where nothing turns red, and a monster that dies in one hit never stood enraged |
+| RG9 | No enrage event at tier 4, from the boss below 30%, or from a hit that takes 50 of 50 health | No mark where nothing turns red, and a monster that dies in one hit never stood enraged |
 
 The author approved RG1–RG6. The tests set the monster's maximum health to 1000 and its swing to 10:
 the tier-5 rat's own numbers (41 health, 14 per swing) would make the 30% line and the doubling hard
@@ -700,7 +703,7 @@ event on every tick of an enraged monster survived; it now also checks the next 
 
 | # | Case | Why |
 |---|---|---|
-| DM1 | A Furious Thrust hit of 80 adds 80 to `total` and to `bySkill.furiousThrust` | The basic sum, keyed by the event's `ability` |
+| DM1 | A Furious Thrust hit of 50 adds 50 to `total` and to `bySkill.furiousThrust` | The basic sum, keyed by the event's `ability` |
 | DM2 | A Furious Thrust between two ticks, then a move key, then the next tick, counts the hit once | Non-tick actions append to the tick's event list without clearing it; counting the whole list would count earlier events again (`seq` decides what is new) |
 | DM3 | A crit hit and a bleed tick add the amount written on their events, the bleed under `bleed` | Crits and bleeds are counted at what they actually took off |
 | DM4 | A monster hitting the player and a Whirling Slash heal change nothing | Only damage the player deals |
@@ -776,7 +779,7 @@ display, and the aura stopping on defeat or a clear (the code passes `false` for
 | # | Case | Why |
 |---|---|---|
 | TR1 | After 100 ticks next to a dummy, every dummy is where it started, health is unchanged and no event was recorded | Dummies neither move nor attack (a 0-damage hit would still draw a "0") |
-| TR2 | A 5-point Whirling Slash records 450 spin and 350 bleed damage and every dummy keeps 1,000 health | Both places that take health |
+| TR2 | A 5-point Whirling Slash records 500 spin and 350 bleed damage and every dummy keeps 1,000 health | Both places that take health |
 | TR3 | Hits at ticks 1 and 21 make 21 meter ticks, still 21 after 100 idle ticks | Time ends at the last hit |
 | TR4 | `reset` empties the meter, Rage, GCD, channel, cooldowns, auto-attack timer, bleeds and target, keeps position, stays empty over 40 idle ticks, and a new target's first hit counts from 1 | Each thing a new attempt needs |
 | TR5 | `reset` in a dungeon state returns the same object | It must not refresh cooldowns in a run |

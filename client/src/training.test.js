@@ -4,7 +4,7 @@ import { EMPTY_METER, meteredReducer } from './meter.js'
 import { createTrainingState, DUMMY_SPOTS } from './training.js'
 
 // 케이스 목록과 각 케이스를 왜 두는지는 docs/test-plan.md V절(TR1~TR7)에 있다.
-// 정답은 손으로 뽑은 숫자다 — 공격력 10, 시드 없음(치명타 없음): 평타 40, 출혈 한 틱 50, 회전 한 번 90.
+// 정답은 손으로 뽑은 숫자다 — 공격력 10, 시드 없음(치명타 없음): 평타 40, 출혈 한 틱 50, 회전 한 번 100.
 
 const STATS = { attackPower: 10, maxHp: 2000, armor: 0, crit: 0 }
 
@@ -40,11 +40,11 @@ describe('training room (TR)', () => {
   })
 
   test('TR2: direct hits and bleed ticks are counted but take no health', () => {
-    // (2, 4)에서는 하나짜리(0번)만 사거리 안이다. 5포인트: 회전 5번 × 90, 출혈 14초 / 2초 = 7틱 × 50.
+    // (2, 4)에서는 하나짜리(0번)만 사거리 안이다. 5포인트: 회전 5번 × 100, 출혈 14초 / 2초 = 7틱 × 50.
     let state = training(2, { targetId: 0, rage: 50, nextPlayerAttackTick: 10000 })
     state = ticks(use(state, 'whirlingSlash'), 200)
 
-    expect(state.meter.bySkill).toEqual({ whirlingSlash: 450, bleed: 350 })
+    expect(state.meter.bySkill).toEqual({ whirlingSlash: 500, bleed: 350 })
     expect(state.monsters.map((m) => m.hp)).toEqual([1000, 1000, 1000, 1000, 1000, 1000])
   })
 
@@ -112,6 +112,6 @@ describe('training room (TR)', () => {
   test('TR7: Whirling Slash from (7, 4) reaches all five dummies in the cluster', () => {
     const state = ticks(use(training(7, { rage: 10 }), 'whirlingSlash'), 7)
 
-    expect(state.meter.total).toBe(450)
+    expect(state.meter.total).toBe(500)
   })
 })
