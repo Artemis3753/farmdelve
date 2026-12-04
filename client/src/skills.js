@@ -67,7 +67,7 @@ export function tooltipLines(skill, attackPower) {
         [`Max targets ${n.maxTargets}`],
       ]
     case 'overheadSlam':
-      // 포인트별 한 줄(2026-12-03 J). 곡선이라 포인트가 늘수록 덜 오르는 것이 숫자로 보이게 한다.
+      // 포인트별 한 줄(2026-12-03 J). 몇 점에서 얼마인지 계산 없이 읽힌다.
       return [
         [`Rage ${n.minPoints}–${n.maxPoints}`],
         ...n.damageByPoints.map((damage, i) => [`${i + 1}  Damage ${damage}`]),

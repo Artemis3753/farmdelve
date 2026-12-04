@@ -3,7 +3,7 @@ import { createInitialState } from './combat/rules.js'
 import { EMPTY_METER, meteredReducer } from './meter.js'
 
 // 케이스 목록과 각 케이스를 왜 두는지는 docs/test-plan.md T절(DM1~DM7)에 있다.
-// 정답은 rules.test.js와 같이 손으로 뽑은 숫자로 적는다 — 찌르기 80(공격력 10 × 8), 평타 40(× 4), 출혈 한 틱 50.
+// 정답은 rules.test.js와 같이 손으로 뽑은 숫자로 적는다 — 찌르기 50(공격력 10 × 5), 평타 40(× 4), 출혈 한 틱 50.
 
 // 쥐 템플릿. 방어력이 0이라 피해가 깎이지 않는다.
 const RAT = [{ monsterTemplateId: 1, hp: 30, armor: 0, autoAttack: 10, autoAttackSeconds: 2 }]
@@ -29,9 +29,9 @@ const tick = (state) => meteredReducer(state, { type: 'tick' })
 const castFurious = (state) => meteredReducer(state, { type: 'useSkill', skill: 'furiousThrust' })
 
 describe('damage meter (T)', () => {
-  test('DM1: a Furious Thrust hit of 80 goes into the total and its own row', () => {
+  test('DM1: a Furious Thrust hit of 50 goes into the total and its own row', () => {
     expect(castFurious(fighting()).meter).toEqual({
-      combatTicks: 0, total: 80, bySkill: { furiousThrust: 80 },
+      combatTicks: 0, total: 50, bySkill: { furiousThrust: 50 },
     })
   })
 
@@ -39,16 +39,16 @@ describe('damage meter (T)', () => {
     // 찌르기 사건은 다음 틱이 오기 전까지 사건 목록에 남는다. 그 사이의 이동 키는 아무것도 더하지 않고, 틱에서는
     // 그 틱의 평타(40)만 새로 더해져야 한다.
     const moved = meteredReducer(castFurious(fighting(1000, {}, { nextPlayerAttackTick: 1 })), { type: 'moveStart', direction: 'up' })
-    expect(moved.meter.total).toBe(80)
+    expect(moved.meter.total).toBe(50)
     const after = tick(moved)
     expect(after.meter).toEqual({
-      combatTicks: 1, total: 120, bySkill: { furiousThrust: 80, autoAttack: 40 },
+      combatTicks: 1, total: 90, bySkill: { furiousThrust: 50, autoAttack: 40 },
     })
   })
 
   test('DM3: crits and bleed ticks add what their events say, the bleed under its own row', () => {
     const crit = castFurious(fighting(1000, {}, { playerCrit: 1e9, rngState: 1 }))
-    expect(crit.meter.bySkill).toEqual({ furiousThrust: 160 })
+    expect(crit.meter.bySkill).toEqual({ furiousThrust: 100 })
 
     // 출혈 한 틱은 5 × 공격력 10 = 50.
     const bled = tick(fighting(1000, { bleed: { endTick: 60, nextTickTick: 1 } }))
@@ -61,11 +61,11 @@ describe('damage meter (T)', () => {
     expect(hurt.playerHp).toBe(1990)
     expect(hurt.meter.total).toBe(0)
 
-    // Whirling Slash 1포인트: 회전 한 번 90, 끝날 때 회복. 체력을 깎아 두어 회복이 실제로 오른다.
+    // Whirling Slash 1포인트: 회전 한 번 100, 끝날 때 회복. 체력을 깎아 두어 회복이 실제로 오른다.
     let state = meteredReducer(fighting(1000, {}, { rage: 10, playerHp: 1000 }), { type: 'useSkill', skill: 'whirlingSlash' })
     for (let i = 0; i < 20; i++) state = tick(state)
     expect(state.playerHp).toBeGreaterThan(1000)
-    expect(state.meter.bySkill.whirlingSlash).toBe(90)
+    expect(state.meter.bySkill.whirlingSlash).toBe(100)
   })
 
   test('DM5: a tick with an aggroed monster is combat time, a resting tick is not', () => {

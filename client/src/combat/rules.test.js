@@ -785,7 +785,7 @@ describe('combatReducer — player auto-attack, targeting and kills (seam E)', (
 // 최대 5c(50)다. GCD는 10틱이고, 끝나기 3틱 안에 누른 입력은 기억했다가 끝나는 틱에 쓴다.
 // 쓸 수 없으면(대상 없음·사거리 밖) 아무 일도 없고 GCD도 안 쓴다. 자동공격은 GCD와 무관하다.
 //
-// 피해 80과 방어력 감소는 백로그 공식(armor / (armor + 1000))에서 손으로 뽑은 값이다.
+// 피해 50과 방어력 감소는 백로그 공식(armor / (armor + 1000))에서 손으로 뽑은 값이다.
 
 // 사거리 1칸 안의 몬스터(hp)를 대상으로 잡았고, 몬스터 공격과 플레이어 자동공격은 멀리(1000)
 // 미뤄 둔 상태. 스킬만 따로 볼 수 있게 한다. 플레이어는 (x, y).
@@ -830,10 +830,10 @@ function swingWith(specs, { facing = 'right', targetId = null } = {}) {
 const castFurious = (state) => combatReducer(state, { type: 'useSkill', skill: 'furiousThrust' })
 
 describe('combatReducer — skills, Rage and the GCD (seam F)', () => {
-  test('F1: Furious Thrust hits the target at once for 80 and adds 1c of Rage', () => {
+  test('F1: Furious Thrust hits the target at once for 50 and adds 1c of Rage', () => {
     const after = castFurious(skillReady())
 
-    expect(after.monsters[0].hp).toBe(920)
+    expect(after.monsters[0].hp).toBe(950)
     expect(after.rage).toBe(10)
   })
 
@@ -851,10 +851,10 @@ describe('combatReducer — skills, Rage and the GCD (seam F)', () => {
 
     // 5틱 시점(5틱 남음)에 누르면 3틱 창 밖이라 버려진다 — 기억되었다면 틱 10에 나갔을 것이다.
     const early = castFurious(runTicks(first, 5))
-    expect(runTicks(early, 5).monsters[0].hp).toBe(920)
+    expect(runTicks(early, 5).monsters[0].hp).toBe(950)
 
     // 정확히 틱 10에는 바로 쓴다.
-    expect(castFurious(runTicks(first, 10)).monsters[0].hp).toBe(840)
+    expect(castFurious(runTicks(first, 10)).monsters[0].hp).toBe(900)
   })
 
   test('F4: a press in the last 3 ticks of the GCD is remembered; an earlier one is dropped', () => {
@@ -862,16 +862,16 @@ describe('combatReducer — skills, Rage and the GCD (seam F)', () => {
 
     // 틱 7(3틱 남음)에 누르면 기억했다가 틱 10에 나간다. 틱 9까지는 안 나간다.
     const queued = castFurious(runTicks(first, 7))
-    expect(runTicks(queued, 2).monsters[0].hp).toBe(920)
-    expect(runTicks(queued, 3).monsters[0].hp).toBe(840)
+    expect(runTicks(queued, 2).monsters[0].hp).toBe(950)
+    expect(runTicks(queued, 3).monsters[0].hp).toBe(900)
 
     // 틱 6(4틱 남음)에 누르면 버려진다.
     const tooEarly = castFurious(runTicks(first, 6))
-    expect(runTicks(tooEarly, 4).monsters[0].hp).toBe(920)
+    expect(runTicks(tooEarly, 4).monsters[0].hp).toBe(950)
 
     // 같은 키를 여러 번 눌러도 한 번만 나가고, 그 GCD 안에서 또 나가지는 않는다.
     const mashed = castFurious(castFurious(castFurious(runTicks(first, 7))))
-    expect(runTicks(mashed, 13).monsters[0].hp).toBe(840)
+    expect(runTicks(mashed, 13).monsters[0].hp).toBe(900)
   })
 
   test('F5: a remembered skill is dropped if it cannot be used when the GCD ends, and the GCD is not spent', () => {
@@ -880,37 +880,37 @@ describe('combatReducer — skills, Rage and the GCD (seam F)', () => {
 
     // 기억해 둔 사이 대상이 사라졌다. 틱 10이 되어도 안 나가고 분노도 그대로다.
     const dropped = runTicks({ ...queued, targetId: null }, 3)
-    expect(dropped.monsters[0].hp).toBe(920)
+    expect(dropped.monsters[0].hp).toBe(950)
     expect(dropped.rage).toBe(10)
 
     // GCD를 쓰지 않았으므로 대상을 다시 잡고 바로 누르면 나간다(쓴 거였다면 틱 20까지 막힌다).
     const recast = castFurious({ ...dropped, targetId: 0 })
-    expect(recast.monsters[0].hp).toBe(840)
+    expect(recast.monsters[0].hp).toBe(900)
 
     // 버려진 입력이 남아 있다가 틱 20에 또 나가면 안 된다.
-    expect(runTicks(recast, 10).monsters[0].hp).toBe(840)
+    expect(runTicks(recast, 10).monsters[0].hp).toBe(900)
   })
 
-  test('F6: armor cuts the damage and it is rounded — 250 gives 64, 100 gives 73, 500 gives 53', () => {
-    const damageTakenBy = (templateId) => {
+  test('F6: armor cuts the damage and it is rounded — 250 gives 40, 200 gives 42, 500 gives 33', () => {
+    const damageTakenBy = (templateId, armor) => {
       const base = createInitialState(MONSTERS, [
         { packNumber: 1, monsterTemplateId: templateId, amount: 1 },
       ])
       const state = {
         ...base,
         player: { x: 9, y: 4, facing: 'right' },
-        monsters: [{ ...base.monsters[0], hp: 1000, aggro: true, nextAttackTick: 1000 }],
+        monsters: [{ ...base.monsters[0], hp: 1000, aggro: true, nextAttackTick: 1000, ...(armor === undefined ? {} : { armor }) }],
         targetId: 0,
         nextPlayerAttackTick: 1000,
       }
       return 1000 - castFurious(state).monsters[0].hp
     }
 
-    // 80 × (1 − armor / (armor + 1000))를 손으로 계산한 값이다.
-    expect(damageTakenBy(1)).toBe(80) // 방어력 0
-    expect(damageTakenBy(2)).toBe(64) // 250: 정확히 64
-    expect(damageTakenBy(3)).toBe(73) // 100: 72.73 → 반올림 73 (내림이면 72)
-    expect(damageTakenBy(5)).toBe(53) // 500: 53.33 → 반올림 53 (올림이면 54)
+    // 50 × (1 − armor / (armor + 1000))를 손으로 계산한 값이다.
+    expect(damageTakenBy(1)).toBe(50) // 방어력 0
+    expect(damageTakenBy(2)).toBe(40) // 250: 정확히 40
+    expect(damageTakenBy(1, 200)).toBe(42) // 200: 41.67 → 반올림 42 (내림이면 41)
+    expect(damageTakenBy(5)).toBe(33) // 500: 33.33 → 반올림 33 (올림이면 34)
   })
 
   test('F7: Rage stops at 5c', () => {
@@ -925,7 +925,7 @@ describe('combatReducer — skills, Rage and the GCD (seam F)', () => {
 
   test('F8: a kill by skill removes the monster and moves the target on', () => {
     const state = huntWith([
-      { x: 6, y: 4, hp: 80, aggro: true },
+      { x: 6, y: 4, hp: 50, aggro: true },
       { x: 9, y: 4, hp: 100, aggro: true },
     ])
 
@@ -955,31 +955,29 @@ describe('combatReducer — skills, Rage and the GCD (seam F)', () => {
   })
 
   test('F10: the auto-attack keeps swinging during the GCD', () => {
-    // 자동공격을 켠 상태(타이머 0). 스킬을 쓰면 920, 1틱 뒤 자동공격이 40을 더 깎는다.
+    // 자동공격을 켠 상태(타이머 0). 스킬을 쓰면 950, 1틱 뒤 자동공격이 40을 더 깎는다.
     const state = { ...skillReady(), nextPlayerAttackTick: 0 }
     const cast = castFurious(state)
 
-    expect(runTicks(cast, 1).monsters[0].hp).toBe(880)
-    // 틱 21의 두 번째 자동공격까지: 스킬 80 + 자동공격 40 × 2 = 160.
-    expect(runTicks(cast, 21).monsters[0].hp).toBe(840)
+    expect(runTicks(cast, 1).monsters[0].hp).toBe(910)
+    // 틱 21의 두 번째 자동공격까지: 스킬 50 + 자동공격 40 × 2 = 130.
+    expect(runTicks(cast, 21).monsters[0].hp).toBe(870)
   })
 
   // Overhead Slam(2026-11-17 합의). 단일 대상 스펜더: 가진 분노를 정수 포인트만큼 전부 쓰고
-  // 피해는 200 × n^0.6(n = 쓴 포인트, 반올림)이다. 곡선이 오목해서 사이클당 GCD 하나의 평균
-  // 피해는 3c 부근이 가장 높다. 사거리 1칸과 GCD·큐 규칙은 Furious Thrust와 같다.
+  // 피해는 140 × 쓴 포인트다(2026-12-05). 포인트마다 같은 만큼 늘어 5c가 가장 세다. 사거리 1칸과 GCD·큐 규칙은 Furious Thrust와 같다.
   //
-  // 기댓값은 공식이 아니라 손으로 뽑은 표(1c 200, 2c 303, 3c 387, 4c 459, 5c 525)에서 가져온다.
+  // 기댓값은 공식이 아니라 손으로 뽑은 표(1c 140, 2c 280, 3c 420, 4c 560, 5c 700)에서 가져온다.
   const castSlam = (state) => combatReducer(state, { type: 'useSkill', skill: 'overheadSlam' })
   const withRage = (state, rage) => ({ ...state, rage })
 
-  test('F11: Overhead Slam spends all whole points; damage is 200, 303, 387, 459, 525 for 1c to 5c', () => {
-    // 표의 값: 200 × n^0.6 = 200, 303.15, 386.9, 459.4, 525.3 → 반올림.
+  test('F11: Overhead Slam spends all whole points; damage is 140, 280, 420, 560, 700 for 1c to 5c', () => {
     const table = [
-      { rage: 10, damage: 200 },
-      { rage: 20, damage: 303 },
-      { rage: 30, damage: 387 }, // 386.9 — 내림이면 386
-      { rage: 40, damage: 459 }, // 459.4 — 올림이면 460
-      { rage: 50, damage: 525 }, // 525.3 — 올림이면 526
+      { rage: 10, damage: 140 },
+      { rage: 20, damage: 280 },
+      { rage: 30, damage: 420 },
+      { rage: 40, damage: 560 },
+      { rage: 50, damage: 700 },
     ]
 
     for (const { rage, damage } of table) {
@@ -991,14 +989,14 @@ describe('combatReducer — skills, Rage and the GCD (seam F)', () => {
     // GCD도 쓴다: 바로 Furious Thrust를 눌러도(10틱 남음, 큐 창 밖) 버려지고, 10틱 뒤에야 나간다.
     const slammed = castSlam(withRage(skillReady(), 50))
     const early = castFurious(slammed)
-    expect(early.monsters[0].hp).toBe(475)
-    expect(castFurious(runTicks(slammed, 10)).monsters[0].hp).toBe(395)
+    expect(early.monsters[0].hp).toBe(300)
+    expect(castFurious(runTicks(slammed, 10)).monsters[0].hp).toBe(250)
   })
 
   test('F12: half a point is left behind — 2.5c spends 2c and keeps 0.5c', () => {
     const after = castSlam(withRage(skillReady(), 25))
 
-    expect(after.monsters[0].hp).toBe(1000 - 303)
+    expect(after.monsters[0].hp).toBe(1000 - 280)
     expect(after.rage).toBe(5)
   })
 
@@ -1010,7 +1008,7 @@ describe('combatReducer — skills, Rage and the GCD (seam F)', () => {
     expect(castSlam(half)).toEqual(half)
 
     // GCD를 안 썼으므로 바로 Furious Thrust가 나간다.
-    expect(castFurious(castSlam(half)).monsters[0].hp).toBe(920)
+    expect(castFurious(castSlam(half)).monsters[0].hp).toBe(950)
   })
 
   test('F14: with no target, or a target out of range, nothing happens and the Rage is kept', () => {
@@ -1021,7 +1019,7 @@ describe('combatReducer — skills, Rage and the GCD (seam F)', () => {
     expect(castSlam(farAway)).toEqual(farAway)
   })
 
-  test('F15: armor cuts the damage and it is rounded — 3c vs 250 gives 310, 1c vs 100 gives 182, 2c vs 300 gives 233', () => {
+  test('F15: armor cuts the damage and it is rounded — 3c vs 250 gives 336, 3c vs 100 gives 382, 2c vs 300 gives 215', () => {
     const damageTakenBy = (templateId, rage) => {
       const base = createInitialState(MONSTERS, [
         { packNumber: 1, monsterTemplateId: templateId, amount: 1 },
@@ -1037,10 +1035,10 @@ describe('combatReducer — skills, Rage and the GCD (seam F)', () => {
       return 1000 - castSlam(state).monsters[0].hp
     }
 
-    // 곡선 값 × (1 − armor / (armor + 1000))를 손으로 계산한 값이다.
-    expect(damageTakenBy(2, 30)).toBe(310) // 387 × 0.8 = 309.6 → 반올림 310 (내림이면 309)
-    expect(damageTakenBy(3, 10)).toBe(182) // 200 × 1000/1100 = 181.82 → 182 (내림이면 181)
-    expect(damageTakenBy(4, 20)).toBe(233) // 303 × 1000/1300 = 233.08 → 233 (올림이면 234)
+    // 스펜더 값 × (1 − armor / (armor + 1000))를 손으로 계산한 값이다.
+    expect(damageTakenBy(2, 30)).toBe(336) // 420 × 0.8 = 336
+    expect(damageTakenBy(3, 30)).toBe(382) // 420 × 1000/1100 = 381.82 → 382 (내림이면 381)
+    expect(damageTakenBy(4, 20)).toBe(215) // 280 × 1000/1300 = 215.38 → 215 (올림이면 216)
   })
 
   test('F16: the key is remembered in the last 3 ticks of the GCD and spends the Rage held when it fires', () => {
@@ -1050,22 +1048,22 @@ describe('combatReducer — skills, Rage and the GCD (seam F)', () => {
 
     // 틱 7에 눌러 기억하면 틱 10에 나간다. 틱 9까지는 안 나간다.
     const queued = castSlam(runTicks(first, 7))
-    expect(runTicks(queued, 2).monsters[0].hp).toBe(920)
+    expect(runTicks(queued, 2).monsters[0].hp).toBe(950)
     const fired = runTicks(queued, 3)
-    expect(fired.monsters[0].hp).toBe(920 - 525)
+    expect(fired.monsters[0].hp).toBe(950 - 700)
     expect(fired.rage).toBe(0)
 
-    // 기억해 둔 사이 분노가 줄었다면 누른 때가 아니라 나가는 때의 분노로 쓴다: 3c → 387.
-    expect(runTicks({ ...queued, rage: 30 }, 3).monsters[0].hp).toBe(920 - 387)
+    // 기억해 둔 사이 분노가 줄었다면 누른 때가 아니라 나가는 때의 분노로 쓴다: 3c → 420.
+    expect(runTicks({ ...queued, rage: 30 }, 3).monsters[0].hp).toBe(950 - 420)
 
     // 나갈 때 1c도 없으면 버려지고 분노는 그대로다.
     const dropped = runTicks({ ...queued, rage: 5 }, 3)
-    expect(dropped.monsters[0].hp).toBe(920)
+    expect(dropped.monsters[0].hp).toBe(950)
     expect(dropped.rage).toBe(5)
 
     // 4틱 이상 남았을 때 누른 입력은 버려진다.
     const tooEarly = castSlam(runTicks(first, 6))
-    expect(runTicks(tooEarly, 4).monsters[0].hp).toBe(920)
+    expect(runTicks(tooEarly, 4).monsters[0].hp).toBe(950)
   })
 
   test('F17: a kill by Overhead Slam removes the monster, spends the Rage and moves the target on', () => {
@@ -1085,18 +1083,18 @@ describe('combatReducer — skills, Rage and the GCD (seam F)', () => {
   })
 
   test('F18: the auto-attack keeps swinging after Overhead Slam', () => {
-    // 자동공격을 켠 상태(타이머 0). 5c 스펜더 525, 1틱 뒤 자동공격 40.
+    // 자동공격을 켠 상태(타이머 0). 5c 스펜더 700, 1틱 뒤 자동공격 40.
     const state = withRage({ ...skillReady(), nextPlayerAttackTick: 0 }, 50)
     const cast = castSlam(state)
 
-    expect(runTicks(cast, 1).monsters[0].hp).toBe(1000 - 525 - 40)
-    // 틱 21의 두 번째 자동공격까지: 스펜더 525 + 자동공격 40 × 2.
-    expect(runTicks(cast, 21).monsters[0].hp).toBe(1000 - 525 - 80)
+    expect(runTicks(cast, 1).monsters[0].hp).toBe(1000 - 700 - 40)
+    // 틱 21의 두 번째 자동공격까지: 스펜더 700 + 자동공격 40 × 2.
+    expect(runTicks(cast, 21).monsters[0].hp).toBe(1000 - 700 - 80)
   })
 
   // Brutal Swing(2026-11-17 합의). 광역 빌더: 내가 선 줄 3칸과 바라보는 쪽 앞 1줄 3칸(6칸, 2026-11-30에
   // 앞 2줄에서 바꿈)의 모든 적을 최대 5명까지 때리고, 맞힌 한 명마다 분노 0.5c(5 단위)를 만든다. 한 명당 피해는 Furious Thrust의
-  // 절반인 40(백로그: AoE 효율 0.5, 2명부터 이득)이고 방어력을 적용한다. 대상 선택은 필요 없고,
+  // 절반인 25(백로그: AoE 효율 0.5, 2명부터 이득)이고 방어력을 적용한다. 대상 선택은 필요 없고,
   // 범위가 비어도 발동해서 GCD를 쓴다(헛스윙). 범위에 5명이 넘게 있으면 선택한 대상(범위 안일 때)을
   // 먼저 넣고 나머지는 플레이어에게 가까운 순, 같으면 id가 낮은 순이다.
   //
@@ -1111,7 +1109,7 @@ describe('combatReducer — skills, Rage and the GCD (seam F)', () => {
   test('F19: Brutal Swing hits the six tiles, the player\'s own row of three and the row ahead, and nothing else', () => {
     // 안쪽 여섯 칸에 한 마리씩은 5명 상한에 걸리므로, 칸마다 따로 휘두른다.
     for (const [x, y] of SWING_AREA) {
-      expect(castSwing(swingWith([{ x, y }])).monsters[0].hp).toBe(960)
+      expect(castSwing(swingWith([{ x, y }])).monsters[0].hp).toBe(975)
     }
 
     // 바깥: 두 칸 앞(가운데·구석), 앞줄의 옆 2칸, 내 줄의 옆 2칸, 바로 뒤와 뒤 구석.
@@ -1138,7 +1136,7 @@ describe('combatReducer — skills, Rage and the GCD (seam F)', () => {
 
     for (const { facing, inside, outside } of cases) {
       const after = castSwing(swingWith([...inside, ...outside], { facing }))
-      expect(after.monsters.map((m) => m.hp)).toEqual([960, 960, 1000, 1000])
+      expect(after.monsters.map((m) => m.hp)).toEqual([975, 975, 1000, 1000])
     }
   })
 
@@ -1154,7 +1152,7 @@ describe('combatReducer — skills, Rage and the GCD (seam F)', () => {
     expect(rageAfter(2, 45)).toBe(50) // 45 + 10 = 55 → 50
   })
 
-  test('F22: armor cuts each hit and it is rounded — 250 gives 32, 100 gives 36, 300 gives 31', () => {
+  test('F22: armor cuts each hit and it is rounded — 250 gives 20, 100 gives 23, 300 gives 19', () => {
     const damageTakenBy = (templateId) => {
       const base = createInitialState(MONSTERS, [
         { packNumber: 1, monsterTemplateId: templateId, amount: 1 },
@@ -1164,11 +1162,11 @@ describe('combatReducer — skills, Rage and the GCD (seam F)', () => {
       return 1000 - castSwing(state).monsters[0].hp
     }
 
-    // 40 × (1 − armor / (armor + 1000))를 손으로 계산한 값이다(E6과 같은 표).
-    expect(damageTakenBy(1)).toBe(40) // 방어력 0
-    expect(damageTakenBy(2)).toBe(32) // 250: 정확히 32
-    expect(damageTakenBy(3)).toBe(36) // 100: 36.36 → 반올림 36 (올림이면 37)
-    expect(damageTakenBy(4)).toBe(31) // 300: 30.77 → 반올림 31 (내림이면 30)
+    // 25 × (1 − armor / (armor + 1000))를 손으로 계산한 값이다(E6과 같은 표).
+    expect(damageTakenBy(1)).toBe(25) // 방어력 0
+    expect(damageTakenBy(2)).toBe(20) // 250: 정확히 20
+    expect(damageTakenBy(3)).toBe(23) // 100: 22.73 → 반올림 23 (내림이면 22)
+    expect(damageTakenBy(4)).toBe(19) // 300: 19.23 → 반올림 19 (올림이면 20)
   })
 
   test('F23: a swing with nobody in the area still happens — no damage, no Rage, and the GCD is spent', () => {
@@ -1182,7 +1180,7 @@ describe('combatReducer — skills, Rage and the GCD (seam F)', () => {
 
     // GCD를 썼으므로 바로 Furious Thrust를 눌러도(10틱 남음) 버려지고, 10틱 뒤에 나간다.
     expect(castFurious(whiffed).monsters[0].hp).toBe(1000)
-    expect(castFurious(runTicks(whiffed, 10)).monsters[0].hp).toBe(920)
+    expect(castFurious(runTicks(whiffed, 10)).monsters[0].hp).toBe(950)
 
     // 대상도 몬스터도 없어도 발동한다.
     const empty = castSwing({ ...swingWith([]), targetId: null })
@@ -1199,10 +1197,10 @@ describe('combatReducer — skills, Rage and the GCD (seam F)', () => {
       { x: 5, y: 3 }, { x: 5, y: 5 }, { x: 6, y: 3 }, { x: 6, y: 4 }, { x: 6, y: 5 },
       { x: 5, y: 4 },
     ]
-    expect(hpsAfter(onePileOnMe, null)).toEqual([960, 960, 960, 960, 1000, 960])
+    expect(hpsAfter(onePileOnMe, null)).toEqual([975, 975, 975, 975, 1000, 975])
 
     // 빠질 뻔한 id 4를 대상으로 잡으면 대상이 먼저 들어가고, 옆 칸에서는 id 3이 빠진다.
-    expect(hpsAfter(onePileOnMe, 4)).toEqual([960, 960, 960, 1000, 960, 960])
+    expect(hpsAfter(onePileOnMe, 4)).toEqual([975, 975, 975, 1000, 975, 975])
 
     // 모든 경우에 분노는 5명 몫이다.
     expect(castSwing(swingWith(onePileOnMe)).rage).toBe(25)
@@ -1211,29 +1209,29 @@ describe('combatReducer — skills, Rage and the GCD (seam F)', () => {
   test('F25: a press in the last 3 ticks of the GCD is remembered and hits whoever is in the area when it fires', () => {
     // 두 마리: 0번(대상, 바로 앞)과 1번(범위 안). Furious Thrust로 시작해서 GCD는 틱 10까지다.
     const first = castFurious(swingWith([{ x: 6, y: 4 }, { x: 6, y: 5 }], { targetId: 0 }))
-    expect(first.monsters[0].hp).toBe(920)
+    expect(first.monsters[0].hp).toBe(950)
 
     // 틱 7에 누르면 기억했다가 틱 10에 나간다. 틱 9까지는 안 나간다.
     const queued = castSwing(runTicks(first, 7))
-    expect(runTicks(queued, 2).monsters[0].hp).toBe(920)
+    expect(runTicks(queued, 2).monsters[0].hp).toBe(950)
 
     // 기억해 둔 사이 1번이 멀리 가 버렸다면 나가는 때의 범위로 맞힌다: 0번만 맞는다.
     const moved = { ...queued, monsters: queued.monsters.map((m) => (m.id === 1 ? { ...m, x: 20 } : m)) }
     const fired = runTicks(moved, 3)
-    expect(fired.monsters.map((m) => m.hp)).toEqual([880, 1000])
+    expect(fired.monsters.map((m) => m.hp)).toEqual([925, 1000])
     expect(fired.rage).toBe(15) // Furious Thrust 1c + 0.5c
 
     // 4틱 이상 남았을 때 누른 입력은 버려진다.
     const tooEarly = castSwing(runTicks(first, 6))
-    expect(runTicks(tooEarly, 4).monsters[0].hp).toBe(920)
+    expect(runTicks(tooEarly, 4).monsters[0].hp).toBe(950)
   })
 
   test('F26: a kill by Brutal Swing removes every dead monster, counts them for Rage, and moves the target on', () => {
     // 0번(대상)과 1번이 범위 안에서 한 방에 죽는다. 2번은 범위 밖에서 쫓아오는 중이다.
     const state = swingWith(
       [
-        { x: 6, y: 4, hp: 40 },
-        { x: 6, y: 5, hp: 40 },
+        { x: 6, y: 4, hp: 25 },
+        { x: 6, y: 5, hp: 25 },
         { x: 9, y: 4 },
       ],
       { targetId: 0 },
@@ -1250,7 +1248,7 @@ describe('combatReducer — skills, Rage and the GCD (seam F)', () => {
     const targetSurvives = castSwing(
       swingWith(
         [
-          { x: 6, y: 4, hp: 40 },
+          { x: 6, y: 4, hp: 25 },
           { x: 6, y: 5 },
           { x: 12, y: 4 },
         ],
@@ -1261,7 +1259,7 @@ describe('combatReducer — skills, Rage and the GCD (seam F)', () => {
     expect(targetSurvives.targetId).toBe(2)
 
     // 대상 없이 휘둘러 죽여도 선택이 생기지는 않는다.
-    const noTarget = castSwing(swingWith([{ x: 6, y: 4, hp: 40 }, { x: 12, y: 4 }]))
+    const noTarget = castSwing(swingWith([{ x: 6, y: 4, hp: 25 }, { x: 12, y: 4 }]))
     expect(noTarget.monsters.map((m) => m.id)).toEqual([1])
     expect(noTarget.targetId).toBeNull()
   })
@@ -1279,7 +1277,7 @@ describe('combatReducer — skills, Rage and the GCD (seam F)', () => {
 
 
 // Whirling Slash(2026-11-17 합의). 채널 스펜더: 가진 정수 포인트를 전부 쓰고, 포인트당 0.7초(7틱)
-// 동안 돌면서 0.7초마다 한 번(포인트당 한 틱) 사거리 1칸 안의 모든 적에게 90(방어력 적용)을 준다.
+// 동안 돌면서 0.7초마다 한 번(포인트당 한 틱) 사거리 1칸 안의 모든 적에게 100(방어력 적용)을 준다.
 // 틱마다 그 순간의 범위를 새로 확인해서, 걸어 나가면 그 틱은 헛되고 돌아오면 이어진다. 대상도
 // 사거리 검사도 필요 없고 범위가 비어도 시작한다. 끝날 때 한 틱이라도 맞혔으면 체력 20을 회복한다.
 // 채널은 끝날 때까지 GCD를 잡고(1c는 0.7초가 아니라 GCD 1초), 그동안 이동과 평타는 막지 않는다.
@@ -1291,7 +1289,7 @@ const spinWith = (specs, { rage = 50, ...options } = {}) => ({ ...swingWith(spec
 const hpsOf = (state) => state.monsters.map((m) => m.hp)
 
 describe('combatReducer — Whirling Slash channel (seam G)', () => {
-  test('G1: 3c spends all the Rage, deals nothing at once, then 90 at ticks 7, 14 and 21 and stops', () => {
+  test('G1: 3c spends all the Rage, deals nothing at once, then 100 at ticks 7, 14 and 21 and stops', () => {
     const state = spinWith([{ x: 6, y: 4 }], { rage: 30 })
 
     const cast = castSpin(state)
@@ -1299,39 +1297,39 @@ describe('combatReducer — Whirling Slash channel (seam G)', () => {
     expect(cast.monsters[0].hp).toBe(1000)
 
     expect(runTicks(cast, 6).monsters[0].hp).toBe(1000)
-    expect(runTicks(cast, 7).monsters[0].hp).toBe(910)
-    expect(runTicks(cast, 13).monsters[0].hp).toBe(910)
-    expect(runTicks(cast, 14).monsters[0].hp).toBe(820)
-    expect(runTicks(cast, 20).monsters[0].hp).toBe(820)
-    expect(runTicks(cast, 21).monsters[0].hp).toBe(730)
+    expect(runTicks(cast, 7).monsters[0].hp).toBe(900)
+    expect(runTicks(cast, 13).monsters[0].hp).toBe(900)
+    expect(runTicks(cast, 14).monsters[0].hp).toBe(800)
+    expect(runTicks(cast, 20).monsters[0].hp).toBe(800)
+    expect(runTicks(cast, 21).monsters[0].hp).toBe(700)
     // 세 틱이 끝이다: 한참 뒤에도 더 깎이지 않는다.
-    expect(runTicks(cast, 60).monsters[0].hp).toBe(730)
+    expect(runTicks(cast, 60).monsters[0].hp).toBe(700)
   })
 
-  test('G2: one tick per point — 1c to 5c deal 90, 180, 270, 360, 450 and take 0.7 s per point', () => {
+  test('G2: one tick per point — 1c to 5c deal 100, 200, 300, 400, 500 and take 0.7 s per point', () => {
     for (let points = 1; points <= 5; points++) {
       const cast = castSpin(spinWith([{ x: 6, y: 4 }], { rage: points * 10 }))
-      expect(runTicks(cast, 60).monsters[0].hp).toBe(1000 - 90 * points)
+      expect(runTicks(cast, 60).monsters[0].hp).toBe(1000 - 100 * points)
     }
 
     // 5c는 34틱에 네 번째 틱까지, 35틱에 마지막 틱이다.
     const five = castSpin(spinWith([{ x: 6, y: 4 }], { rage: 50 }))
-    expect(runTicks(five, 34).monsters[0].hp).toBe(640)
-    expect(runTicks(five, 35).monsters[0].hp).toBe(550)
+    expect(runTicks(five, 34).monsters[0].hp).toBe(600)
+    expect(runTicks(five, 35).monsters[0].hp).toBe(500)
   })
 
   test('G3: the range is checked on every tick — a tick spent out of range is lost, and coming back resumes', () => {
     const cast = castSpin(spinWith([{ x: 6, y: 4 }], { rage: 30 }))
     const first = runTicks(cast, 7)
-    expect(first.monsters[0].hp).toBe(910)
+    expect(first.monsters[0].hp).toBe(900)
 
     // 두 번째 틱 전에 멀리(30칸) 가 있다가, 세 번째 틱 전에 돌아온다.
     const away = { ...first, monsters: first.monsters.map((m) => ({ ...m, x: 30 })) }
     const second = runTicks(away, 7)
-    expect(second.monsters[0].hp).toBe(910)
+    expect(second.monsters[0].hp).toBe(900)
 
     const back = { ...second, monsters: second.monsters.map((m) => ({ ...m, x: 6, y: 4 })) }
-    expect(runTicks(back, 7).monsters[0].hp).toBe(820) // 세 틱 중 두 틱만 맞았다
+    expect(runTicks(back, 7).monsters[0].hp).toBe(800) // 세 틱 중 두 틱만 맞았다
   })
 
   test('G4: every enemy within range 1 is hit, diagonals included, with no cap — and one at range 2 is not', () => {
@@ -1346,10 +1344,10 @@ describe('combatReducer — Whirling Slash channel (seam G)', () => {
 
     const after = runTicks(castSpin(state), 7)
 
-    expect(hpsOf(after)).toEqual([910, 910, 910, 910, 910, 910, 910, 910, 1000])
+    expect(hpsOf(after)).toEqual([900, 900, 900, 900, 900, 900, 900, 900, 1000])
   })
 
-  test('G5: armor cuts each tick and it is rounded — 250 gives 72, 100 gives 82, 300 gives 69', () => {
+  test('G5: armor cuts each tick and it is rounded — 250 gives 80, 100 gives 91, 300 gives 77', () => {
     const damageTakenBy = (templateId) => {
       const base = createInitialState(MONSTERS, [
         { packNumber: 1, monsterTemplateId: templateId, amount: 1 },
@@ -1358,11 +1356,11 @@ describe('combatReducer — Whirling Slash channel (seam G)', () => {
       return 1000 - runTicks(castSpin(state), 7).monsters[0].hp
     }
 
-    // 90 × (1 − armor / (armor + 1000))를 손으로 계산한 값이다(방어력은 E6과 같은 표).
-    expect(damageTakenBy(1)).toBe(90) // 방어력 0
-    expect(damageTakenBy(2)).toBe(72) // 250: 정확히 72
-    expect(damageTakenBy(3)).toBe(82) // 100: 81.82 → 반올림 82 (내림이면 81)
-    expect(damageTakenBy(4)).toBe(69) // 300: 69.23 → 반올림 69 (올림이면 70)
+    // 100 × (1 − armor / (armor + 1000))를 손으로 계산한 값이다(방어력은 E6과 같은 표).
+    expect(damageTakenBy(1)).toBe(100) // 방어력 0
+    expect(damageTakenBy(2)).toBe(80) // 250: 정확히 80
+    expect(damageTakenBy(3)).toBe(91) // 100: 90.91 → 반올림 91 (내림이면 90)
+    expect(damageTakenBy(4)).toBe(77) // 300: 76.92 → 반올림 77 (내림이면 76)
   })
 
   test('G6: on completion it heals 20 if any tick connected, never past full health, and not before the end', () => {
@@ -1403,44 +1401,44 @@ describe('combatReducer — Whirling Slash channel (seam G)', () => {
     // 2.5c는 2c만 쓰고 0.5c가 남는다. 틱도 두 번이다.
     const leftover = castSpin(spinWith([{ x: 6, y: 4 }], { rage: 25 }))
     expect(leftover.rage).toBe(5)
-    expect(runTicks(leftover, 40).monsters[0].hp).toBe(820)
+    expect(runTicks(leftover, 40).monsters[0].hp).toBe(800)
   })
 
   test('G8: the channel holds the GCD until it ends; a press in the last 3 ticks is remembered', () => {
     const state = spinWith([{ x: 6, y: 4 }], { rage: 50, targetId: 0 })
     const cast = castSpin(state) // 5c: 틱 35까지
 
-    // 5틱에 누른 Furious Thrust는 끝나려면 30틱이 남아 버려진다: 틱 피해(5 × 90 = 450)만 남는다.
+    // 5틱에 누른 Furious Thrust는 끝나려면 30틱이 남아 버려진다: 틱 피해(5 × 100 = 500)만 남는다.
     // (대상이 사거리 안이라 출혈도 걸린다: 45틱까지 출혈 틱 20·40의 100이 더 깎인다. 출혈은 H에서 본다.)
     const early = castFurious(runTicks(cast, 5))
-    expect(runTicks(early, 40).monsters[0].hp).toBe(450)
+    expect(runTicks(early, 40).monsters[0].hp).toBe(400)
 
-    // 틱 32(3틱 남음)에 누르면 기억했다가 마지막 틱(35) 뒤에 나간다: 34틱까지는 360, 35틱에 450 + 80.
+    // 틱 32(3틱 남음)에 누르면 기억했다가 마지막 틱(35) 뒤에 나간다: 34틱까지는 400, 35틱에 500 + 50.
     // 여기에 출혈 틱 20의 50이 더 들어가 있다.
     const queued = castFurious(runTicks(cast, 32))
-    expect(runTicks(queued, 2).monsters[0].hp).toBe(590)
+    expect(runTicks(queued, 2).monsters[0].hp).toBe(550)
     const fired = runTicks(queued, 3)
-    expect(fired.monsters[0].hp).toBe(420)
+    expect(fired.monsters[0].hp).toBe(400)
     expect(fired.rage).toBe(10)
 
     // 1c는 0.7초(7틱)가 아니라 GCD 1초(10틱)다: 틱 7에 누른 입력은 틱 10에 나간다.
     const one = castSpin(spinWith([{ x: 6, y: 4 }], { rage: 10, targetId: 0 }))
     const queuedOne = castFurious(runTicks(one, 7))
-    expect(runTicks(queuedOne, 2).monsters[0].hp).toBe(910)
-    expect(runTicks(queuedOne, 3).monsters[0].hp).toBe(830)
+    expect(runTicks(queuedOne, 2).monsters[0].hp).toBe(900)
+    expect(runTicks(queuedOne, 3).monsters[0].hp).toBe(850)
 
     // 기억해 둔 것이 또 Whirling Slash여도 앞 채널의 마지막 틱이 먼저 끝난 뒤에 시작한다(마지막 틱이
-    // 덮어써져 사라지면 안 된다). 틱 32에 분노를 2c로 채워 누르면: 틱 35에 앞 채널이 끝나며 550과
+    // 덮어써져 사라지면 안 된다). 틱 32에 분노를 2c로 채워 누르면: 틱 35에 앞 채널이 끝나며 500과
     // 회복 20, 곧바로 새 채널이 시작해 분노가 0이 되고, 틱 49에 둘째 채널(2틱)이 끝나 회복 20.
-    // 체력은 출혈 틱 20·40의 100이 더 깎여 있다: 틱 35에 500, 틱 49에 270.
+    // 체력은 출혈 틱 20·40의 100이 더 깎여 있다: 틱 35에 450, 틱 49에 200.
     const hurt = { ...state, playerHp: 500 }
     const refilled = castSpin({ ...runTicks(castSpin(hurt), 32), rage: 20 })
     const atEnd = runTicks(refilled, 3)
-    expect(atEnd.monsters[0].hp).toBe(500)
+    expect(atEnd.monsters[0].hp).toBe(450)
     expect(atEnd.playerHp).toBe(520)
     expect(atEnd.rage).toBe(0)
     const secondDone = runTicks(refilled, 17)
-    expect(secondDone.monsters[0].hp).toBe(270)
+    expect(secondDone.monsters[0].hp).toBe(200)
     expect(secondDone.playerHp).toBe(540)
   })
 
@@ -1452,12 +1450,12 @@ describe('combatReducer — Whirling Slash channel (seam G)', () => {
     // 누르자마자 한 걸음(y 3), 틱 4에 두 걸음째(y 2). 첫 틱(7)은 걸으면서도 맞는다.
     const after7 = runTicks(walking, 7)
     expect(after7.player.y).toBe(2)
-    expect(after7.monsters[0].hp).toBe(910)
+    expect(after7.monsters[0].hp).toBe(900)
 
-    // 걷는 중에 누른 Furious Thrust(틱 10, 11틱 남음)는 버려진다: 끝까지 틱 피해 270만 들어가고, 걸어서
+    // 걷는 중에 누른 Furious Thrust(틱 10, 11틱 남음)는 버려진다: 끝까지 틱 피해 300만 들어가고, 걸어서
     // 멀어져도 출혈은 돌아 틱 20의 50이 더 깎인다.
     const pressed = castFurious(runTicks(walking, 10))
-    expect(runTicks(pressed, 11).monsters[0].hp).toBe(680)
+    expect(runTicks(pressed, 11).monsters[0].hp).toBe(650)
   })
 
   test('G10: an enemy killed by a tick is removed, and the target moves on only if the target died', () => {
@@ -1496,21 +1494,21 @@ describe('combatReducer — Whirling Slash channel (seam G)', () => {
   })
 
   test('G12: the auto-attack keeps swinging while the channel runs', () => {
-    // 자동공격을 켠 상태(타이머 0). 틱 1에 평타 40, 틱 21에 다시 40, 채널 틱은 7·14·21에 90씩.
+    // 자동공격을 켠 상태(타이머 0). 틱 1에 평타 40, 틱 21에 다시 40, 채널 틱은 7·14·21에 100씩.
     const state = { ...spinWith([{ x: 6, y: 4 }], { rage: 50, targetId: 0 }), nextPlayerAttackTick: 0 }
     const cast = castSpin(state)
 
     expect(runTicks(cast, 1).monsters[0].hp).toBe(960)
-    expect(runTicks(cast, 21).monsters[0].hp).toBe(1000 - 80 - 270 - 50) // 마지막 50은 출혈 틱 20
+    expect(runTicks(cast, 21).monsters[0].hp).toBe(1000 - 80 - 300 - 50) // 마지막 50은 출혈 틱 20
 
     // 같은 틱(7)에 채널 틱과 평타가 겹치면 채널 틱이 먼저다. 0번(대상, hp 40)이 채널 틱에 죽고
-    // 대상이 1번으로 넘어가서, 평타는 1번을 때린다: 채널 90 + 평타 40 = 870. (평타가 먼저였다면
-    // 0번을 죽이고, 채널 틱은 1번만 때려서 910이 된다.)
+    // 대상이 1번으로 넘어가서, 평타는 1번을 때린다: 채널 100 + 평타 40 = 860. (평타가 먼저였다면
+    // 0번을 죽이고, 채널 틱은 1번만 때려서 900이 된다.)
     const sameTick = {
       ...spinWith([{ x: 6, y: 4, hp: 40 }, { x: 6, y: 3 }], { rage: 10, targetId: 0 }),
       nextPlayerAttackTick: 7,
     }
-    expect(runTicks(castSpin(sameTick), 7).monsters.map((m) => m.hp)).toEqual([870])
+    expect(runTicks(castSpin(sameTick), 7).monsters.map((m) => m.hp)).toEqual([860])
   })
 })
 
@@ -1521,7 +1519,7 @@ describe('combatReducer — Whirling Slash channel (seam G)', () => {
 // 30%), 다음 틱 시각은 그대로. 부분 틱은 없다(틱은 다음 틱 시각이 만료 이전일 때만 나간다). 사거리는
 // 거는 순간에만 본다. 출혈은 몬스터 객체의 bleed 필드에 { endTick, nextTickTick }로 든다.
 //
-// 아래 1c 기준의 숫자는 누른 틱이 0이고, 1c 채널(틱 7에 90)이 끼어 있다: 출혈 틱은 20·40·60.
+// 아래 1c 기준의 숫자는 누른 틱이 0이고, 1c 채널(틱 7에 100)이 끼어 있다: 출혈 틱은 20·40·60.
 const castBleed = (specs, rage, options = {}) => castSpin(spinWith(specs, { rage, targetId: 0, ...options }))
 
 describe('combatReducer — Whirling Slash bleed (seam H)', () => {
@@ -1543,29 +1541,29 @@ describe('combatReducer — Whirling Slash bleed (seam H)', () => {
   test('H3: it hits for 50 every 20 ticks, the last tick lands on the end, and then the bleed is gone', () => {
     const cast = castBleed([{ x: 6, y: 4 }], 10)
 
-    // 채널 틱 90이 틱 7에 먼저 들어가 있다.
-    expect(runTicks(cast, 19).monsters[0].hp).toBe(910)
-    expect(runTicks(cast, 20).monsters[0].hp).toBe(860)
-    expect(runTicks(cast, 39).monsters[0].hp).toBe(860)
-    expect(runTicks(cast, 40).monsters[0].hp).toBe(810)
-    expect(runTicks(cast, 59).monsters[0].hp).toBe(810)
+    // 채널 틱 100이 틱 7에 먼저 들어가 있다.
+    expect(runTicks(cast, 19).monsters[0].hp).toBe(900)
+    expect(runTicks(cast, 20).monsters[0].hp).toBe(850)
+    expect(runTicks(cast, 39).monsters[0].hp).toBe(850)
+    expect(runTicks(cast, 40).monsters[0].hp).toBe(800)
+    expect(runTicks(cast, 59).monsters[0].hp).toBe(800)
 
     // 마지막 틱(60)이 만료 시각에 나가고, 그 뒤에는 출혈이 없다.
     const done = runTicks(cast, 60)
-    expect(done.monsters[0].hp).toBe(760)
+    expect(done.monsters[0].hp).toBe(750)
     expect(done.monsters[0].bleed).toBeNull()
-    expect(runTicks(cast, 200).monsters[0].hp).toBe(760)
+    expect(runTicks(cast, 200).monsters[0].hp).toBe(750)
 
-    // 5c: 채널 450 + 출혈 7틱 350.
+    // 5c: 채널 500 + 출혈 7틱 350.
     const five = castBleed([{ x: 6, y: 4 }], 50)
-    expect(runTicks(five, 200).monsters[0].hp).toBe(200)
+    expect(runTicks(five, 200).monsters[0].hp).toBe(150)
   })
 
   test('H4: the bleed ignores armor, while the channel tick next to it does not', () => {
-    // 방어력 500: 채널 틱은 90 × (1 − 500/1500) = 60이고, 출혈은 방어력과 무관하게 50 × 3.
+    // 방어력 500: 채널 틱은 100 × (1 − 500/1500) = 66.67 → 67이고, 출혈은 방어력과 무관하게 50 × 3.
     const cast = castBleed([{ x: 6, y: 4, armor: 500 }], 10)
 
-    expect(runTicks(cast, 60).monsters[0].hp).toBe(1000 - 60 - 150)
+    expect(runTicks(cast, 60).monsters[0].hp).toBe(1000 - 67 - 150)
   })
 
   test('H5: only the selected target is bled, even if others stand in range', () => {
@@ -1573,8 +1571,8 @@ describe('combatReducer — Whirling Slash bleed (seam H)', () => {
 
     expect(cast.monsters[0].bleed).toEqual({ endTick: 60, nextTickTick: 20 })
     expect(cast.monsters[1].bleed).toBeNull()
-    // 둘 다 채널 틱 90은 맞고, 출혈은 선택한 쪽만 맞는다.
-    expect(hpsOf(runTicks(cast, 60))).toEqual([760, 910])
+    // 둘 다 채널 틱 100은 맞고, 출혈은 선택한 쪽만 맞는다.
+    expect(hpsOf(runTicks(cast, 60))).toEqual([750, 900])
   })
 
   test('H6: with no target, or a target out of range, nothing is bled and the channel still runs', () => {
@@ -1582,7 +1580,7 @@ describe('combatReducer — Whirling Slash bleed (seam H)', () => {
     const noTarget = castBleed([{ x: 6, y: 4 }], 10, { targetId: null })
     expect(noTarget.monsters[0].bleed).toBeNull()
     expect(noTarget.rage).toBe(0)
-    expect(runTicks(noTarget, 60).monsters[0].hp).toBe(910)
+    expect(runTicks(noTarget, 60).monsters[0].hp).toBe(900)
 
     // 대상이 사거리 밖이다: 거리 4, 그리고 사거리 바로 밖인 거리 2.
     const far = castBleed([{ x: 9, y: 4 }], 10)
@@ -1593,14 +1591,14 @@ describe('combatReducer — Whirling Slash bleed (seam H)', () => {
     // 사거리 안에 다른 적이 있어도 선택한 대상이 멀면 아무도 출혈이 아니다.
     const other = castBleed([{ x: 6, y: 4 }, { x: 9, y: 4 }], 10, { targetId: 1 })
     expect(other.monsters.map((m) => m.bleed)).toEqual([null, null])
-    expect(hpsOf(runTicks(other, 60))).toEqual([910, 1000])
+    expect(hpsOf(runTicks(other, 60))).toEqual([900, 1000])
   })
 
   test('H7: once applied, the bleed keeps ticking after the target leaves the range', () => {
     const cast = castBleed([{ x: 6, y: 4 }], 10)
     const away = { ...cast, monsters: cast.monsters.map((m) => ({ ...m, x: 30 })) }
 
-    // 채널 틱은 헛되고(90 없음), 출혈 3틱 150만 들어간다.
+    // 채널 틱은 헛되고(100 없음), 출혈 3틱 150만 들어간다.
     expect(runTicks(away, 59).monsters[0].bleed).not.toBeNull()
     expect(runTicks(away, 60).monsters[0].hp).toBe(850)
   })
@@ -1612,8 +1610,8 @@ describe('combatReducer — Whirling Slash bleed (seam H)', () => {
     // 새 만료 = 45 + 60 + 15. 다음 틱 시각은 첫 출혈의 60 그대로다(새로 45 + 20이 아니다).
     expect(refreshed.monsters[0].bleed).toEqual({ endTick: 120, nextTickTick: 60 })
 
-    // 틱 60·80·100·120 네 번이 더 나간다: 채널 90 두 번과 출혈 6틱 300을 뺀 520.
-    expect(runTicks(refreshed, 200).monsters[0].hp).toBe(520)
+    // 틱 60·80·100·120 네 번이 더 나간다: 채널 100 두 번과 출혈 6틱 300을 뺀 500.
+    expect(runTicks(refreshed, 200).monsters[0].hp).toBe(500)
   })
 
   test('H9: refreshing earlier carries only 30% of the new duration, and there is no partial tick', () => {
@@ -1623,17 +1621,17 @@ describe('combatReducer — Whirling Slash bleed (seam H)', () => {
     expect(castSpin({ ...first, rage: 50 }).monsters[0].bleed).toEqual({ endTick: 222, nextTickTick: 60 })
 
     // 1c로 다시 걸면 6초의 30% = 18틱: 40 + 60 + 18 = 118. 다음 틱이 60·80·100이고 120은 만료(118)
-    // 뒤라서 나가지 않는다: 채널 450 + 90, 출혈 5틱 250을 뺀 210. 부분 틱이 있다면 더 깎인다.
+    // 뒤라서 나가지 않는다: 채널 500 + 100, 출혈 5틱 250을 뺀 150. 부분 틱이 있다면 더 깎인다.
     const short = castSpin({ ...first, rage: 10 })
     expect(short.monsters[0].bleed).toEqual({ endTick: 118, nextTickTick: 60 })
     const done = runTicks(short, 200)
-    expect(done.monsters[0].hp).toBe(210)
+    expect(done.monsters[0].hp).toBe(150)
     expect(done.monsters[0].bleed).toBeNull()
   })
 
   test('H10: a monster killed by a bleed tick is removed, and the target moves on if it was the target', () => {
     // 0번(대상)은 채널 틱(7)에 hp 50이 되고, 출혈 틱(20)에 정확히 0이 되어 죽는다(0도 죽음이다).
-    const cast = castBleed([{ x: 6, y: 4, hp: 140 }, { x: 6, y: 3 }], 10)
+    const cast = castBleed([{ x: 6, y: 4, hp: 150 }, { x: 6, y: 3 }], 10)
 
     expect(runTicks(cast, 19).monsters.map((m) => m.id)).toEqual([0, 1])
     const dead = runTicks(cast, 20)
@@ -1642,7 +1640,7 @@ describe('combatReducer — Whirling Slash bleed (seam H)', () => {
   })
 
   test('H11: on a tick where the channel and a bleed both land, the channel comes first', () => {
-    // 틱 7에 채널과 출혈이 겹치고, hp 40인 적은 채널 틱(90)에 죽는다. 채널이 먼저면 한 틱이 맞았으니
+    // 틱 7에 채널과 출혈이 겹치고, hp 40인 적은 채널 틱(100)에 죽는다. 채널이 먼저면 한 틱이 맞았으니
     // 끝날 때 회복(20)이 나가고, 출혈이 먼저면 적이 먼저 죽어 채널이 아무도 못 맞혀 회복이 없다.
     const state = {
       ...spinWith([{ x: 6, y: 4, hp: 40, bleed: { endTick: 100, nextTickTick: 7 } }], { rage: 10 }),
@@ -1784,7 +1782,7 @@ describe('combatReducer — combat events (seam I)', () => {
 
     expect(cast.events).toEqual([
       { seq: 0, type: 'cast', source: 'player', ability: 'furiousThrust' },
-      { seq: 1, type: 'damage', source: 'player', target: 0, ability: 'furiousThrust', amount: 80, crit: false },
+      { seq: 1, type: 'damage', source: 'player', target: 0, ability: 'furiousThrust', amount: 50, crit: false },
     ])
 
     // 틱이 아닌 다른 입력(걷기 시작)으로는 비지 않는다. 화면이 그리기 전에 지워지면 안 되기 때문이다.
@@ -1811,8 +1809,8 @@ describe('combatReducer — combat events (seam I)', () => {
   test('I7: Brutal Swing and each Whirling Slash tick record one damage event per enemy hit', () => {
     expect(eventsOf(castSwing(swingWith([{ x: 6, y: 4 }, { x: 6, y: 5 }])))).toEqual([
       { type: 'cast', source: 'player', ability: 'brutalSwing' },
-      { type: 'damage', source: 'player', target: 0, ability: 'brutalSwing', amount: 40, crit: false },
-      { type: 'damage', source: 'player', target: 1, ability: 'brutalSwing', amount: 40, crit: false },
+      { type: 'damage', source: 'player', target: 0, ability: 'brutalSwing', amount: 25, crit: false },
+      { type: 'damage', source: 'player', target: 1, ability: 'brutalSwing', amount: 25, crit: false },
     ])
 
     // 1c 채널: 누를 때는 cast만, 틱 7에 범위 안의 두 명이 한 번씩 맞는다. 체력이 꽉 차 있어서 회복
@@ -1820,17 +1818,17 @@ describe('combatReducer — combat events (seam I)', () => {
     const spin = castSpin(spinWith([{ x: 6, y: 4 }, { x: 4, y: 4 }], { rage: 10 }))
     expect(eventsOf(spin)).toEqual([{ type: 'cast', source: 'player', ability: 'whirlingSlash' }])
     expect(eventsOf(runTicks(spin, 7))).toEqual([
-      { type: 'damage', source: 'player', target: 0, ability: 'whirlingSlash', amount: 90, crit: false },
-      { type: 'damage', source: 'player', target: 1, ability: 'whirlingSlash', amount: 90, crit: false },
+      { type: 'damage', source: 'player', target: 0, ability: 'whirlingSlash', amount: 100, crit: false },
+      { type: 'damage', source: 'player', target: 1, ability: 'whirlingSlash', amount: 100, crit: false },
     ])
   })
 
   test('I8: a bleed tick records damage from the player with the ability bleed, ignoring armor', () => {
-    // 방어력 250: 채널 틱(틱 7)은 72, 출혈 틱(틱 20)은 방어력을 무시해 50 그대로다.
+    // 방어력 250: 채널 틱(틱 7)은 80, 출혈 틱(틱 20)은 방어력을 무시해 50 그대로다.
     const cast = castBleed([{ x: 6, y: 4, armor: 250 }], 10)
 
     expect(eventsOf(runTicks(cast, 7))).toEqual([
-      { type: 'damage', source: 'player', target: 0, ability: 'whirlingSlash', amount: 72, crit: false },
+      { type: 'damage', source: 'player', target: 0, ability: 'whirlingSlash', amount: 80, crit: false },
     ])
     expect(eventsOf(runTicks(cast, 20))).toEqual([
       { type: 'damage', source: 'player', target: 0, ability: 'bleed', amount: 50, crit: false },
@@ -1838,15 +1836,15 @@ describe('combatReducer — combat events (seam I)', () => {
   })
 
   test('I9: a kill records death right after the damage, whether by a hit or by a bleed', () => {
-    // hp 50에 80이 들어가도 amount는 80이다(남은 hp를 넘는 초과 피해는 따로 적지 않는다).
-    expect(eventsOf(castFurious(swingWith([{ x: 6, y: 4, hp: 50 }], { targetId: 0 })))).toEqual([
+    // hp 30에 50이 들어가도 amount는 50이다(남은 hp를 넘는 초과 피해는 따로 적지 않는다).
+    expect(eventsOf(castFurious(swingWith([{ x: 6, y: 4, hp: 30 }], { targetId: 0 })))).toEqual([
       { type: 'cast', source: 'player', ability: 'furiousThrust' },
-      { type: 'damage', source: 'player', target: 0, ability: 'furiousThrust', amount: 80, crit: false },
+      { type: 'damage', source: 'player', target: 0, ability: 'furiousThrust', amount: 50, crit: false },
       { type: 'death', target: 0 },
     ])
 
     // H10과 같은 배치: 채널 틱(7)에 hp 50이 되고 출혈 틱(20)에 죽는다.
-    const bled = castBleed([{ x: 6, y: 4, hp: 140 }, { x: 6, y: 3 }], 10)
+    const bled = castBleed([{ x: 6, y: 4, hp: 150 }, { x: 6, y: 3 }], 10)
     expect(eventsOf(runTicks(bled, 20))).toEqual([
       { type: 'damage', source: 'player', target: 0, ability: 'bleed', amount: 50, crit: false },
       { type: 'death', target: 0 },
@@ -1859,7 +1857,7 @@ describe('combatReducer — combat events (seam I)', () => {
 
     // 1c 채널은 틱 7에 맞히고 바로 끝난다. 회복 사건은 그 틱의 피해 사건 뒤에 온다.
     expect(eventsOf(runTicks(hurt(500), 7))).toEqual([
-      { type: 'damage', source: 'player', target: 0, ability: 'whirlingSlash', amount: 90, crit: false },
+      { type: 'damage', source: 'player', target: 0, ability: 'whirlingSlash', amount: 100, crit: false },
       { type: 'heal', source: 'player', target: 'player', ability: 'whirlingSlash', amount: 20 },
     ])
     // 1990에서는 최대 체력까지 10만 오른다.
@@ -1888,7 +1886,7 @@ describe('combatReducer — combat events (seam I)', () => {
 
     expect(runTicks(queued, 2).events).toEqual([
       { seq: 2, type: 'cast', source: 'player', ability: 'furiousThrust' },
-      { seq: 3, type: 'damage', source: 'player', target: 0, ability: 'furiousThrust', amount: 80, crit: false },
+      { seq: 3, type: 'damage', source: 'player', target: 0, ability: 'furiousThrust', amount: 50, crit: false },
     ])
   })
 })
@@ -1940,8 +1938,8 @@ describe('combatReducer — dungeon clear (seam J)', () => {
   })
 
   test('J4: a skill key that kills the last monster clears the run at once, with no tick', () => {
-    // Furious Thrust 80, 방어력 0. 틱을 흘리지 않고 키만 누른다.
-    const after = castFurious(skillReady(80))
+    // Furious Thrust 50, 방어력 0. 틱을 흘리지 않고 키만 누른다.
+    const after = castFurious(skillReady(50))
 
     expect(after.tick).toBe(0)
     expect(after.monsters).toHaveLength(0)
@@ -1949,7 +1947,7 @@ describe('combatReducer — dungeon clear (seam J)', () => {
   })
 
   test('J5: once cleared, a tick, moving, selecting and a skill all return the same object', () => {
-    const cleared = castFurious(skillReady(80))
+    const cleared = castFurious(skillReady(50))
 
     // 같은 객체를 그대로 돌려받아야 한다(아무 일도 일어나지 않았다는 뜻, D6과 같은 모양).
     expect(combatReducer(cleared, { type: 'tick' })).toBe(cleared)
@@ -2065,16 +2063,16 @@ describe('combatReducer — cooldowns: Market Price Rage and Tilling (seam L)', 
     expect(useMarketPrice({ ...after, tick: 600 }).marketPriceRage).toEqual({ endTick: 750, readyTick: 1200 })
   })
 
-  test('L3: while Market Price Rage is on, the auto-attack hits 48 and Furious Thrust 96; with 250 armor, 77', () => {
+  test('L3: while Market Price Rage is on, the auto-attack hits 48 and Furious Thrust 60; with 250 armor, 48', () => {
     const buffed = useMarketPrice(skillReady())
-    expect(castFurious(buffed).monsters[0].hp).toBe(904)
+    expect(castFurious(buffed).monsters[0].hp).toBe(940)
 
     const swinging = { ...buffed, nextPlayerAttackTick: 0 }
     expect(runTicks(swinging, 1).monsters[0].hp).toBe(952)
 
-    // 80 × 1.2 × 0.8 = 76.8 → 77
+    // 50 × 1.2 × 0.8 = 48
     const armored = { ...buffed, monsters: buffed.monsters.map((m) => ({ ...m, armor: 250 })) }
-    expect(castFurious(armored).monsters[0].hp).toBe(923)
+    expect(castFurious(armored).monsters[0].hp).toBe(952)
   })
 
   test('L4: a bleed tick while Market Price Rage is on deals 60; after it ends, the same bleed deals 50', () => {
@@ -2093,8 +2091,8 @@ describe('combatReducer — cooldowns: Market Price Rage and Tilling (seam L)', 
   test('L5: damage landing on the tick the buff ends is not boosted', () => {
     const buffed = useMarketPrice(skillReady())
 
-    expect(castFurious({ ...buffed, tick: 149 }).monsters[0].hp).toBe(904)
-    expect(castFurious({ ...buffed, tick: 150 }).monsters[0].hp).toBe(920)
+    expect(castFurious({ ...buffed, tick: 149 }).monsters[0].hp).toBe(940)
+    expect(castFurious({ ...buffed, tick: 150 }).monsters[0].hp).toBe(950)
   })
 
   test('L6: Tilling fixes a rift on the player\'s tile for 150 ticks with a 300-tick cooldown, without the GCD', () => {
@@ -2110,11 +2108,11 @@ describe('combatReducer — cooldowns: Market Price Rage and Tilling (seam L)', 
   test('L7: only a monster inside the rift takes 10% more; the rift stays when the player walks off', () => {
     // 균열은 (9, 4) 주변 1칸. 몬스터는 (10, 4)라 안에 있다.
     const tilled = useTilling(skillReady())
-    expect(castFurious(tilled).monsters[0].hp).toBe(912)
+    expect(castFurious(tilled).monsters[0].hp).toBe(945)
 
     // 플레이어가 (11, 4)로 옮겨도 균열은 그대로라 몬스터는 여전히 안이다.
     const walkedOff = { ...tilled, player: { x: 11, y: 4, facing: 'left' } }
-    expect(castFurious(walkedOff).monsters[0].hp).toBe(912)
+    expect(castFurious(walkedOff).monsters[0].hp).toBe(945)
 
     // 몬스터가 (11, 4)로 나가면(균열 중심에서 2칸) 배율이 없다.
     const outside = {
@@ -2122,10 +2120,10 @@ describe('combatReducer — cooldowns: Market Price Rage and Tilling (seam L)', 
       player: { x: 12, y: 4, facing: 'left' },
       monsters: tilled.monsters.map((m) => ({ ...m, x: 11, y: 4 })),
     }
-    expect(castFurious(outside).monsters[0].hp).toBe(920)
+    expect(castFurious(outside).monsters[0].hp).toBe(950)
 
     // 균열이 끝난 틱(150)부터는 같은 칸이어도 배율이 없다.
-    expect(castFurious({ ...tilled, tick: 150 }).monsters[0].hp).toBe(920)
+    expect(castFurious({ ...tilled, tick: 150 }).monsters[0].hp).toBe(950)
   })
 
   test('L8: Brutal Swing, a channel tick and a bleed tick each check the rift per monster', () => {
@@ -2136,21 +2134,26 @@ describe('combatReducer — cooldowns: Market Price Rage and Tilling (seam L)', 
 
     const swing = rifted(swingWith(layout, { facing: 'left', targetId: 0 }))
     const swung = combatReducer(swing, { type: 'useSkill', skill: 'brutalSwing' })
-    expect(hpsOf(swung)).toEqual([956, 960])
+    expect(hpsOf(swung)).toEqual([972, 975])
 
-    // 1c 채널: 틱 7에 한 번 돈다(A 99, B 90). 대상 A에게 걸린 출혈은 틱 20에 55.
+    // 1c 채널: 틱 7에 한 번 돈다(A 110, B 100). 대상 A에게 걸린 출혈은 틱 20에 55.
     const spin = castSpin(rifted(spinWith(layout, { facing: 'left', targetId: 0, rage: 10 })))
-    expect(hpsOf(runTicks(spin, 7))).toEqual([901, 910])
-    expect(hpsOf(runTicks(spin, 20))).toEqual([846, 910])
+    expect(hpsOf(runTicks(spin, 7))).toEqual([890, 900])
+    expect(hpsOf(runTicks(spin, 20))).toEqual([835, 900])
   })
 
-  test('L9: with both on, the multipliers multiply: 106, or 84 through 250 armor', () => {
+  test('L9: with both on, the multipliers multiply: 66, or 53 through 250 armor, rounded once', () => {
     const both = useTilling(useMarketPrice(skillReady()))
-    expect(castFurious(both).monsters[0].hp).toBe(894)
+    expect(castFurious(both).monsters[0].hp).toBe(934)
 
-    // 반올림을 배율 뒤에 한 번 더 하면 106 × 0.8 = 84.8 → 85가 된다. 마지막에 한 번만 해야 84.
+    // 66 × 0.8 = 52.8 → 53.
     const armored = { ...both, monsters: both.monsters.map((m) => ({ ...m, armor: 250 })) }
-    expect(castFurious(armored).monsters[0].hp).toBe(916)
+    expect(castFurious(armored).monsters[0].hp).toBe(947)
+
+    // 반올림은 마지막에 한 번만이다. 공격력 11이면 55 × 1.32 = 72.6이고, 방어력 500에서 72.6 × 2/3 = 48.4 → 48.
+    // 배율 뒤에 한 번 더 반올림하면 73 × 2/3 = 48.67 → 49가 된다.
+    const once = { ...both, playerAttackPower: 11, monsters: both.monsters.map((m) => ({ ...m, armor: 500 })) }
+    expect(castFurious(once).monsters[0].hp).toBe(952)
   })
 
   test('L10: each cooldown records a cast; one pressed on cooldown records nothing', () => {
@@ -2167,7 +2170,7 @@ describe('combatReducer — cooldowns: Market Price Rage and Tilling (seam L)', 
 
 // 겹침·통과·자동 회전·Tab(2026-11-30 합의). 몬스터끼리도 플레이어도 서로 막지 않고, Brutal Swing은
 // 선택한 대상 쪽으로 돌면서 내 칸의 적도 맞힌다. 플레이어는 (5, 4)에 서고 시작 방향은 오른쪽이다.
-// 피해는 방어력 0인 쥐 기준 40이다.
+// Brutal Swing의 피해는 방어력 0인 쥐 기준 25다.
 describe('combatReducer — sharing tiles, auto-facing and Tab (seam M)', () => {
   test('M1: the player walks straight through a monster and out the other side', () => {
     // 몬스터 (6, 4). 오른쪽으로 두 걸음이면 (7, 4)이고, 몬스터는 플레이어와 거리 1이라 제자리다.
@@ -2207,12 +2210,12 @@ describe('combatReducer — sharing tiles, auto-facing and Tab (seam M)', () => 
   })
 
   test('M4: a whole pile is hit by the channel with no cap', () => {
-    // 여섯 마리가 (6, 4) 한 칸에 겹친다. 1c 채널의 틱 하나(90)가 모두를 맞힌다.
+    // 여섯 마리가 (6, 4) 한 칸에 겹친다. 1c 채널의 틱 하나(100)가 모두를 맞힌다.
     const pile = Array.from({ length: 6 }, () => ({ x: 6, y: 4 }))
 
     const after = runTicks(castSpin(spinWith(pile, { rage: 10 })), 7)
 
-    expect(hpsOf(after)).toEqual([910, 910, 910, 910, 910, 910])
+    expect(hpsOf(after)).toEqual([900, 900, 900, 900, 900, 900])
   })
 
   test('M5: Brutal Swing keeps its cap of five on a pile, target first, then the lower ids', () => {
@@ -2221,12 +2224,12 @@ describe('combatReducer — sharing tiles, auto-facing and Tab (seam M)', () => 
 
     const after = castSwing(swingWith(pile, { targetId: 6 }))
 
-    expect(hpsOf(after)).toEqual([960, 960, 960, 960, 1000, 1000, 960])
+    expect(hpsOf(after)).toEqual([975, 975, 975, 975, 1000, 1000, 975])
   })
 
   test('M6: Brutal Swing hits a monster on the player\'s own tile, whichever way the player faces', () => {
     for (const facing of ['up', 'down', 'left', 'right']) {
-      expect(hpsOf(castSwing(swingWith([{ x: 5, y: 4 }], { facing })))).toEqual([960])
+      expect(hpsOf(castSwing(swingWith([{ x: 5, y: 4 }], { facing })))).toEqual([975])
     }
   })
 
@@ -2241,7 +2244,7 @@ describe('combatReducer — sharing tiles, auto-facing and Tab (seam M)', () => 
     for (const { target: [x, y], from, to } of cases) {
       const after = castSwing(swingWith([{ x, y }], { targetId: 0, facing: from }))
       expect(after.player).toEqual({ x: 5, y: 4, facing: to })
-      expect(hpsOf(after)).toEqual([960])
+      expect(hpsOf(after)).toEqual([975])
     }
   })
 
@@ -2261,7 +2264,7 @@ describe('combatReducer — sharing tiles, auto-facing and Tab (seam M)', () => 
     // 내 줄의 옆 칸도 범위 안이라 돌지 않는다. 돌면 앞쪽에 모인 몬스터를 놓친다.
     const beside = castSwing(swingWith([{ x: 5, y: 3 }, { x: 6, y: 4 }], { targetId: 0 }))
     expect(beside.player.facing).toBe('right')
-    expect(hpsOf(beside)).toEqual([960, 960])
+    expect(hpsOf(beside)).toEqual([975, 975])
   })
 
   test('M10: with no target the swing keeps its direction, and other skills never turn the player', () => {
@@ -2369,7 +2372,7 @@ describe('combatReducer — spreading out (seam N)', () => {
 
   test('N8: spreading keeps every monster of a side pile inside Brutal Swing', () => {
     const after = castSwing({ ...runTicks(pileAt(5, 6, 4), 8), targetId: 0, gcdReadyTick: 0 })
-    expect(hpsOf(after)).toEqual([960, 960, 960, 960, 960])
+    expect(hpsOf(after)).toEqual([975, 975, 975, 975, 975])
   })
 
   test('N9: the more crowded neighbor loses — each step goes to the emptier side', () => {
@@ -2569,7 +2572,7 @@ describe('combatReducer — the boss is three tiles wide (seam P)', () => {
       const state = bossAt(20, 4, player)
       return castFurious({ ...state, targetId: state.monsters[0].id }).monsters[0].hp
     }
-    expect(hit({ x: 22, y: 4 })).toBe(2336)
+    expect(hit({ x: 22, y: 4 })).toBe(2360)
     expect(hit({ x: 23, y: 4 })).toBe(2400)
 
     expect(runTicks(bossAt(20, 4, { x: 24, y: 4 }), 40).monsters[0]).toMatchObject({ x: 22, y: 4 })
@@ -2578,7 +2581,7 @@ describe('combatReducer — the boss is three tiles wide (seam P)', () => {
   test('R2: area skills reach its edge tiles, once each', () => {
     // 앞 한 줄(x 6)에 보스의 왼쪽 가장자리가 걸리면 맞고, 한 칸 더 멀면 안 맞는다.
     const swing = (x) => castSwing(bossAt(x, 4, { x: 5, y: 4 }))
-    expect(swing(7).monsters[0].hp).toBe(2368)
+    expect(swing(7).monsters[0].hp).toBe(2380)
     expect(swing(7).rage).toBe(5)
     expect(swing(8).monsters[0].hp).toBe(2400)
 
@@ -2586,13 +2589,13 @@ describe('combatReducer — the boss is three tiles wide (seam P)', () => {
     const facingUp = bossAt(7, 3, { x: 5, y: 4, facing: 'up' })
     expect(castSwing({ ...facingUp, targetId: facingUp.monsters[0].id }).player.facing).toBe('up')
 
-    // 균열(x 4~6)에 가장자리만 걸쳐도 받는 피해가 10% 는다: 80 × 1.1 × 0.8 = 70.4.
+    // 균열(x 4~6)에 가장자리만 걸쳐도 받는 피해가 10% 는다: 50 × 1.1 × 0.8 = 44.
     const rift = useTilling(bossAt(7, 4, { x: 5, y: 4 }))
-    expect(castFurious({ ...rift, targetId: rift.monsters[0].id }).monsters[0].hp).toBe(2330)
+    expect(castFurious({ ...rift, targetId: rift.monsters[0].id }).monsters[0].hp).toBe(2356)
 
-    // 회전베기 한 틱: 90 × 0.8 = 72.
+    // 회전베기 한 틱: 100 × 0.8 = 80.
     const spin = castSpin({ ...bossAt(7, 4, { x: 5, y: 4 }), rage: 10 })
-    expect(runTicks(spin, 7).monsters[0].hp).toBe(2328)
+    expect(runTicks(spin, 7).monsters[0].hp).toBe(2320)
   })
 })
 
@@ -2702,23 +2705,23 @@ describe('gear stats in combat (Q)', () => {
     const auto = { ...withAttackPower(huntingOne(1000, 9, 4), 20), nextPlayerAttackTick: 0 }
     expect(runTicks(auto, 1).monsters[0].hp).toBe(920)
 
-    // Furious Thrust 8 × 20 = 160.
-    expect(castFurious(withAttackPower(skillReady(), 20)).monsters[0].hp).toBe(840)
+    // Furious Thrust 5 × 20 = 100.
+    expect(castFurious(withAttackPower(skillReady(), 20)).monsters[0].hp).toBe(900)
 
-    // Overhead Slam 1c: 20 × 20 × 1^0.6 = 400.
+    // Overhead Slam 1c: 14 × 1 × 20 = 280.
     const slam = { ...withAttackPower(skillReady(), 20), rage: 10 }
-    expect(combatReducer(slam, { type: 'useSkill', skill: 'overheadSlam' }).monsters[0].hp).toBe(600)
+    expect(combatReducer(slam, { type: 'useSkill', skill: 'overheadSlam' }).monsters[0].hp).toBe(720)
 
-    // Brutal Swing 4 × 20 = 80, 앞 칸의 한 명.
-    expect(castSwing(withAttackPower(swingWith([{ x: 6, y: 4 }]), 20)).monsters[0].hp).toBe(920)
+    // Brutal Swing 2.5 × 20 = 50, 앞 칸의 한 명.
+    expect(castSwing(withAttackPower(swingWith([{ x: 6, y: 4 }]), 20)).monsters[0].hp).toBe(950)
 
-    // 회전 1c: 틱 7에 9 × 20 = 180. 대상이 없어서 출혈은 걸리지 않는다.
+    // 회전 1c: 틱 7에 10 × 20 = 200. 대상이 없어서 출혈은 걸리지 않는다.
     const spin = castSpin(withAttackPower(spinWith([{ x: 6, y: 4 }], { rage: 10 }), 20))
-    expect(runTicks(spin, 7).monsters[0].hp).toBe(820)
+    expect(runTicks(spin, 7).monsters[0].hp).toBe(800)
 
-    // 출혈: 회전 180(틱 7) 뒤 틱 20에 5 × 20 = 100.
+    // 출혈: 회전 200(틱 7) 뒤 틱 20에 5 × 20 = 100.
     const bleed = castSpin(withAttackPower(spinWith([{ x: 6, y: 4 }], { rage: 10, targetId: 0 }), 20))
-    expect(runTicks(bleed, 20).monsters[0].hp).toBe(720)
+    expect(runTicks(bleed, 20).monsters[0].hp).toBe(700)
   })
 
   test('GS6: player armor cuts each monster hit — 1000 halves 20 to 10, 112 turns 20 into 18', () => {
@@ -2740,8 +2743,10 @@ describe('gear stats in combat (Q)', () => {
     expect(hit.events.find((e) => e.type === 'damage' && e.target === 'player').amount).toBe(18)
   })
 
-  test('GS7: the tooltip numbers follow attack power — Furious Thrust shows 160 at 20', () => {
-    expect(skillNumbers(20).furiousThrust.damage).toBe(160)
+  test('GS7: the tooltip numbers follow attack power — Furious Thrust shows 100 at 20', () => {
+    expect(skillNumbers(20).furiousThrust.damage).toBe(100)
+    // 휩쓸기는 계수가 2.5라 공격력 11이면 27.5다. 실제 피해처럼 반올림해 28로 보여 준다.
+    expect(skillNumbers(11).brutalSwing.damage).toBe(28)
   })
 })
 
@@ -2790,24 +2795,24 @@ describe('critical strikes (R)', () => {
   })
 
   test('CR2: a crit deals double damage and the event says crit', () => {
-    // Furious Thrust 80 × 2 = 160.
+    // Furious Thrust 50 × 2 = 100.
     const after = castFurious(alwaysCrit(skillReady()))
 
-    expect(after.monsters[0].hp).toBe(840)
+    expect(after.monsters[0].hp).toBe(900)
     expect(eventsOf(after).at(-1)).toEqual(
-      { type: 'damage', source: 'player', target: 0, ability: 'furiousThrust', amount: 160, crit: true },
+      { type: 'damage', source: 'player', target: 0, ability: 'furiousThrust', amount: 100, crit: true },
     )
   })
 
   test('CR3: without a seed nothing crits, even at a chance above 100%', () => {
     const after = castFurious({ ...skillReady(), playerCrit: 1e9 })
 
-    expect(after.monsters[0].hp).toBe(920)
+    expect(after.monsters[0].hp).toBe(950)
     expect(eventsOf(after).at(-1).crit).toBe(false)
   })
 
   test('CR4: every bleed tick rolls its own crit', () => {
-    // 회전 1c(틱 7에 90 × 2 = 180) 뒤에 걸린 출혈의 첫 틱(틱 20)은 50 × 2 = 100. 1c 출혈은 4초 + 2초 = 6초, 2초마다
+    // 회전 1c(틱 7에 100 × 2 = 200) 뒤에 걸린 출혈의 첫 틱(틱 20)은 50 × 2 = 100. 1c 출혈은 4초 + 2초 = 6초, 2초마다
     // 한 번이라 틱 20·40·60의 세 번이다.
     const spin = castSpin(alwaysCrit(spinWith([{ x: 6, y: 4 }], { rage: 10, targetId: 0 })))
     const firstTick = runTicks(spin, 20)
@@ -2889,18 +2894,18 @@ describe('Raging affix (S)', () => {
   })
 
   test('RG2: at 30% health or below a monster enrages and hits twice as hard', () => {
-    // Furious Thrust 80. 380 → 300은 정확히 30%라 분노하고, 381 → 301은 아직이다.
-    const enraged = castFurious(ragingRat(5, 380))
+    // Furious Thrust 50. 350 → 300은 정확히 30%라 분노하고, 351 → 301은 아직이다.
+    const enraged = castFurious(ragingRat(5, 350))
     expect(enraged.monsters[0]).toMatchObject({ hp: 300, enraged: true })
     expect(monsterSwings(enraged).playerHp).toBe(1980)
 
-    const calm = castFurious(ragingRat(5, 381))
+    const calm = castFurious(ragingRat(5, 351))
     expect(calm.monsters[0]).toMatchObject({ hp: 301, enraged: false })
     expect(monsterSwings(calm).playerHp).toBe(1990)
   })
 
   test('RG3: below tier 5 the same hit changes nothing', () => {
-    const after = castFurious(ragingRat(4, 380))
+    const after = castFurious(ragingRat(4, 350))
     expect(after.monsters[0]).toMatchObject({ hp: 300, enraged: false })
     expect(monsterSwings(after).playerHp).toBe(1990)
   })
@@ -2913,9 +2918,9 @@ describe('Raging affix (S)', () => {
   })
 
   test('RG5: the boss never enrages, so its swings and its charge stay the same', () => {
-    // 보스 방어력 250이라 80 × 0.8 = 64.
+    // 보스 방어력 250이라 50 × 0.8 = 40.
     const hit = castFurious(bossAfterRat(5))
-    expect(hit.monsters[0]).toMatchObject({ hp: 936, enraged: false })
+    expect(hit.monsters[0]).toMatchObject({ hp: 960, enraged: false })
     expect(monsterSwings(hit).playerHp).toBe(1990)
     // 등장한 틱 0에서 60틱 뒤 예고, 80틱에 돌진이 나간다(C1·C4).
     expect(runTicks(hit, 80).playerHp).toBe(1700)
@@ -2929,11 +2934,11 @@ describe('Raging affix (S)', () => {
   })
 
   test('RG7: crossing 30% records one enrage event, and the next hit records none', () => {
-    const crossed = castFurious(ragingRat(5, 380))
+    const crossed = castFurious(ragingRat(5, 350))
     expect(eventsOf(crossed)).toContainEqual({ type: 'enrage', target: 0 })
-    // 한 틱 흘려 사건을 비우고 GCD를 풀어 한 번 더 친다. 300 → 220이고 이미 분노한 상태다.
+    // 한 틱 흘려 사건을 비우고 GCD를 풀어 한 번 더 친다. 300 → 250이고 이미 분노한 상태다.
     const again = castFurious({ ...runTicks(crossed, 1), gcdReadyTick: 0 })
-    expect(again.monsters[0].hp).toBe(220)
+    expect(again.monsters[0].hp).toBe(250)
     expect(eventsOf(again).filter((e) => e.type === 'enrage')).toEqual([])
   })
 
@@ -2949,10 +2954,10 @@ describe('Raging affix (S)', () => {
 
   test('RG9: no enrage event below tier 5, on the boss, or when one hit kills', () => {
     const enrages = (state) => eventsOf(state).filter((e) => e.type === 'enrage')
-    expect(enrages(castFurious(ragingRat(4, 380)))).toEqual([])
+    expect(enrages(castFurious(ragingRat(4, 350)))).toEqual([])
     expect(enrages(castFurious(bossAfterRat(5)))).toEqual([])
-    // 80 한 방에 체력 80이 0이 된다. 30%를 지나지만 살아 있는 순간이 없다.
-    const killed = castFurious(ragingRat(5, 80))
+    // 50 한 방에 체력 50이 0이 된다. 30%를 지나지만 살아 있는 순간이 없다.
+    const killed = castFurious(ragingRat(5, 50))
     expect(eventsOf(killed)).toContainEqual({ type: 'death', target: 0 })
     expect(enrages(killed)).toEqual([])
   })
@@ -2960,7 +2965,7 @@ describe('Raging affix (S)', () => {
 
 
 // 파열 어픽스(2026-12-04, docs/test-plan.md U절). swingWith로 세운 판에 파열만 켜 둔다(분노가 끼면 몬스터 피해 계산이
-// 섞인다). Brutal Swing 한 대는 4 × 10 = 40이라 체력 40인 쥐는 한 방에 죽는다. 최대 체력 2000의 2%라 한 중첩의 한
+// 섞인다). Brutal Swing 한 대는 2.5 × 10 = 25라 체력 25인 쥐는 한 방에 죽는다. 최대 체력 2000의 2%라 한 중첩의 한
 // 틱은 40이다. 멀리(30, 4)에 어그로 붙은 쥐 한 마리를 남겨 둔다 — 다 죽으면 클리어라 전투가 멈추고, 어그로가
 // 없으면 휴식 회복이 끼어 체력 숫자가 흔들린다.
 const FAR_RAT = { x: 30, y: 4 }
@@ -2993,30 +2998,30 @@ describe('Bursting affix (U)', () => {
   })
 
   test('BU2: a pack monster dying puts one stack on the player for 4 seconds', () => {
-    const after = castSwing(burstingWith([{ x: 6, y: 4, hp: 40 }]))
+    const after = castSwing(burstingWith([{ x: 6, y: 4, hp: 25 }]))
     expect(after.bursting).toEqual({ stacks: 1, endTick: 40, nextTickTick: 10 })
   })
 
   test('BU3: without Bursting a death leaves nothing on the player', () => {
-    const start = burstingWith([{ x: 6, y: 4, hp: 40 }], { affixes: affixesFor(5) })
+    const start = burstingWith([{ x: 6, y: 4, hp: 25 }], { affixes: affixesFor(5) })
     expect(start.bursting).toBe(null)
     expect(castSwing(start).bursting).toBe(null)
   })
 
   test('BU4: a tick one second later deals 2% of max health and ignores armor', () => {
-    const after = runTicks(castSwing(burstingWith([{ x: 6, y: 4, hp: 40 }])), 10)
+    const after = runTicks(castSwing(burstingWith([{ x: 6, y: 4, hp: 25 }])), 10)
     expect(after.playerHp).toBe(1960)
     expect(eventsOf(after)).toContainEqual(
       { type: 'damage', source: 'bursting', target: 'player', ability: 'bursting', amount: 40 },
     )
 
     // 방어력 1000은 몬스터 피해라면 절반을 줄인다.
-    const armored = { ...burstingWith([{ x: 6, y: 4, hp: 40 }]), playerArmor: 1000 }
+    const armored = { ...burstingWith([{ x: 6, y: 4, hp: 25 }]), playerArmor: 1000 }
     expect(runTicks(castSwing(armored), 10).playerHp).toBe(1960)
   })
 
   test('BU5: two deaths from one Brutal Swing make two stacks that tick together', () => {
-    const after = castSwing(burstingWith([{ x: 6, y: 4, hp: 40 }, { x: 6, y: 3, hp: 40 }]))
+    const after = castSwing(burstingWith([{ x: 6, y: 4, hp: 25 }, { x: 6, y: 3, hp: 25 }]))
     expect(after.bursting.stacks).toBe(2)
     expect(burstHitsOver(after, 10).map((e) => e.amount)).toEqual([80])
   })
@@ -3025,7 +3030,7 @@ describe('Bursting affix (U)', () => {
     // 첫 쥐는 틱 0에 Brutal Swing으로, 둘째 쥐(플레이어 뒤)는 틱 20에 출혈로 죽는다. 같은 틱에 출혈이 먼저라
     // 틱 20의 파열 한 틱은 이미 2중첩이다: 40(틱 10) + 80(틱 20).
     const start = burstingWith([
-      { x: 6, y: 4, hp: 40 },
+      { x: 6, y: 4, hp: 25 },
       { x: 3, y: 4, hp: 50, bleed: { endTick: 60, nextTickTick: 20 } },
     ])
     const after = runTicks(castSwing(start), 20)
@@ -3034,7 +3039,7 @@ describe('Bursting affix (U)', () => {
   })
 
   test('BU7: one stack ticks exactly four times, then the player is clear', () => {
-    const killed = castSwing(burstingWith([{ x: 6, y: 4, hp: 40 }]))
+    const killed = castSwing(burstingWith([{ x: 6, y: 4, hp: 25 }]))
     expect(burstHitsOver(killed, 60).map((e) => e.amount)).toEqual([40, 40, 40, 40])
     expect(runTicks(killed, 40).bursting).toBe(null)
   })
@@ -3046,7 +3051,7 @@ describe('Bursting affix (U)', () => {
 
   test('BU9: a Bursting tick can kill the player', () => {
     // 체력 30에 한 틱 40이라 0 아래로 내려가지 않는 것까지 본다.
-    const after = runTicks(castSwing({ ...burstingWith([{ x: 6, y: 4, hp: 40 }]), playerHp: 30 }), 10)
+    const after = runTicks(castSwing({ ...burstingWith([{ x: 6, y: 4, hp: 25 }]), playerHp: 30 }), 10)
     expect(after.playerHp).toBe(0)
     expect(after.defeated).toBe(true)
     expect(eventsOf(after)).toContainEqual({ type: 'death', target: 'player' })
@@ -3055,7 +3060,7 @@ describe('Bursting affix (U)', () => {
   test('BU10: resting does not heal while Bursting is on, and starts again once it ends', () => {
     // 남은 쥐가 어그로 없이 멀리 있어 전투 밖이다. 틱 10·20·30·40에 40씩 빠지고, 만료된 다음 틱(41)부터 한 틱에
     // 2000 × 5% ÷ 10 = 10씩 찬다.
-    const start = burstingWith([{ x: 6, y: 4, hp: 40 }])
+    const start = burstingWith([{ x: 6, y: 4, hp: 25 }])
     const calmRest = {
       ...start,
       monsters: start.monsters.map((m) => (m.x === FAR_RAT.x ? { ...m, aggro: false } : m)),
@@ -3066,7 +3071,7 @@ describe('Bursting affix (U)', () => {
   })
 
   test('BU11: every stack records a burst event from the monster that died', () => {
-    const start = burstingWith([{ x: 6, y: 4, hp: 40 }, { x: 6, y: 3, hp: 40 }])
+    const start = burstingWith([{ x: 6, y: 4, hp: 25 }, { x: 6, y: 3, hp: 25 }])
     const after = castSwing(start)
     const dead = start.monsters.filter((m) => !after.monsters.some((a) => a.id === m.id)).map((m) => m.id)
     expect(dead).toHaveLength(2)
@@ -3076,10 +3081,10 @@ describe('Bursting affix (U)', () => {
 
   test('BU12: no burst event at tier 8 or when the boss dies', () => {
     const bursts = (state) => eventsOf(state).filter((e) => e.type === 'burst')
-    expect(bursts(castSwing(burstingWith([{ x: 6, y: 4, hp: 40 }], { affixes: affixesFor(8) })))).toEqual([])
-    // 9단에서 보스를 세운 쥐의 사건은 한 틱 흘려 비운다. 보스 체력 50이라 Furious Thrust 64에 죽는다.
+    expect(bursts(castSwing(burstingWith([{ x: 6, y: 4, hp: 25 }], { affixes: affixesFor(8) })))).toEqual([])
+    // 9단에서 보스를 세운 쥐의 사건은 한 틱 흘려 비운다. 보스 체력 40이라 Furious Thrust 40에 죽는다.
     const boss = runTicks(bossAfterRat(9), 1)
-    const killed = castFurious({ ...boss, monsters: boss.monsters.map((m) => ({ ...m, hp: 50 })) })
+    const killed = castFurious({ ...boss, monsters: boss.monsters.map((m) => ({ ...m, hp: 40 })) })
     expect(killed.cleared).toBe(true)
     expect(bursts(killed)).toEqual([])
   })
