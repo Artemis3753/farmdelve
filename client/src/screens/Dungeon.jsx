@@ -41,6 +41,7 @@ import {
   TICKS_PER_SECOND,
 } from '../combat/rules.js'
 import { EMPTY_METER, meteredReducer } from '../meter.js'
+import { DUMMY_TEMPLATE, createTrainingState } from '../training.js'
 
 // 언제나 보여야 하는 가로 칸 수. 플레이어가 가운데 서고 앞뒤로 8칸(몬스터 원거리 사거리)이 보인다(백로그
 // Dungeon space). 창이 넓으면 이보다 더 보인다.
@@ -127,7 +128,10 @@ const COUNTDOWN_MS = 3000
 // run은 서버가 열어 준 런(App의 openRun)이고, 클리어를 알릴 때 runId를 쓴다. 기다렸다 시작하는 판은 카운트다운이
 // 끝날 때까지 null이다. tier는 /api/templates의 tiers 한 줄이다.
 // stats는 장착 장비에서 계산한 능력치다(stats.js). 첫 상태를 세울 때 한 번만 읽는다 — 런 도중에는 장비를 바꿀 수 없다.
-function DungeonRun({ templates, run, tier, stats, waits, nickname, onStart, onBack, onLeave, onRetry, onPlayerChange }) {
+//
+// training이면 연습장(허수아비 방)이다. 전투와 그림은 던전 그대로이고, 런·시간·처치 수·결과창이 없다. 그래서 run·tier·
+// onStart·onRetry 같은 런의 props는 받지 않는다. 허수아비는 죽지도 때리지도 않아 cleared·defeated가 되지 않는다.
+function DungeonRun({ templates, run, tier, stats, waits, training = false, nickname, onStart, onBack, onLeave, onRetry, onPlayerChange }) {
   // useReducer는 useState의 사촌이다. useState는 화면이 새 값을 직접 끼워 넣지만
   // (setNow(...)), useReducer는 "무슨 일이 일어났는지"만 알리고 다음 상태는
   // 규칙서 함수가 계산한다. 전투 상태는 한 틱에 여러 값이 같이 바뀌므로, 바꾸는
@@ -149,10 +153,13 @@ function DungeonRun({ templates, run, tier, stats, waits, nickname, onStart, onB
   const [state, dispatch] = useReducer(
     meteredReducer,
     templates,
-    (t) => ({
-      ...createInitialState(t.monsters, t.packs, !waits, tier.tier, stats, Math.floor(Math.random() * 2 ** 32)),
-      meter: EMPTY_METER,
-    }),
+    (t) => {
+      const seed = Math.floor(Math.random() * 2 ** 32)
+      const initial = training
+        ? createTrainingState(stats, seed)
+        : createInitialState(t.monsters, t.packs, !waits, tier.tier, stats, seed)
+      return { ...initial, meter: EMPTY_METER }
+    },
   )
 
   // 타이머의 시계(2026-11-27). 틱 수(state.tick)가 아니라 벽시계(Date.now)로 잰다 —
@@ -237,6 +244,12 @@ function DungeonRun({ templates, run, tier, stats, waits, nickname, onStart, onB
 
       // 스킬 키. 누를 때마다 "이 스킬을 쓰려 한다"고 알린다. 쓸 수 있는지, GCD가 끝났는지, 끝나기
       // 직전이라 기억해 둘지는 규칙서가 정한다. 반복 입력은 걸러서, 키를 꾹 눌러도 한 번만 알린다.
+      // R: 연습장의 Reset. 조합키가 눌렸으면 건드리지 않는다 — Cmd+R(새로고침)을 삼키면 안 된다.
+      if (training && event.code === 'KeyR' && !event.metaKey && !event.ctrlKey && !event.altKey) {
+        if (!event.repeat) dispatch({ type: 'reset' })
+        return
+      }
+
       const skill = KEY_SKILLS[event.code]
       if (skill) {
         event.preventDefault()
@@ -284,7 +297,7 @@ function DungeonRun({ templates, run, tier, stats, waits, nickname, onStart, onB
       window.removeEventListener('keyup', handleKeyUp)
       window.removeEventListener('blur', handleBlur)
     }
-  }, [state.cleared, state.defeated])
+  }, [state.cleared, state.defeated, training])
 
   // complete 요청이 실패한 이유({ message, canRetry }). 보상은 서버가 주므로, 실패하면 받지 못했다는
   // 걸 알려야 한다. canRetry는 "다시 보내면 성공할 수 있는가"다 — 네트워크 끊김이나 서버 고장(5xx)은
@@ -304,9 +317,11 @@ function DungeonRun({ templates, run, tier, stats, waits, nickname, onStart, onB
 
   // 런이 끝나면 음악을 멈춰 승리·패배 소리만 들리게 한다(J 결정, 2026-12-01). Try again은 이 컴포넌트를 새로
   // 만들므로(아래 key) 이 effect가 다시 돌아 음악이 처음부터 나온다.
+  // 연습장은 App이 고른 곡(단수 방과 같은 곡)을 그대로 둔다.
   useEffect(() => {
+    if (training) return
     playMusic(state.cleared || state.defeated ? null : 'dungeon')
-  }, [state.cleared, state.defeated])
+  }, [state.cleared, state.defeated, training])
 
   // 마지막 몬스터(보스)가 죽은 순간부터 그림이 SLOW_MS 동안 느려지고, 결과창과 승리 소리는 그 뒤에 나온다
   // (J 결정, 2026-12-02). 시작 시각을 state가 아니라 ref에 두는 이유: 그림 레이어들은 렌더가 아니라 매 프레임
@@ -395,7 +410,7 @@ function DungeonRun({ templates, run, tier, stats, waits, nickname, onStart, onB
 
   // 오른쪽 위 패널의 숫자. 둘 다 이미 있는 값에서 계산하고 따로 담지 않는다 — 담으면 원래 값과 어긋날 수 있다.
   // 남은 초는 제한 시간(1단 300초)에서 흐른 시간을 뺀 값이다.
-  const remainingSeconds = tier.timeLimitSeconds - (startedAt === null ? 0 : (now - startedAt) / 1000)
+  const remainingSeconds = training ? 0 : tier.timeLimitSeconds - (startedAt === null ? 0 : (now - startedAt) / 1000)
   // 카운트다운 숫자. 0 이하면 enter 응답을 기다리는 중이다.
   const secondsToStart = Math.ceil((countdownEndsAt - now) / 1000)
   // 전체 마릿수는 규칙서가 몬스터를 세운 재료(팩 구성)와 같은 곳에서 센다. 죽은 몬스터는 규칙서가
@@ -428,7 +443,7 @@ function DungeonRun({ templates, run, tier, stats, waits, nickname, onStart, onB
       : null
 
   const templateOf = (monster) =>
-    templates.monsters.find((t) => t.monsterTemplateId === monster.monsterTemplateId)
+    monster.dummy ? DUMMY_TEMPLATE : templates.monsters.find((t) => t.monsterTemplateId === monster.monsterTemplateId)
   const nameOf = (monster) => templateOf(monster).name
 
   // 나와 있는 보스. 나오기 전이거나 죽었으면 undefined다.
@@ -625,40 +640,55 @@ function DungeonRun({ templates, run, tier, stats, waits, nickname, onStart, onB
 
         {/* 단수·남은 시간·처치 수(WoW의 WarpDeplete 자리)와 그만두기 버튼. 버튼 말고는 클릭을 통과시킨다. */}
         <section className="run-panel" style={{ top: mapTop + 8 }}>
-          <div className="run-panel-sub">
-            <span>Tier {tier.tier}</span>
-            <span>Dungeon</span>
-          </div>
-          <div className="run-panel-clock">
-            <strong className={remainingSeconds < 0 ? 'run-panel-time overtime' : 'run-panel-time'}>
-              {formatTimer(remainingSeconds)}
-            </strong>
-            <span>/ {formatTimer(tier.timeLimitSeconds)}</span>
-          </div>
-          <HudBar className="hud-bar-time" ratio={remainingSeconds / tier.timeLimitSeconds} />
-          <HudBar
-            className="hud-bar-kills"
-            ratio={killed / totalMonsters}
-            extraRatio={pulled / totalMonsters}
-            left={`${killed + pulled}/${totalMonsters}`}
-            right={percent((killed + pulled) / totalMonsters)}
-          />
-          {/* 런을 그만두는 버튼은 이 판 밑에 붙인다(J, 2026-12-04). 아래 띠 오른쪽 끝에 있다가 딜 미터에 자리를
-              내줬다. 판 안에 두면 판이 커지는 큰 창에서도 겹치지 않는다. */}
-          {/* 시작하기 전에는 단수 방으로 물러난다. enter 요청이 나간 뒤에는 막는다 — 물러나면 방금 열린 런이 남는다. */}
-          {!state.gateOpen && (
-            <button
-              type="button"
-              className="hud-button leave-button"
-              onClick={onBack}
-              disabled={secondsToStart <= 0}
-            >
-              Leave
-            </button>
-          )}
-          {/* 클리어하면 결과창의 Leave가 같은 일을 하므로 숨긴다. */}
-          {state.gateOpen && !state.cleared && (
-            <button type="button" className="hud-button leave-button" onClick={onLeave}>Abandon run</button>
+          {training ? (
+            <>
+              <div className="run-panel-sub">
+                <span>Training</span>
+              </div>
+              <button type="button" className="hud-button leave-button" onClick={() => dispatch({ type: 'reset' })}>
+                <kbd className="main-key">R</kbd>
+                Reset
+              </button>
+              <button type="button" className="hud-button leave-button" onClick={onBack}>Leave</button>
+            </>
+          ) : (
+            <>
+              <div className="run-panel-sub">
+                <span>Tier {tier.tier}</span>
+                <span>Dungeon</span>
+              </div>
+              <div className="run-panel-clock">
+                <strong className={remainingSeconds < 0 ? 'run-panel-time overtime' : 'run-panel-time'}>
+                  {formatTimer(remainingSeconds)}
+                </strong>
+                <span>/ {formatTimer(tier.timeLimitSeconds)}</span>
+              </div>
+              <HudBar className="hud-bar-time" ratio={remainingSeconds / tier.timeLimitSeconds} />
+              <HudBar
+                className="hud-bar-kills"
+                ratio={killed / totalMonsters}
+                extraRatio={pulled / totalMonsters}
+                left={`${killed + pulled}/${totalMonsters}`}
+                right={percent((killed + pulled) / totalMonsters)}
+              />
+              {/* 런을 그만두는 버튼은 이 판 밑에 붙인다(J, 2026-12-04). 아래 띠 오른쪽 끝에 있다가 딜 미터에 자리를
+                  내줬다. 판 안에 두면 판이 커지는 큰 창에서도 겹치지 않는다. */}
+              {/* 시작하기 전에는 단수 방으로 물러난다. enter 요청이 나간 뒤에는 막는다 — 물러나면 방금 열린 런이 남는다. */}
+              {!state.gateOpen && (
+                <button
+                  type="button"
+                  className="hud-button leave-button"
+                  onClick={onBack}
+                  disabled={secondsToStart <= 0}
+                >
+                  Leave
+                </button>
+              )}
+              {/* 클리어하면 결과창의 Leave가 같은 일을 하므로 숨긴다. */}
+              {state.gateOpen && !state.cleared && (
+                <button type="button" className="hud-button leave-button" onClick={onLeave}>Abandon run</button>
+              )}
+            </>
           )}
         </section>
 
@@ -789,7 +819,7 @@ function DungeonRun({ templates, run, tier, stats, waits, nickname, onStart, onB
 // 돌아간다. 상태를 되돌리는 reset 이벤트를 따로 만들지 않아도 되는 가장 짧은 방법이다. runId가 아니라 attempt인
 // 이유: 첫 판은 복도에 선 뒤에야 런이 열려서, runId로 하면 문이 열리는 순간 서 있던 자리가 처음으로 돌아간다.
 function Dungeon({ attempt, ...props }) {
-  return <DungeonRun key={attempt} waits={attempt === 0} {...props} />
+  return <DungeonRun key={attempt} waits={!props.training && attempt === 0} {...props} />
 }
 
 export default Dungeon

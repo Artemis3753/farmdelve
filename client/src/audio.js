@@ -42,6 +42,8 @@ const MUSIC = {
   main: { file: 'Village', volume: 0.2 },
   // 홈과 같은 곡이라 끊기지 않고 이어진다.
   hall: { file: 'Village', volume: 0.2 },
+  // 연습장은 단수 방의 곡이 이어진다. 시간에 쫓기는 곳이 아니다.
+  training: { file: 'Village', volume: 0.2 },
   greenhouse: { file: 'GoodTime', volume: 0.3 },
   smithy: { file: 'Road', volume: 0.17 },
   shelter: { file: 'Dream', volume: 0.39 },

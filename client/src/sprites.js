@@ -46,6 +46,8 @@ export const MONSTER_SHEETS = {
   Thresher: 'Larva',
   'Blight Slug': 'Slime4',
   Seedspitter: 'Bamboo',
+  // 연습장 허수아비. 걷지 않아서 걷기 네 줄은 같은 그림이다.
+  Dummy: 'Dummy',
 }
 
 // 시트 이름 → 서 있을 때의 박자 [줄, 밀리초]. 0~3번 줄은 걷기이고 쉬는 자세는 4번 줄부터다. 무리가 같이 서 있어도
@@ -56,6 +58,7 @@ export const IDLE_STEPS = {
   Larva: [[0, 800], [4, 800]],
   Slime4: [[0, 450], [4, 450]],
   Bamboo: [[0, 400], [4, 500], [0, 400], [5, 500]],
+  Dummy: [[0, 1400], [4, 700]],
 }
 
 // 몬스터 id 하나마다 박자를 미는 길이(밀리초). 모두 한꺼번에 움직이면 무리가 한 덩어리로 보인다.

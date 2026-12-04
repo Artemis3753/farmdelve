@@ -34,9 +34,20 @@ function addToMeter(meter, prev, next) {
   const fighting = (state) => state.monsters.some((m) => m.aggro)
   const ticked = next.tick > prev.tick && (fighting(prev) || fighting(next))
 
+  const total = meter.total + hits.reduce((sum, hit) => sum + hit.amount, 0)
+
+  // 연습장은 시간을 첫 타격부터 마지막 타격까지로 센다(J 결정, 2026-12-05). 허수아비는 죽지 않아서 어그로 기준으로
+  // 세면 손을 멈춘 뒤에도 시간이 흘러 DPS가 깎인다. 중간에 쉬었다 다시 치면 그 쉰 시간은 들어간다.
+  if (next.monsters.some((m) => m.dummy)) {
+    if (hits.length === 0) return meter
+    const firstHitTick = meter.firstHitTick ?? next.tick
+    // + 1은 첫 타격 틱도 세는 것이다(던전의 틱 세기와 같다).
+    return { combatTicks: next.tick - firstHitTick + 1, total, bySkill, firstHitTick }
+  }
+
   return {
     combatTicks: meter.combatTicks + (ticked ? 1 : 0),
-    total: meter.total + hits.reduce((sum, hit) => sum + hit.amount, 0),
+    total,
     bySkill,
   }
 }
@@ -46,5 +57,7 @@ function addToMeter(meter, prev, next) {
 export function meteredReducer(state, action) {
   const next = combatReducer(state, action)
   if (next === state) return state
+  // 연습장의 Reset은 미터도 비운다. 허수아비가 없는 판의 reset은 위에서 같은 객체로 돌아간다.
+  if (action.type === 'reset') return { ...next, meter: EMPTY_METER }
   return { ...next, meter: addToMeter(state.meter, state, next) }
 }

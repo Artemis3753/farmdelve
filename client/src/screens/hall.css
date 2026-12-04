@@ -28,6 +28,24 @@
   image-rendering: pixelated;
 }
 
+/* 연습장 사다리 구멍. 그림(16×24)은 칸 아래에 맞추고, 사다리 윗부분만 칸 위로 나간다. */
+.hall-training-ladder {
+  position: absolute;
+  width: calc(16px * var(--scale));
+  height: calc(16px * var(--scale));
+}
+
+.hall-training-ladder::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: calc(24px * var(--scale));
+  background: url(/art/hall/TrainingLadder.png) 0 0 / 100% 100%;
+  image-rendering: pixelated;
+}
+
 .hall-door-locked::before {
   background-image: url(/art/HallDoorLocked.png);
 }
