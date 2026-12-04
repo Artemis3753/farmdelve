@@ -651,6 +651,27 @@ spec said only "damage scales with the points spent on a smooth curve, numbers T
   may tilt the choice back toward 5c. That tension was already listed under the talent
   tree and is not settled by this curve.
 
+### Spender weight (2026-12-05)
+
+- **The problem, from play** (the author): after four Furious Thrusts and a 4c Slam the damage
+  meter showed the builder and the spender nearly level. With `200 × n^0.6` a 4c Slam was 459
+  against 320 from its builders, the 4th point added only 72 (less than the 80 of the Thrust that
+  made it), and 1c to 5c were within a few percent per GCD.
+- **Now:** Overhead Slam is `140 × n` (140 to 700) and Furious Thrust 50 (was 80). A 4c cycle is
+  200 from builders and 560 from the Slam. The 5c cycle is about 158 per GCD, close to the old
+  best of 157, so monster health was not changed. This replaces the numbers and the concave curve
+  in *Overhead Slam in code*.
+- **Given up:** the spec note's line that holding for 5c should not always be right. 5c is now the
+  best use (4c loses about 4%, 3c about 10%). With only the curve, a payoff for pooling and that
+  line could not both be had. Spenders at 1c and 2c are weaker than before.
+- **Compared:** WoW's Eviscerate and Fellowship's Queen's Fang (Mara) both grow by a fixed amount
+  per combo point. Neither game's builder-to-spender damage share was found. Offered besides this:
+  60 with 130 per point and 40 with 150 per point.
+- **The area skills followed:** Brutal Swing 40 → 25, keeping "half a Furious Thrust", and Whirling
+  Slash 90 → 100 per spin, so that three swings and a 5c spin on four enemies stay about level
+  (405 → 408 per second, bleed included).
+- **Not played yet** after the change. Auto-attack, bleed and the cooldowns are as before.
+
 ### Sharing tiles, auto-facing and Tab (2026-11-30)
 
 Monsters no longer block each other or the player. This replaces the rules
