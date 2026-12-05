@@ -79,8 +79,26 @@ Last updated: 2026-11-26
   (check materials -> consume -> produce, all or nothing).
 - **Craft window as built (2026-12-05).** A Craft button in the smithy opens a
   window with one row per row of the `recipe` table; one click makes one batch.
-  Only the Ironroot recipe exists. The two potion recipes were put off the same
-  day, so Potato and Chili Pepper still have no use.
+  This first version had only the Ironroot recipe; the two potion recipes were
+  put off the same day.
+- **Food (2026-12-05).** 3 of a crop make 1 food. The ratio is the potions'; the
+  numbers are provisional.
+
+  | Crop | Food | For one run |
+  |---|---|---|
+  | Potato | Mashed Potato | max health +10% |
+  | Chili Pepper | Chili Stew | attack power +10% |
+  | Wheat | Bread | crit chance +5 points (not crit rating) |
+
+  - Cooked from the shelter's Cook button. The smithy's window lists only the
+    recipes that do not make food.
+  - Optional, one per run, picked on the start panel. Try again and Run again ask
+    again while any food is held.
+  - The server checks that the item is in `food_template` and spends one in the
+    transaction that opens the run, so the food is gone even if the run is lost or
+    abandoned. The client applies the bonus, since it already runs the combat.
+  - The training room and the skill tooltips ignore food.
+  - The two potions under Consumables are still not built.
 - New guests still get 40 Refined Ironroot (kept 2026-12-05): without it a
   playtester would wait an hour for Ironroot before upgrading again.
 
