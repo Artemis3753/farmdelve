@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { playSound } from '../audio.js'
+import CraftPanel from '../components/CraftPanel.jsx'
 import ItemIcon from '../components/ItemIcon.jsx'
+import SignFace from '../components/SignFace.jsx'
 import { useScale } from '../useScale.js'
 // 러그 위의 주인공은 홈 화면의 .avatar를 그대로 쓴다(그림자·숨쉬기 박자가 같아야 해서).
 import './home.css'
@@ -42,6 +44,7 @@ const MATERIALS = [
 // 장착은 왼쪽 클릭이다(J 결정 2026-12-01). 우클릭은 화면에 설명 문장이 있어야 알 수 있었다.
 function Shelter({ templates, player, onPlayerChange, onLeave }) {
   const [message, setMessage] = useState(null)
+  const [cooking, setCooking] = useState(false)
   // 가리키고 있는 칸. 장비가 아니라 칸을 기억한다 — 장착하면 그 칸에 다른 장비가 밀려 들어오는데,
   // 명판은 지금 그 칸에 있는 것을 보여야 하기 때문이다. { slot: 'head' } 또는 { bag: 3 }.
   const [pointed, setPointed] = useState(null)
@@ -130,106 +133,127 @@ function Shelter({ templates, player, onPlayerChange, onLeave }) {
     )
 
   return (
-    <div className="shelter">
-      <div
-        className="shelter-stage"
-        style={{
-          '--scale': scale,
-          width: stageWidth,
-          height: stageHeight,
-          // 12px의 배수에서만 글꼴의 픽셀이 또렷하다. 두 크기 모두 대장간과 같다.
-          fontSize: 12 * Math.max(2, Math.floor(scale / 2)),
-          '--small-font': `${12 * Math.max(1, Math.floor(scale / 2))}px`,
-          backgroundSize: `${PICTURE.width * scale}px ${PICTURE.height * scale}px`,
-          backgroundPosition: `${left - PICTURE.marginLeft * scale}px ${top - PICTURE.marginTop * scale}px`,
-        }}
-      >
-        <div className="shelter-room" style={{ left, top }}>
-          {/* 거울 속 주인공. 러그 위의 주인공과 같은 1.2초 박자로 숨쉰다. */}
-          <div className="shelter-mirror" style={place(58, 54, 32, 40)} />
+    <>
+      <div className="shelter">
+        <div
+          className="shelter-stage"
+          style={{
+            '--scale': scale,
+            width: stageWidth,
+            height: stageHeight,
+            // 12px의 배수에서만 글꼴의 픽셀이 또렷하다. 두 크기 모두 대장간과 같다.
+            fontSize: 12 * Math.max(2, Math.floor(scale / 2)),
+            '--small-font': `${12 * Math.max(1, Math.floor(scale / 2))}px`,
+            backgroundSize: `${PICTURE.width * scale}px ${PICTURE.height * scale}px`,
+            backgroundPosition: `${left - PICTURE.marginLeft * scale}px ${top - PICTURE.marginTop * scale}px`,
+          }}
+        >
+          <div className="shelter-room" style={{ left, top }}>
+            {/* 거울 속 주인공. 러그 위의 주인공과 같은 1.2초 박자로 숨쉰다. */}
+            <div className="shelter-mirror" style={place(58, 54, 32, 40)} />
 
-          {/* 옷장은 장착된 것을 보여 주기만 한다. 벗기는 기능이 아직 없어서 누를 것이 없다. */}
-          {Object.entries(WARDROBE).map(([slot, [x, y]]) => {
-            const g = gearIn(slot)
-            return (
-              <div
-                key={slot}
-                className="shelter-slot"
-                style={place(x, y, 22, 19)}
-                onMouseEnter={() => point({ slot })}
-                onMouseLeave={() => setPointed(null)}
-              >
-                <ItemIcon of={slot} className={g ? undefined : 'shelter-dim'} style={place(3, 1, 16, 16)} />
-              </div>
-            )
-          })}
+            {/* 옷장은 장착된 것을 보여 주기만 한다. 벗기는 기능이 아직 없어서 누를 것이 없다. */}
+            {Object.entries(WARDROBE).map(([slot, [x, y]]) => {
+              const g = gearIn(slot)
+              return (
+                <div
+                  key={slot}
+                  className="shelter-slot"
+                  style={place(x, y, 22, 19)}
+                  onMouseEnter={() => point({ slot })}
+                  onMouseLeave={() => setPointed(null)}
+                >
+                  <ItemIcon of={slot} className={g ? undefined : 'shelter-dim'} style={place(3, 1, 16, 16)} />
+                </div>
+              )
+            })}
 
-          {Array.from({ length: 30 }, (_, i) => {
-            const g = bagGear[i]
-            const [x, y] = bagCell(i)
+            {Array.from({ length: 30 }, (_, i) => {
+              const g = bagGear[i]
+              const [x, y] = bagCell(i)
 
-            if (!g) return <div key={i} className="shelter-cell" style={place(x, y, 18, 18)} />
+              if (!g) return <div key={i} className="shelter-cell" style={place(x, y, 18, 18)} />
 
-            return (
-              <button
-                key={i}
-                type="button"
-                className="shelter-cell"
-                style={place(x, y, 18, 18)}
-                onClick={() => handleEquip(g.gearInstanceId)}
-                onMouseEnter={() => point({ bag: i })}
-                onMouseLeave={() => setPointed(null)}
-                onFocus={() => point({ bag: i })}
-                onBlur={() => setPointed(null)}
-                aria-label={label(g)}
-              >
-                <ItemIcon of={templateOf(g).slot} style={place(1, 1, 16, 16)} />
-              </button>
-            )
-          })}
+              return (
+                <button
+                  key={i}
+                  type="button"
+                  className="shelter-cell"
+                  style={place(x, y, 18, 18)}
+                  onClick={() => handleEquip(g.gearInstanceId)}
+                  onMouseEnter={() => point({ bag: i })}
+                  onMouseLeave={() => setPointed(null)}
+                  onFocus={() => point({ bag: i })}
+                  onBlur={() => setPointed(null)}
+                  aria-label={label(g)}
+                >
+                  <ItemIcon of={templateOf(g).slot} style={place(1, 1, 16, 16)} />
+                </button>
+              )
+            })}
 
-          {MATERIALS.map((name, i) => {
-            const stack = templates.stacks.find((s) => s.name === name)
-            const amount = player.stacks.find((s) => s.stackTemplateId === stack?.stackTemplateId)?.amount ?? 0
-            const [x, y] = materialCell(i)
-            return (
-              <div key={name} className="shelter-material" style={place(x, y, 18, 23)} title={name}>
-                <ItemIcon of={name} className={amount > 0 ? undefined : 'shelter-dim'} style={place(1, 0, 16, 16)} />
-                <span className={`shelter-count${amount > 0 ? '' : ' shelter-zero'}`} style={place(1, 15, 16, 7)}>
-                  {amount}
+            {MATERIALS.map((name, i) => {
+              const stack = templates.stacks.find((s) => s.name === name)
+              const amount = player.stacks.find((s) => s.stackTemplateId === stack?.stackTemplateId)?.amount ?? 0
+              const [x, y] = materialCell(i)
+              return (
+                <div key={name} className="shelter-material" style={place(x, y, 18, 23)} title={name}>
+                  <ItemIcon of={name} className={amount > 0 ? undefined : 'shelter-dim'} style={place(1, 0, 16, 16)} />
+                  <span className={`shelter-count${amount > 0 ? '' : ' shelter-zero'}`} style={place(1, 15, 16, 7)}>
+                    {amount}
+                  </span>
+                </div>
+              )
+            })}
+
+            {/* 꼬리표는 칸과 테두리보다 뒤에 그린다. 아래 칸의 테두리를 2px 덮는 것이 맞는 모양이다. */}
+            {Object.entries(WARDROBE).map(([slot, [x, y]]) => levelTag(slot, gearIn(slot)?.upgradeLevel, x + 8, y + 14))}
+            {bagGear.slice(0, 30).map((g, i) => {
+              const [x, y] = bagCell(i)
+              return levelTag(g.gearInstanceId, g.upgradeLevel, x + 5, y + 13)
+            })}
+
+            <div className="avatar" data-facing="up" style={place(66, 110, 16, 20)} />
+
+            {plateText && (
+              <div className="shelter-plate" style={place(195, 91, 149, 17)}>
+                <span className="shelter-plate-text" style={place(5, 4, 138, 10)} role="status">
+                  {plateText}
                 </span>
               </div>
-            )
-          })}
+            )}
 
-          {/* 꼬리표는 칸과 테두리보다 뒤에 그린다. 아래 칸의 테두리를 2px 덮는 것이 맞는 모양이다. */}
-          {Object.entries(WARDROBE).map(([slot, [x, y]]) => levelTag(slot, gearIn(slot)?.upgradeLevel, x + 8, y + 14))}
-          {bagGear.slice(0, 30).map((g, i) => {
-            const [x, y] = bagCell(i)
-            return levelTag(g.gearInstanceId, g.upgradeLevel, x + 5, y + 13)
-          })}
+            <button type="button" className="shelter-leave" style={place(67, 172, 40, 18)} onClick={onLeave}>
+              Leave
+            </button>
 
-          <div className="avatar" data-facing="up" style={place(66, 110, 16, 20)} />
+            {/* Shelter 간판과 창 사이의 빈 벽. left는 간판의 가운데다. */}
+            <button type="button" className="sign shelter-cook" style={{ left: 113 * scale, top: 12 * scale }} onClick={() => setCooking(true)}>
+              <SignFace icon="pot">Cook</SignFace>
+            </button>
 
-          {plateText && (
-            <div className="shelter-plate" style={place(195, 91, 149, 17)}>
-              <span className="shelter-plate-text" style={place(5, 4, 138, 10)} role="status">
-                {plateText}
-              </span>
-            </div>
-          )}
-
-          <button type="button" className="shelter-leave" style={place(67, 172, 40, 18)} onClick={onLeave}>
-            Leave
-          </button>
-
-          <h1 className="shelter-sign" style={place(18, 13, 64, 15)}>Shelter</h1>
-          <span className="shelter-sign" style={place(315, 13, 26, 15)}>{player.gold}</span>
-          <span className="shelter-label" style={place(225, 29, 39, 8)}>Materials</span>
-          <span className="shelter-label" style={place(174, 178, 40, 9)}>Bag</span>
+            <h1 className="shelter-sign" style={place(18, 13, 64, 15)}>Shelter</h1>
+            <span className="shelter-sign" style={place(315, 13, 26, 15)}>{player.gold}</span>
+            <span className="shelter-label" style={place(225, 29, 39, 8)}>Materials</span>
+            <span className="shelter-label" style={place(174, 178, 40, 9)}>Bag</span>
+          </div>
         </div>
       </div>
-    </div>
+
+      {/* .shelter 밖에 둔다. 안이면 .shelter button 초기화가 창의 버튼 모양까지 지운다. */}
+      {cooking && (
+        <div className="run-result-place craft-place">
+          <CraftPanel
+            title="Cook"
+            recipes={templates.recipes.filter((r) => templates.foods.some((f) => f.stackTemplateId === r.craftedStackTemplateId))}
+            templates={templates}
+            player={player}
+            onPlayerChange={onPlayerChange}
+            onClose={() => setCooking(false)}
+          />
+        </div>
+      )}
+    </>
   )
 }
 

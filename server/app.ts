@@ -405,8 +405,15 @@ export function createApp() {
       return res.status(400).json({ reason: 'invalid_body' });
     }
 
+    // 음식은 안 골라도 되므로 없으면 null이다. 있는데 정수가 아니면 요청이 규격을 어긴 것이다.
+    const foodId: unknown = req.body?.foodId ?? null;
+
+    if (foodId !== null && !Number.isInteger(foodId)) {
+      return res.status(400).json({ reason: 'invalid_body' });
+    }
+
     try {
-      res.status(200).json(await enterDungeon(res.locals.playerId, tier));
+      res.status(200).json(await enterDungeon(res.locals.playerId, tier, foodId as number | null));
     } catch (err) {
       if (err instanceof ServiceError) {
         res.status(err.status).json({ reason: err.reason, details: err.details });

@@ -5,6 +5,7 @@ import LoopEffects from '../components/LoopEffects.jsx'
 import SkillBar from '../components/SkillBar.jsx'
 import StartPanel from '../components/StartPanel.jsx'
 import TalentPanel from '../components/TalentPanel.jsx'
+import SignFace from '../components/SignFace.jsx'
 import { WALL_HEIGHT } from '../barn.js'
 import {
   isHallExit,
@@ -43,7 +44,7 @@ const HALL_ART = { width: HALL_WIDTH * FRAME_SIZE, height: WALL_ABOVE + HALL_HEI
 // fromTier는 방금 물러난 문의 단수(없으면 null), error는 런을 열지 못한 이유다. openTiers는 들어갈 수 있는
 // 가장 높은 단수로, 서버가 계산해 준 값을 App이 넘긴다. attackPower는 스킬 툴팁의 피해 숫자용이다.
 // fromTraining이면 연습장에서 올라온 것이라 사다리 칸에 선다.
-function DungeonHall({ templates, openTiers, attackPower, fromTier, fromTraining, error, onStart, onTrain, onLeave }) {
+function DungeonHall({ templates, openTiers, attackPower, heldStacks, lastFoodId, fromTier, fromTraining, error, onStart, onTrain, onLeave }) {
   // 확인을 기다리는 단수. 문 칸에 서 있는 동안만 값이 있다.
   const [askedTier, setAskedTier] = useState(null)
   const timerRef = useRef(null)
@@ -154,15 +155,14 @@ function DungeonHall({ templates, openTiers, attackPower, fromTier, fromTraining
             style={{ left: TRAINING_LADDER.x * tile, top: TRAINING_LADDER.y * tile }}
           />
           <span
-            className="hall-stand-label"
+            className={`sign hall-stand-label${onLadder ? ' sign-active' : ''}`}
             style={{
               left: (TRAINING_LADDER.x + 0.5) * tile,
               top: (TRAINING_LADDER.y + 1) * tile + 6 * scale,
               fontSize: 12 * Math.max(2, Math.floor(scale / 2)),
             }}
           >
-            {onLadder && <kbd className="main-key">E</kbd>}
-            Training
+            <SignFace icon="sword" showKey={onLadder}>Training</SignFace>
           </span>
           {/* 받침대는 발을 칸 바닥에 맞추고 위로 솟는다(주인공과 같다). 앞줄에 있는 것이 앞에 보여야 하므로, 몸이
               받침대 뒤 칸(위)에 서면 받침대를 몸(.avatar, z-index 1) 위로 올린다. 그 밖에는 몸 아래에 깔린다 — 아래
@@ -178,15 +178,14 @@ function DungeonHall({ templates, openTiers, attackPower, fromTier, fromTraining
             }}
           />
           <span
-            className="hall-stand-label"
+            className={`sign hall-stand-label${atStand && !talentsOpen ? ' sign-active' : ''}`}
             style={{
               left: (TALENT_STAND.x + 0.5) * tile,
               top: (TALENT_STAND.y + 1) * tile + 6 * scale,
               fontSize: 12 * Math.max(2, Math.floor(scale / 2)),
             }}
           >
-            {atStand && !talentsOpen && <kbd className="main-key">E</kbd>}
-            Talents
+            <SignFace icon="book" showKey={atStand && !talentsOpen}>Talents</SignFace>
           </span>
           <FootDust puffs={puffs} onDone={clearPuff} scale={scale} />
           <Avatar player={player} walking={walking} scale={scale} />
@@ -209,8 +208,10 @@ function DungeonHall({ templates, openTiers, attackPower, fromTier, fromTraining
           <div className="run-result-place hall-panel-place">
             <StartPanel
               tier={templates.tiers.find((t) => t.tier === askedTier)}
-              stacks={templates.stacks}
-              onStart={() => onStart(askedTier)}
+              templates={templates}
+              heldStacks={heldStacks}
+              lastFoodId={lastFoodId}
+              onStart={(foodId) => onStart(askedTier, foodId)}
               onCancel={handleCancel}
             />
           </div>

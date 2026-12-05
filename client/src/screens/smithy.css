@@ -125,6 +125,9 @@
 .smithy .smithy-upgrade:active:enabled,
 .smithy .smithy-leave:active { padding-bottom: calc(2px * var(--scale)); }
 
+/* Craft는 간판 모양(game.css의 .sign)이고 left가 가운데다. */
+.smithy .smithy-craft { translate: -50% 0; }
+
 .smithy-level { background: url(/art/smithy/Level.png) 0 0 / 100% 200%; }
 .smithy-level-next { background-position-y: 100%; }
 

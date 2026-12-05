@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { gearStats, upgradedStat } from './stats.js'
+import { applyFood, gearStats, upgradedStat } from './stats.js'
 
 // 케이스 목록과 이유는 docs/test-plan.md의 Q절(GS1~GS8)에 있다. 정답은 백로그 공식
 // base × (1 + 0.1 × 단계)에서 손으로 뽑은 숫자다.
@@ -57,5 +57,28 @@ describe('gear stats (Q)', () => {
     }
 
     expect(gearStats(sharpScythe, TEMPLATES).crit).toBe(68)
+  })
+})
+
+// 음식(2026-12-05, docs/test-plan.md X절). foods는 /api/templates의 모양이다.
+describe('applyFood', () => {
+  const BASE = { attackPower: 15, maxHp: 2000, armor: 112, crit: 50 }
+  const food = (stat, bonusPercent) => ({ stackTemplateId: 1, stat, bonusPercent })
+
+  test('FD5: Mashed Potato raises health by 10% and nothing else', () => {
+    expect(applyFood(BASE, food('maxHp', 10))).toEqual({ ...BASE, maxHp: 2200 })
+  })
+
+  test('FD6: Chili Stew raises attack power by 10%, rounded', () => {
+    // 15 × 1.1 = 16.5 → 17
+    expect(applyFood(BASE, food('attackPower', 10))).toEqual({ ...BASE, attackPower: 17 })
+  })
+
+  test('FD7: Bread adds 5 points of crit chance, not crit rating', () => {
+    expect(applyFood(BASE, food('crit', 5))).toEqual({ ...BASE, critBonus: 0.05 })
+  })
+
+  test('FD8: without food the stats are unchanged', () => {
+    expect(applyFood(BASE, undefined)).toEqual(BASE)
   })
 })

@@ -108,27 +108,10 @@
   image-rendering: pixelated;
 }
 
-/* 받침대 이름표. 홈 기념비 이름표(.monument-label)와 같은 모양이고, 받침대 바로 아래 바닥에 놓는다 — 위에
-   두면 받침대 뒤 칸에 선 몸과 겹친다. */
+/* 받침대 이름표. 받침대 바로 아래 바닥에 놓는다 — 위에 두면 받침대 뒤 칸에 선 몸과 겹친다. 모양은 game.css의 .sign이다. */
 .hall-stand-label {
-  position: absolute;
   z-index: 1;
   translate: -50% 0;
-  padding: 3px 10px;
-  border: var(--px) solid #935a3e;
-  background: #4a2a34;
-  box-shadow: 0 0 0 var(--px) #1d1428;
-  color: #fff3d6;
-  font-weight: 700;
-  line-height: 1;
-  white-space: nowrap;
-  text-shadow: none;
-  --px: calc(1px * var(--scale));
-}
-
-.hall-stand-label .main-key {
-  background: #ffd9a0;
-  color: #3b2420;
 }
 
 /* 특성 창은 방 가운데에 띄운다. 시작 확인 창(.hall-panel-place)과 달리 문을 볼 일이 없다. */

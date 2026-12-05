@@ -1,4 +1,4 @@
--- FarmDelve — 지금까지 지은 15개 테이블. 강화·장착 슬라이스가 일곱을 세웠고,
+-- FarmDelve — 지금까지 지은 16개 테이블. 강화·장착 슬라이스가 일곱을 세웠고,
 -- 농장 슬라이스가 셋(2026-09-03), 던전 슬라이스가 다섯(2026-09-11에 둘,
 -- 2026-09-14에 하나, 2026-09-15에 둘)을 더했다.
 -- 남은 셋(던전 테이블 1개, 특성, 세트 보너스)은 각자의 슬라이스에서 짓는다.
@@ -22,6 +22,7 @@ DROP TABLE IF EXISTS player_stack;
 DROP TABLE IF EXISTS player_plot;
 DROP TABLE IF EXISTS upgrade;
 DROP TABLE IF EXISTS recipe;
+DROP TABLE IF EXISTS food_template;
 DROP TABLE IF EXISTS gear_template;
 DROP TABLE IF EXISTS crop_template;
 DROP TABLE IF EXISTS stack_template;
@@ -260,6 +261,20 @@ CREATE TABLE recipe (
 
   crafted_stack_template_id INTEGER NOT NULL REFERENCES stack_template,
   crafted_amount INTEGER NOT NULL CHECK (crafted_amount > 0)
+);
+
+
+-- 음식(2026-12-05). 던전에 들어갈 때 하나를 쓰면 그 판 동안 능력치가 오른다. 가방에는 다른 재료처럼
+-- player_stack에 쌓이고, 이 표는 "어느 재료가 음식이고 무엇을 올리는가"만 안다. 서버가 이 표로 음식이 아닌
+-- 물건을 음식으로 쓰는 요청을 거른다.
+CREATE TABLE food_template (
+  stack_template_id INTEGER PRIMARY KEY REFERENCES stack_template,
+
+  -- 이름은 클라이언트의 능력치 묶음(stats.js)의 칸 이름과 같다.
+  stat TEXT NOT NULL CHECK (stat IN ('maxHp', 'attackPower', 'crit')),
+
+  -- maxHp와 attackPower는 그 값의 %만큼 곱해 올리고, crit은 치명타 확률에 그 %p를 더한다.
+  bonus_percent INTEGER NOT NULL CHECK (bonus_percent > 0)
 );
 
 

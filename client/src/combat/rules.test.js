@@ -2824,6 +2824,15 @@ describe('critical strikes (R)', () => {
     expect(rest.map((e) => [e.amount, e.crit])).toEqual([[50, false], [50, false]])
   })
 
+  test('FD7: the flat crit bonus from food is added to the chance in combat', () => {
+    // 수치 0의 기본 확률은 5%다. 95%p를 더하면 100%라 어떤 시드로도 치명타다 — 더하지 않으면 5%라 거의 안 뜬다.
+    const stats = { attackPower: 10, maxHp: 2000, armor: 0, crit: 0, critBonus: 0.95 }
+    const base = createInitialState(MONSTERS, [], true, 1, stats, 1)
+    const state = { ...skillReady(), playerCrit: base.playerCrit, playerCritBonus: base.playerCritBonus, rngState: 1 }
+
+    expect(eventsOf(castFurious(state)).at(-1).crit).toBe(true)
+  })
+
   test('CR5: monster hits never crit', () => {
     // GS6과 같은 엘리트(한 방 20)가 곁에 있다. 플레이어 쪽이 언제나 치명타여도 받는 피해는 20 그대로다.
     const base = createInitialState(MONSTERS, [{ packNumber: 1, monsterTemplateId: 2, amount: 1 }])

@@ -16,7 +16,7 @@
 
 import pool from '../db/pool.js';
 import { serviceError } from './errors.js';
-import { gainStack } from './stack.js';
+import { gainStack, spendStack } from './stack.js';
 
 // 최고 클리어보다 몇 단 위까지 들어갈 수 있나(백로그 "highest cleared + 2"). 입장 검사와, 화면에 열린 문을
 // 알려 주는 openTiers(player.ts·아래 completeDungeon)가 이 값 하나를 같이 읽는다 — 클라이언트가 +2를 따로 들고
@@ -27,7 +27,9 @@ export const ENTRY_MARGIN = 2;
 //
 // 반환 타입은 equip과 같은 이유로 적지 않는다(2026-11-22 결정). 아래 제네릭의
 // 숫자 열은 schema.sql에서 전부 INTEGER라 number다.
-export async function enterDungeon(playerId: number, tier: number) {
+// foodId는 이번 런에 쓸 음식의 stack_template_id다. 없으면 null. 버프를 얹는 일은 전투를 돌리는 클라이언트가
+// 하고(client/src/stats.js), 서버는 그것이 음식인지 확인하고 1개를 뺀다.
+export async function enterDungeon(playerId: number, tier: number, foodId: number | null = null) {
   const client = await pool.connect();
 
   try {
@@ -53,6 +55,21 @@ export async function enterDungeon(playerId: number, tier: number) {
     // 경우(highest + 2 == tier)는 통과해야 한다. 부등호가 <= 가 아닌 이유다.
     if (highest + ENTRY_MARGIN < tier) {
       throw serviceError(409, 'tier_too_high', { highestTierCleared: highest });
+    }
+
+    // 잠금 순서는 player → 스택이다(위의 FOR UPDATE 다음에 spendStack). 여기서 던지면 아래의 "앞 런 닫기"와
+    // "새 런 열기"는 일어나지 않는다.
+    const stacks: { stackTemplateId: number; amount: number }[] = [];
+    if (foodId !== null) {
+      const food = await client.query(
+        'SELECT 1 FROM food_template WHERE stack_template_id = $1',
+        [foodId],
+      );
+      // 클라이언트가 보낸 번호라 믿지 않는다. 이 확인이 없으면 아무 재료나 "음식"으로 태울 수 있다.
+      if (food.rowCount === 0) {
+        throw serviceError(404, 'food_not_found');
+      }
+      stacks.push({ stackTemplateId: foodId, amount: await spendStack(client, playerId, foodId, 1) });
     }
 
     // 남아 있던 진행 중 런을 닫는다. 브라우저를 닫고 나간 런이 여기 걸린다 —
@@ -115,6 +132,8 @@ export async function enterDungeon(playerId: number, tier: number) {
       tier,
       startTime: run.rows[0].start_time,
       timeLimitSeconds: limit.rows[0].timeLimitSeconds,
+      // 바뀐 가방 줄. 음식을 안 썼으면 빈 배열이다 — 모양이 늘 같아야 클라이언트가 갈래 없이 합친다.
+      stacks,
     };
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});

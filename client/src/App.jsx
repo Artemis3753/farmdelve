@@ -8,7 +8,8 @@ import Shelter from './screens/Shelter.jsx'
 import Greenhouse from './screens/Greenhouse.jsx'
 import Dungeon from './screens/Dungeon.jsx'
 import DungeonHall from './screens/DungeonHall.jsx'
-import { gearStats } from './stats.js'
+import { applyFood, gearStats } from './stats.js'
+import { mergeStack } from './stacks.js'
 
 // 내 플레이어 상태를 받는다. 처음 온 방문자이거나 쿠키가 만료됐으면(서버가 30일
 // 안 온 게스트를 지운 경우) 서버가 401 guest_not_found로 답한다. 그때 게스트를 하나
@@ -78,6 +79,8 @@ function App() {
 
   // 런을 열지 못한 이유(서버의 reason이나 네트워크 에러). 단수 방에 한 줄로 보여 준다.
   const [enterError, setEnterError] = useState(null)
+  // 이번 런에 먹은 음식의 stackTemplateId. 안 먹었으면 null. 다음 시작 창이 이 값을 미리 골라 둔다.
+  const [foodId, setFoodId] = useState(null)
 
   // 화면 전환 효과의 단계(null / 'closing' / 'opening'). DoorIris가 이것만 보고 그린다.
   const [iris, setIris] = useState(null)
@@ -143,21 +146,28 @@ function App() {
 
   const goHome = () => go('main')
 
+  // 지금 장비에 고른 음식을 얹은 능력치. 던전만 쓴다 — 연습장과 단수 방의 툴팁은 음식 없이 본다.
+  const runStats = () => applyFood(gearStats(player, templates), templates.foods.find((f) => f.stackTemplateId === foodId))
+
   // 서버에 새 런을 연다. 카운트다운이 끝났을 때와 다시 하기를 눌렀을 때 쓴다. 성공하면 enter 응답, 실패하면 null.
   //
   // 실패하면 어느 쪽이든 단수 방으로 돌아가 이유를 보여 준다. runId 없이 싸우면 클리어해도 서버에 알릴 수 없기
   // 때문이다.
-  async function openRun() {
+  async function openRun(chosenFoodId) {
     setEnterError(null)
 
     try {
       const res = await fetch('/api/dungeon/enter', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ tier }),
+        body: JSON.stringify({ tier, foodId: chosenFoodId }),
       })
       const data = await res.json()
-      if (res.ok) return data
+      if (res.ok) {
+        // 서버가 음식을 뺐으면 가방 숫자를 맞춘다. 안 썼으면 빈 배열이라 그대로다.
+        setPlayer((prev) => ({ ...prev, stacks: data.stacks.reduce(mergeStack, prev.stacks) }))
+        return data
+      }
       setEnterError(`Rejected: ${data.reason}`)
     } catch (err) {
       setEnterError(`Request failed: ${err.message}`)
@@ -170,16 +180,18 @@ function App() {
 
   // 카운트다운이 끝났다. 복도 화면은 그대로 두고 런만 끼운다(서 있던 자리가 지켜진다).
   async function handleStartRun() {
-    const data = await openRun()
+    const data = await openRun(foodId)
     if (data) setRun(data)
     return data !== null
   }
 
   // Try again과 Run again. run과 attempt는 반드시 한 번에 바꾼다 — 새 run이 깬 판의 화면에 먼저 끼워지면 그
   // 화면이 "깬 판"이라 새 런의 클리어를 서버에 알려 버린다.
-  async function handleRetry() {
-    const data = await openRun()
+  async function handleRetry(nextFoodId) {
+    const data = await openRun(nextFoodId)
     if (!data) return
+    // 음식도 run·attempt와 같이 바꾼다. 새 판은 뜰 때 능력치를 한 번 읽는다.
+    setFoodId(nextFoodId)
     setRun(data)
     setAttempt((n) => n + 1)
   }
@@ -249,7 +261,10 @@ function App() {
             playSound('door')
             go('training')
           }}
-          onStart={(chosen) => {
+          heldStacks={player.stacks}
+          lastFoodId={foodId}
+          onStart={(chosen, chosenFoodId) => {
+            setFoodId(chosenFoodId)
             setFromTraining(false)
             setEnterError(null)
             setTier(chosen)
@@ -273,7 +288,9 @@ function App() {
           templates={templates}
           run={run}
           tier={templates.tiers.find((t) => t.tier === tier)}
-          stats={gearStats(player, templates)}
+          stats={runStats()}
+          foodId={foodId}
+          heldStacks={player.stacks}
           attempt={attempt}
           nickname={player.nickname}
           onPlayerChange={setPlayer}
