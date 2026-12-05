@@ -187,3 +187,14 @@ export async function setNickname(playerId: number, rawNickname: string) {
   // 리더보드에 보일 이름과 입력칸이 같다.
   return { nickname: result.rows[0].nickname };
 }
+
+// 남에게 보여 줄 이름. 닉네임을 안 정했으면 리더보드와 같은 'Guest #번호'다.
+export async function getDisplayName(playerId: number) {
+  const result = await pool.query<{ name: string }>(
+    `SELECT COALESCE(nickname, 'Guest #' || player_id) AS name
+       FROM player
+      WHERE player_id = $1`,
+    [playerId],
+  );
+  return result.rows[0].name;
+}

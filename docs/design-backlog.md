@@ -11,7 +11,17 @@ Last updated: 2026-11-26
 
 ### Project
 
-- Single-player. No multiplayer, no co-op.
+- Combat is single-player. No co-op.
+- The village shows the other players who are on it, with a name over each
+  head (2026-12-05). It was "no multiplayer" until then. Positions only:
+  nothing in the village affects a save.
+  - Plain WebSocket (`ws`), so reconnecting and dropping dead connections
+    are this project's code rather than a library's.
+  - The connection lasts only while the village screen is up.
+  - A message is sent per step, not on a fixed interval.
+  - The server looks the name up itself. Without a nickname it is
+    `Guest #n`, as on the leaderboard.
+  - One character per player: a newer connection replaces the older one.
 - Real-time action combat (player presses skills, builds a rotation).
 - Three weapon specializations: Scythe (melee), Crossbow (ranged),
   Watering Can (control / debuffs).
@@ -2609,7 +2619,7 @@ Table list is settled — see `data-model.md`. What is left:
 - **Combat meter UI** — the meter itself can wait. Only the damage event
   shape has to be settled early.
 - **Legendary items** — per-item unique effects, too large a scope.
-- **Multiplayer / tank-healer-dps roles** — possible future expansion.
+- **Co-op dungeons / tank-healer-dps roles** — possible future expansion.
 - **Cut from the Definition of Done on 2026-11-22** (see §5 for why):
   - **Dungeon tiers 2 through 10.** The tier rules in §1 stay as designed;
     only tier 1 gets built. **Reopened by the author on 2026-12-02**, with a

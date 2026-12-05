@@ -40,7 +40,7 @@ declare global {
   }
 }
 
-const GUEST_COOKIE = 'farmdelve_guest';
+export const GUEST_COOKIE = 'farmdelve_guest';
 
 // 1년. 쿠키가 먼저 만료되면 DB에는 멀쩡한 세이브가 남아 있는데 주인이 열쇠를
 // 잃는다. 실제 수명은 쿠키가 아니라 월 1회 정리(30일 미접속 삭제)가 정한다.
@@ -51,19 +51,24 @@ const GUEST_COOKIE_MAX_AGE_MS = 365 * 24 * 60 * 60 * 1000;
 // 라우트들이 Number.isInteger로 URL 조각을 거르는 것과 같은 자리의 가드다.
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-// 요청의 쿠키로 게스트를 찾는다. 쿠키가 없거나, 모양이 틀렸거나, 그런 게스트가
-// 없으면(30일 정리로 지워진 경우 포함) null. 검문소와 POST /api/guest 둘 다 쓴다.
+// 쿠키에 담긴 토큰으로 게스트를 찾는다. 토큰이 없거나, 모양이 틀렸거나, 그런 게스트가
+// 없으면(30일 정리로 지워진 경우 포함) null. HTTP 요청과 마을의 WebSocket 연결
+// (presence.ts)이 같은 규칙을 쓴다.
+export async function playerIdFromToken(token: unknown) {
+  if (typeof token !== 'string' || !UUID_PATTERN.test(token)) {
+    return null;
+  }
+  return touchGuest(token);
+}
+
+// 검문소와 POST /api/guest 둘 다 쓴다.
 //
 // req.cookies를 unknown으로 받는 이유: cookie-parser가 채우는 값의 타입은 any라,
 // 그대로 쓰면 typeof 검사를 지워도 TS가 통과시킨다. complete 라우트의 cleared와
 // 같은 방식이다 — 검사가 타입의 근거가 된다.
 async function playerIdFromCookie(req: express.Request) {
   const token: unknown = req.cookies?.[GUEST_COOKIE];
-
-  if (typeof token !== 'string' || !UUID_PATTERN.test(token)) {
-    return null;
-  }
-  return touchGuest(token);
+  return playerIdFromToken(token);
 }
 
 // 검문소. 게임 라우트 10개 앞에서 "이 요청은 누구의 것인가"를 정해 res.locals에
