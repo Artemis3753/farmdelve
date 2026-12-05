@@ -6,7 +6,9 @@ import { STEP_MS } from '../useWalk.js'
 const GLIDE_MS = STEP_MS + 30
 
 // 걸어 다니는 주인공(홈, 단수 방). 그림이 칸보다 커서 발을 칸 바닥에 맞추고 머리가 위로 나간다.
-function Avatar({ player, walking, scale }) {
+//
+// name을 주면 머리 위에 이름표를 단다(마을). 이름표가 캐릭터 안에 있어서 같이 미끄러진다.
+function Avatar({ player, walking, scale, name, nameSize }) {
   const tile = FRAME_SIZE * scale
   return (
     <div
@@ -19,7 +21,13 @@ function Avatar({ player, walking, scale }) {
         // 네 프레임이 두 걸음에 한 바퀴 돈다.
         animationDuration: `${STEP_MS * 2}ms`,
       }}
-    />
+    >
+      {name && (
+        <span className="avatar-name" style={{ fontSize: nameSize }}>
+          {name}
+        </span>
+      )}
+    </div>
   )
 }
 

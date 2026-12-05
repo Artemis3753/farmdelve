@@ -68,6 +68,22 @@
   transition: left linear, top linear;
 }
 
+/* 머리 위 이름표. 마을 바닥이 밝아서 글자 테두리만으로는 안 읽혔다(J 확인, 2026-12-05). 어두운 판을 깐다. */
+.avatar-name {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  translate: -50% 0;
+  padding: 2px 6px;
+  background: rgb(20 16 28 / 82%);
+  font-family: 'Galmuri11', monospace;
+  font-weight: 700;
+  line-height: 1.2;
+  white-space: nowrap;
+  color: #fff;
+  pointer-events: none;
+}
+
 /* 던전의 drawShadow와 같은 모양. 가로 10·12·10은 발이 좁은 마을 그림에서 넓어 보여 8·10·8이다. */
 .avatar::before {
   content: '';

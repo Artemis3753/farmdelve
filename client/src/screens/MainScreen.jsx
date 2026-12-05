@@ -6,6 +6,7 @@ import LoopEffects from '../components/LoopEffects.jsx'
 import SignFace from '../components/SignFace.jsx'
 import { FRAME_SIZE } from '../sprites.js'
 import { useScale } from '../useScale.js'
+import { usePresence } from '../usePresence.js'
 import { STEP_MS, useWalk } from '../useWalk.js'
 import VILLAGE_EFFECTS from '../villageEffects.json'
 import {
@@ -63,6 +64,8 @@ function MainScreen({ lastDoor, onEnter }) {
     },
   })
 
+  const { others, name } = usePresence(player)
+
   const atMonument = nearMonument(player.x, player.y)
   useEffect(() => {
     function handleKeyDown(event) {
@@ -92,6 +95,9 @@ function MainScreen({ lastDoor, onEnter }) {
   // 순위판만 12px로 두면 그 위의 이름표보다 글자가 작아 읽기 어렵다.
   const labelSize = 12 * Math.max(2, Math.floor(scale / 2))
 
+  // 캐릭터 이름표. 건물 이름보다 작게 둔다.
+  const nameSize = 12 * Math.max(1, Math.floor(scale / 3))
+
   const canOpenBoard = atMonument && !boardOpen
 
   return (
@@ -120,7 +126,11 @@ function MainScreen({ lastDoor, onEnter }) {
 
         <div className="main-grid" style={{ left: villageLeft, top: villageTop }}>
           <FootDust puffs={puffs} onDone={clearPuff} scale={scale} />
-          <Avatar player={player} walking={walking} scale={scale} />
+          {/* 남을 먼저 그려서, 같은 칸에 서면 내 캐릭터가 위에 보인다. */}
+          {others.map((other) => (
+            <Avatar key={other.id} player={other} walking={other.walking} scale={scale} name={other.name} nameSize={nameSize} />
+          ))}
+          <Avatar player={player} walking={walking} scale={scale} name={name} nameSize={nameSize} />
 
           {/* 건물 이름은 그림에 있지만 이것은 E가 붙었다 떨어지므로 글자로 둔다. 받침돌 위에 놓는다 — 더 아래면
               읽으려고 선 몸이 가리고, 더 위면 제목 간판과 겹친다. */}

@@ -12,7 +12,8 @@ export default defineConfig({
     // 따로 올리면 브라우저가 API 서버와 직접 대화하게 되고, 그때 CORS 처리가 필요해진다.
     // 한 곳에 합쳐서 올리면(Express가 정적 파일도 서빙) 그때도 출처가 하나라 필요 없다.
     proxy: {
-      '/api': 'http://localhost:3001',
+      // ws: true가 있어야 WebSocket 연결 요청(/api/presence)도 넘겨준다.
+      '/api': { target: 'http://localhost:3001', ws: true },
     },
   },
 })
