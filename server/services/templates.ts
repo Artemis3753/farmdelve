@@ -21,13 +21,13 @@ import { TIME_SCALE } from '../config.js';
 // number와 string이고(is_boss만 boolean), INTERVAL 두 개는 아래에서 ::float8로 바꿔 받아 number다.
 // NULL을 허용하는 열이 하나도 없어서 | null도 없다.
 export async function getTemplates() {
-  // 여덟 쿼리는 서로의 결과를 쓰지 않으므로 기다릴 이유가 없다. Promise.all이
+  // 아홉 쿼리는 서로의 결과를 쓰지 않으므로 기다릴 이유가 없다. Promise.all이
   // 전부 한꺼번에 띄우고 마지막 하나가 끝날 때 배열로 돌려준다.
   //
   // 읽기뿐이라 pool.connect()가 아니라 pool.query()를 쓴다. 쿼리들이 서로 다른
   // 연결로 나가도 상관없다 — 트랜잭션이 아니기 때문이다. 강화 쪽이 연결을 직접
   // 빌렸던 건 BEGIN과 COMMIT이 같은 연결에 있어야 해서였다.
-  const [stacks, gear, upgrades, crops, recipes, monsters, packs, tiers] = await Promise.all([
+  const [stacks, gear, upgrades, crops, recipes, monsters, packs, tiers, foods] = await Promise.all([
     // 별칭에 큰따옴표가 없으면 PostgreSQL이 식별자를 소문자로 눕혀서
     // maxStack이 아니라 maxstack으로 나온다.
     pool.query<{ stackTemplateId: number; name: string; maxStack: number }>(
@@ -177,6 +177,19 @@ export async function getTemplates() {
          FROM dungeon_tier_template
         ORDER BY tier`,
     ),
+
+    // 음식이 무엇을 올리는지. 시작 창의 목록이 읽고, 능력치에 얹는 것도 클라이언트다(client/src/stats.js).
+    pool.query<{
+      stackTemplateId: number;
+      stat: string;
+      bonusPercent: number;
+    }>(
+      `SELECT stack_template_id AS "stackTemplateId",
+              stat,
+              bonus_percent     AS "bonusPercent"
+         FROM food_template
+        ORDER BY stack_template_id`,
+    ),
   ]);
 
   return {
@@ -188,5 +201,6 @@ export async function getTemplates() {
     monsters: monsters.rows,
     packs: packs.rows,
     tiers: tiers.rows,
+    foods: foods.rows,
   };
 }

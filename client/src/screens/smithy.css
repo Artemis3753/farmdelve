@@ -108,8 +108,7 @@
 
 /* 상태가 세로로 쌓인 그림(보통 / 눌림 / 못 누름). 누르면 글자도 그림처럼 2px 내려간다. */
 .smithy .smithy-upgrade,
-.smithy .smithy-leave,
-.smithy .smithy-craft {
+.smithy .smithy-leave {
   display: grid;
   place-items: center;
   padding-bottom: calc(6px * var(--scale));
@@ -118,16 +117,16 @@
 }
 
 .smithy .smithy-upgrade { background: url(/art/smithy/Upgrade.png) 0 0 / 100% 300%; }
-.smithy .smithy-leave,
-.smithy .smithy-craft { background: url(/art/smithy/Leave.png) 0 0 / 100% 200%; }
+.smithy .smithy-leave { background: url(/art/smithy/Leave.png) 0 0 / 100% 200%; }
 .smithy .smithy-upgrade:active:enabled { background-position-y: 50%; }
 .smithy .smithy-upgrade:disabled { background-position-y: 100%; color: #f0e8ee; }
-.smithy .smithy-leave:active,
-.smithy .smithy-craft:active { background-position-y: 100%; }
+.smithy .smithy-leave:active { background-position-y: 100%; }
 
 .smithy .smithy-upgrade:active:enabled,
-.smithy .smithy-leave:active,
-.smithy .smithy-craft:active { padding-bottom: calc(2px * var(--scale)); }
+.smithy .smithy-leave:active { padding-bottom: calc(2px * var(--scale)); }
+
+/* Craft는 간판 모양(game.css의 .sign)이고 left가 가운데다. */
+.smithy .smithy-craft { translate: -50% 0; }
 
 .smithy-level { background: url(/art/smithy/Level.png) 0 0 / 100% 200%; }
 .smithy-level-next { background-position-y: 100%; }
@@ -209,42 +208,4 @@
 @keyframes smithy-hop {
   30% { transform: translateY(calc(-4px * var(--scale))); }
   60% { transform: none; }
-}
-
-/* 제작 창. .smithy 밖에 있어서 글꼴과 글자색을 여기서 다시 정한다. 던전 결과창(.run-result)의 판을 그대로 쓴다. */
-.smithy-craft-place {
-  position: fixed;
-  inset: 0;
-  z-index: 2;
-  color: #e8e6e3;
-  font: 700 24px/1 'Galmuri11', monospace;
-  letter-spacing: 0;
-  -webkit-font-smoothing: none;
-}
-
-.craft-recipes {
-  display: grid;
-  grid-template-columns: repeat(8, max-content);
-  align-items: center;
-  gap: 12px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-/* 줄(li)을 풀어야 여러 레시피가 같은 열을 나눠 써서 세로로 줄이 맞는다(특성 창과 같다). */
-.craft-recipe { display: contents; }
-
-.craft-icon {
-  width: 48px;
-  height: 48px;
-  image-rendering: pixelated;
-}
-
-.craft-short { color: #ff6b5a; }
-
-/* 결과 글자가 없을 때도 한 줄을 비워 두어, 누른 뒤에 버튼이 밀리지 않게 한다. */
-.craft-message {
-  min-height: 1em;
-  margin: 0;
 }

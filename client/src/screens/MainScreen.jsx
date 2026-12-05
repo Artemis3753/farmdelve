@@ -3,6 +3,7 @@ import Avatar from '../components/Avatar.jsx'
 import FootDust from '../components/FootDust.jsx'
 import Leaderboard from '../components/Leaderboard.jsx'
 import LoopEffects from '../components/LoopEffects.jsx'
+import SignFace from '../components/SignFace.jsx'
 import { FRAME_SIZE } from '../sprites.js'
 import { useScale } from '../useScale.js'
 import { STEP_MS, useWalk } from '../useWalk.js'
@@ -124,15 +125,16 @@ function MainScreen({ lastDoor, onEnter }) {
           {/* 건물 이름은 그림에 있지만 이것은 E가 붙었다 떨어지므로 글자로 둔다. 받침돌 위에 놓는다 — 더 아래면
               읽으려고 선 몸이 가리고, 더 위면 제목 간판과 겹친다. */}
           <span
-            className="monument-label"
+            className={`sign monument-label${canOpenBoard ? ' sign-active' : ''}`}
             style={{
               left: (MONUMENT.x + MONUMENT.width / 2) * tile,
               top: (MONUMENT.y + MONUMENT.height) * tile - 5 * scale,
               fontSize: labelSize,
+              // 틀의 픽셀을 마을 배율이 아니라 글자에 맞춘다. 마을 배율 그대로면 명판이 옆의 건물 간판보다 훨씬 크다.
+              '--scale': labelSize / 12,
             }}
           >
-            {canOpenBoard && <kbd className="main-key">E</kbd>}
-            Leaderboard
+            <SignFace icon="trophy" showKey={canOpenBoard}>Leaderboard</SignFace>
           </span>
 
           {boardOpen && (

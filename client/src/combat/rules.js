@@ -108,7 +108,9 @@ function nextRandom(rngState) {
 function rollCrit(state) {
   if (state.rngState === null) return { crit: false, state };
   const { value, rngState } = nextRandom(state.rngState);
-  return { crit: value < critChance(state.playerCrit), state: { ...state, rngState } };
+  // 음식의 치명타(playerCritBonus)는 수치가 아니라 확률이라 변환한 뒤에 더한다.
+  const chance = critChance(state.playerCrit) + (state.playerCritBonus ?? 0);
+  return { crit: value < chance, state: { ...state, rngState } };
 }
 
 // 분노(Rage)는 정수 단위로 센다: 1c = 10 단위, 최대 5c = 50 단위(spec-note). 0.5c를 만드는
@@ -436,6 +438,8 @@ export function createInitialState(monsters, packs, gateOpen = true, tier = 1, s
     playerArmor: stats.armor,
     // 치명타 수치(장비에서 온 원래 숫자). 방어력처럼 확률로 바꾸는 일은 쓸 때 한다(critChance).
     playerCrit: stats.crit,
+    // 음식이 치명타 확률에 바로 더하는 몫(0~1). 안 먹었거나 다른 음식이면 0이다.
+    playerCritBonus: stats.critBonus ?? 0,
     // 치명타 난수의 지금 위치. null이면 치명타를 굴리지 않는다(rollCrit).
     rngState: seed,
     // 이 런의 어픽스(affixesFor). 단수 자체는 들고 있지 않아서, 싸우는 도중 규칙이 볼 것은 이것뿐이다.

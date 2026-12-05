@@ -8,6 +8,7 @@ import { useEffect, useReducer, useRef, useState } from 'react'
 import { playMusic, playSound } from '../audio.js'
 import Icon from '../components/Icon.jsx'
 import EffectLayer from '../components/EffectLayer.jsx'
+import FoodPicker from '../components/FoodPicker.jsx'
 import Leaderboard from '../components/Leaderboard.jsx'
 import BarnLayer from '../components/BarnLayer.jsx'
 import LightLayer from '../components/LightLayer.jsx'
@@ -131,7 +132,30 @@ const COUNTDOWN_MS = 3000
 //
 // training이면 연습장(허수아비 방)이다. 전투와 그림은 던전 그대로이고, 런·시간·처치 수·결과창이 없다. 그래서 run·tier·
 // onStart·onRetry 같은 런의 props는 받지 않는다. 허수아비는 죽지도 때리지도 않아 cleared·defeated가 되지 않는다.
-function DungeonRun({ templates, run, tier, stats, waits, training = false, nickname, onStart, onBack, onLeave, onRetry, onPlayerChange }) {
+function DungeonRun({ templates, run, tier, stats, foodId, heldStacks, waits, training = false, nickname, onStart, onBack, onLeave, onRetry, onPlayerChange }) {
+  // 다시 도전하기 전에 음식을 묻는 창. choosingFood가 true면 결과창 자리에 대신 뜬다. nextFoodId는 거기서 고른 값이다.
+  const [choosingFood, setChoosingFood] = useState(false)
+  const [nextFoodId, setNextFoodId] = useState(null)
+  // enter 요청이 나간 뒤. 두 번 누르면 런이 두 번 열리고 음식도 두 개 나간다.
+  const [starting, setStarting] = useState(false)
+
+  function retryWith(chosenFoodId) {
+    setStarting(true)
+    // 성공하면 이 화면이 새로 뜨고, 실패하면 App이 단수 방으로 보낸다. 어느 쪽이든 starting을 되돌릴 일이 없다.
+    onRetry(chosenFoodId)
+  }
+
+  // Try again과 Run again. 가진 음식이 하나도 없으면 물을 것이 없으니 바로 시작한다.
+  function handleAgain() {
+    const holds = (id) => heldStacks.some((s) => s.stackTemplateId === id && s.amount > 0)
+    if (!templates.foods.some((f) => holds(f.stackTemplateId))) {
+      retryWith(null)
+      return
+    }
+    setNextFoodId(holds(foodId) ? foodId : null)
+    setChoosingFood(true)
+  }
+
   // useReducer는 useState의 사촌이다. useState는 화면이 새 값을 직접 끼워 넣지만
   // (setNow(...)), useReducer는 "무슨 일이 일어났는지"만 알리고 다음 상태는
   // 규칙서 함수가 계산한다. 전투 상태는 한 틱에 여러 값이 같이 바뀌므로, 바꾸는
@@ -749,13 +773,28 @@ function DungeonRun({ templates, run, tier, stats, waits, training = false, nick
             style={{ top: mapTop, height: mapHeight, '--slow-ms': `${SLOW_MS}ms` }}
           >
             <section className="run-result">
+              {choosingFood && (
+                <>
+                  <h2 className="run-result-title">Change food?</h2>
+                  <FoodPicker templates={templates} heldStacks={heldStacks} value={nextFoodId} onChange={setNextFoodId} />
+                  <div className="run-result-row">
+                    <button type="button" className="hud-button" onClick={() => retryWith(nextFoodId)} disabled={starting} autoFocus>
+                      Start
+                    </button>
+                    <button type="button" className="hud-button" onClick={() => setChoosingFood(false)} disabled={starting}>
+                      Back
+                    </button>
+                  </div>
+                </>
+              )}
+
               {/* 백로그: 죽어도 페널티는 없다. 마을로 나가기는 Abandon run이다. Tiers는 새로 연 높은 단에서 지고
                   한 단 내려가려는 경우를 위해 실패 창에도 둔다(J 결정, 2026-12-03). 마을을 돌아 다시 걸어오지 않게. */}
-              {state.defeated && (
+              {!choosingFood && state.defeated && (
                 <>
                   <h2 className="run-result-title overtime">Defeated</h2>
                   <div className="run-result-row">
-                    <button type="button" className="hud-button" onClick={onRetry}>Try again</button>
+                    <button type="button" className="hud-button" onClick={handleAgain} disabled={starting}>Try again</button>
                     <button type="button" className="hud-button" onClick={onBack}>Tiers</button>
                   </div>
                 </>
@@ -763,7 +802,7 @@ function DungeonRun({ templates, run, tier, stats, waits, training = false, nick
 
               {/* 보상은 응답이 온 뒤에만 그린다 — 응답 전이나 실패했을 때는 아직 받지 못한 보상이라서다
                   (실패 이유는 아래 줄이 보여 준다). */}
-              {state.cleared && (
+              {!choosingFood && state.cleared && (
                 <>
                   <h2 className="run-result-title">Cleared</h2>
                   <div className="run-result-row">
@@ -783,8 +822,8 @@ function DungeonRun({ templates, run, tier, stats, waits, training = false, nick
                     <button
                       type="button"
                       className="hud-button"
-                      onClick={onRetry}
-                      disabled={clearPending || canRetrySave}
+                      onClick={handleAgain}
+                      disabled={starting || clearPending || canRetrySave}
                     >
                       Run again
                     </button>
@@ -800,7 +839,7 @@ function DungeonRun({ templates, run, tier, stats, waits, training = false, nick
               {/* 순위는 클리어가 서버에 적힌 뒤에 그린다. Leaderboard는 뜰 때 순위를 받으므로, 먼저 그리면 방금
                   깬 기록이 서버에 적히기 전의 순위를 보여 준다. 이름은 여기서만 정한다(J 결정, 2026-11-27).
                   저장한 이름은 App의 player에도 넣어 둔다 — 다음 클리어 때 칸이 그 이름으로 채워져 있게. */}
-              {clearSaved && (
+              {!choosingFood && clearSaved && (
                 <Leaderboard
                   title="Leaderboard"
                   nickname={nickname}

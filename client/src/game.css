@@ -1123,3 +1123,149 @@
     animation: none;
   }
 }
+
+/* 제작 창. .smithy 밖에 있어서 글꼴과 글자색을 여기서 다시 정한다. 던전 결과창(.run-result)의 판을 그대로 쓴다. */
+.craft-place {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  color: #e8e6e3;
+  font: 700 24px/1 'Galmuri11', monospace;
+  letter-spacing: 0;
+  -webkit-font-smoothing: none;
+}
+
+.craft-recipes {
+  display: grid;
+  grid-template-columns: repeat(9, max-content);
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* 줄(li)을 풀어야 여러 레시피가 같은 열을 나눠 써서 세로로 줄이 맞는다(특성 창과 같다). */
+.craft-recipe { display: contents; }
+
+.craft-icon {
+  width: 48px;
+  height: 48px;
+  image-rendering: pixelated;
+}
+
+.craft-short { color: #ff6b5a; }
+
+.craft-owned { color: #9fc4ff; }
+
+/* 음식의 능력치 색(food_template.stat). 공격력을 빨강으로 하지 않은 것은 재료 부족(.craft-short)과 겹쳐서다. */
+.food-crit { color: #ffd24a; }
+.food-maxHp { color: #7ddc7a; }
+.food-attackPower { color: #ff9a4a; }
+
+/* 결과 글자가 없을 때도 한 줄을 비워 두어, 누른 뒤에 버튼이 밀리지 않게 한다. */
+.craft-message {
+  min-height: 1em;
+  margin: 0;
+}
+
+/* 음식 고르기. 시작 창과 다시 도전 창에서 한 줄에 하나씩 선다. */
+/* 음식 목록이 있는 창은 길어서 뒤의 간판 위까지 내려온다. 글자가 겹쳐 보이지 않게 덜 비치게 한다. */
+.run-result:has(.food-picker) { background: rgba(10, 12, 16, 0.97); }
+
+.food-picker {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.run-result .food-choice {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+}
+
+.food-choice .craft-icon {
+  width: 32px;
+  height: 32px;
+}
+
+/* 고른 줄은 금색 테두리로 알린다. */
+.food-choice[aria-pressed='true'] {
+  outline: 2px solid #ffd24a;
+  color: #ffd24a;
+}
+
+/* 간판 모양 이름표와 버튼(2026-12-05, 시안 E: 아이콘 붙은 금속 명판). 마을·홀의 이름표와 대장간·거처의 버튼이
+   같이 쓴다. 그림 하나를 아홉 조각(border-image)으로 늘려서 글자 길이가 달라도 테두리가 안 깨진다.
+   클래스를 두 번 적은 것은 .smithy button 같은 초기화보다 세게 하려는 것이다. --scale은 각 화면의 무대가 준다. */
+.sign.sign {
+  --px: calc(1px * var(--scale));
+  --face: max(calc(6 * var(--px)), 1em);
+  position: absolute;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  height: calc(var(--face) + 9 * var(--px));
+  margin: 0;
+  padding: 0 calc(7 * var(--px)) 0 calc(17 * var(--px));
+  border: 0 solid transparent;
+  border-radius: 0;
+  border-image-source: url(/art/signs/normal.png);
+  border-image-slice: 8 5 9 16 fill;
+  border-image-width: calc(8 * var(--px)) calc(5 * var(--px)) calc(9 * var(--px)) calc(16 * var(--px));
+  /* 그림에는 몸통 둘레의 밝은 테두리와 그림자 몫(왼1 오1 위1 아래2)이 들어 있어 상자 밖으로 내민다. */
+  border-image-outset: var(--px) var(--px) calc(2 * var(--px)) var(--px);
+  background: none;
+  box-shadow: none;
+  image-rendering: pixelated;
+  color: #fff3d6;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  text-shadow: 0 2px #0e1424;
+}
+
+.sign.sign-active,
+button.sign.sign:hover { border-image-source: url(/art/signs/hover.png); }
+
+button.sign.sign:hover:enabled { filter: none; }
+button.sign.sign:focus-visible { outline: var(--px) solid #fff3c0; outline-offset: var(--px); }
+
+/* 누르면 그림처럼 글자와 아이콘이 1px 내려간다. */
+button.sign.sign:active {
+  border-image-source: url(/art/signs/pressed.png);
+  padding-top: calc(2 * var(--px));
+}
+
+.sign .sign-icon {
+  position: absolute;
+  left: calc(3 * var(--px));
+  top: calc(50% - 4.5 * var(--px));
+  width: calc(9 * var(--px));
+  height: calc(9 * var(--px));
+  image-rendering: pixelated;
+}
+
+button.sign:active .sign-icon { top: calc(50% - 3.5 * var(--px)); }
+
+/* 누를 키는 아이콘 칸에 들어간다. */
+.sign .main-key {
+  position: absolute;
+  left: calc(3 * var(--px));
+  top: calc(50% - (var(--face) + 3 * var(--px)) / 2);
+  box-sizing: border-box;
+  display: grid;
+  place-items: center;
+  width: calc(9 * var(--px));
+  height: calc(var(--face) + 3 * var(--px));
+  margin: 0;
+  padding: 0 0 var(--px);
+  border: var(--px) solid #1d1428;
+  background: #ffd9a0;
+  box-shadow: inset 0 calc(-1 * var(--px)) #c08a50;
+  color: #3b2420;
+  text-shadow: none;
+}

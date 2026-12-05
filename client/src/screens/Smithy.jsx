@@ -3,6 +3,7 @@ import { playSound } from '../audio.js'
 import CraftPanel from '../components/CraftPanel.jsx'
 import ItemIcon from '../components/ItemIcon.jsx'
 import LoopEffects from '../components/LoopEffects.jsx'
+import SignFace from '../components/SignFace.jsx'
 import SMITHY_EFFECTS from '../smithyEffects.json'
 import { useScale } from '../useScale.js'
 import { upgradedStat } from '../stats.js'
@@ -189,9 +190,9 @@ function Smithy({ templates, player, onPlayerChange, onLeave }) {
             {/* 동전 바로 옆은 판자가 밝아 글자가 묻히므로 269부터 쓴다. 강화에 골드 비용을 붙이기로 이미 정해 뒀다(백로그 2026-09-03). 그때
                 이 자리가 "얼마 남았나"를 보는 곳이 된다. */}
             <span className="smithy-sign smithy-gold" style={place(269, 13, 27, 15)}>{player.gold}</span>
-            {/* 나가기와 같은 나무 버튼 그림을 쓴다. */}
-            <button type="button" className="smithy-craft" style={place(160, 13, 40, 18)} onClick={() => setCraftOpen(true)}>
-              Craft
+            {/* left는 간판의 가운데다. 폭은 글자가 정한다. */}
+            <button type="button" className="sign smithy-craft" style={{ left: 180 * scale, top: 13 * scale }} onClick={() => setCraftOpen(true)}>
+              <SignFace icon="hammer">Craft</SignFace>
             </button>
             <button type="button" className="smithy-leave" style={place(306, 13, 40, 18)} onClick={onLeave}>
               Leave
@@ -295,8 +296,11 @@ function Smithy({ templates, player, onPlayerChange, onLeave }) {
 
       {/* .smithy 밖에 둔다. 안이면 .smithy button 초기화가 창의 버튼 모양까지 지운다. */}
       {craftOpen && (
-        <div className="run-result-place smithy-craft-place">
+        <div className="run-result-place craft-place">
           <CraftPanel
+            title="Craft"
+            // 요리(결과물이 음식인 레시피)는 거처에서 한다.
+            recipes={templates.recipes.filter((r) => !templates.foods.some((f) => f.stackTemplateId === r.craftedStackTemplateId))}
             templates={templates}
             player={player}
             onPlayerChange={onPlayerChange}

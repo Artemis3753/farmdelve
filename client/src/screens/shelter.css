@@ -131,3 +131,6 @@ div.shelter-cell:hover::after { content: none; }
   background-position-y: 100%;
   padding-bottom: calc(2px * var(--scale));
 }
+
+/* Cook은 간판 모양(game.css의 .sign)이고 left가 가운데다. */
+.shelter .shelter-cook { translate: -50% 0; }

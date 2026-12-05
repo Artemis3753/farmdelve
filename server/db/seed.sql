@@ -7,7 +7,7 @@
 -- 에러가 나는 것이 아니라 조용히 다른 물건을 가리키게 된다.
 
 
--- 1. 쌓이는 물건 12종. stack_template_id는 GENERATED ALWAYS라 목록에서 뺀다.
+-- 1. 쌓이는 물건 15종. stack_template_id는 GENERATED ALWAYS라 목록에서 뺀다.
 --
 --    여기 있던 icon 열은 지웠다. 이름이 곧 아이콘 키라서 Icon.jsx의 표가 이
 --    name으로 그림을 찾는다 — 그래서 이 목록의 이름을 고치면 화면에서 아이콘이
@@ -27,7 +27,11 @@ VALUES
 
   ('Wheat',             99),
   ('Potato',            99),
-  ('Chili Pepper',      99);
+  ('Chili Pepper',      99),
+
+  ('Mashed Potato',     99),
+  ('Chili Stew',        99),
+  ('Bread',             99);
 
 
 -- 2. 시작 장비 5종의 정의. 2026-12-03 장비를 전투에 이으면서 체력·방어력을 정했다.
@@ -139,6 +143,34 @@ VALUES (
   (SELECT stack_template_id FROM stack_template WHERE name = 'Refined Ironroot'),
   1
 );
+
+
+-- 5-1. 음식 셋(2026-12-05). 작물 3개가 1인분이다(백로그의 물약 비율을 그대로 가져왔다). 수치는 잠정이다.
+INSERT INTO recipe (
+  ingredient_stack_template_id, ingredient_amount,
+  crafted_stack_template_id, crafted_amount
+)
+SELECT
+  (SELECT stack_template_id FROM stack_template WHERE name = v.crop_name),
+  3,
+  (SELECT stack_template_id FROM stack_template WHERE name = v.food_name),
+  1
+FROM (VALUES
+  ('Potato',       'Mashed Potato'),
+  ('Chili Pepper', 'Chili Stew'),
+  ('Wheat',        'Bread')
+) AS v(crop_name, food_name);
+
+INSERT INTO food_template (stack_template_id, stat, bonus_percent)
+SELECT
+  (SELECT stack_template_id FROM stack_template WHERE name = v.food_name),
+  v.stat,
+  v.bonus
+FROM (VALUES
+  ('Mashed Potato', 'maxHp',       10),
+  ('Chili Stew',    'attackPower', 10),
+  ('Bread',         'crit',         5)
+) AS v(food_name, stat, bonus);
 
 
 -- 6. 던전 하나. DoD가 던전 한 곳이라 행도 하나지만, 코드 상수가 아니라 표로

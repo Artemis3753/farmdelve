@@ -1,3 +1,5 @@
+import { useState } from 'react'
+import FoodPicker from './FoodPicker.jsx'
 import Icon from './Icon.jsx'
 import { affixesFor } from '../combat/rules.js'
 
@@ -10,7 +12,12 @@ function formatLimit(seconds) {
 }
 
 // 던전 시작 확인. tier는 /api/templates의 tiers 한 줄이다.
-function StartPanel({ tier, stacks, onStart, onCancel }) {
+function StartPanel({ tier, templates, heldStacks, lastFoodId, onStart, onCancel }) {
+  const { stacks } = templates
+  // 지난 판의 음식이 남아 있으면 그대로 골라 둔다. 다 떨어졌으면 없음이다.
+  const [foodId, setFoodId] = useState(
+    () => (heldStacks.some((s) => s.stackTemplateId === lastFoodId && s.amount > 0) ? lastFoodId : null),
+  )
   const crest = stacks.find((s) => s.stackTemplateId === tier.rewardCrestStackTemplateId)
   return (
     <section className="run-result">
@@ -28,9 +35,10 @@ function StartPanel({ tier, stacks, onStart, onCancel }) {
           {affixesFor(tier.tier).map((affix) => <span key={affix}>{AFFIX_LABELS[affix]}</span>)}
         </div>
       )}
+      <FoodPicker templates={templates} heldStacks={heldStacks} value={foodId} onChange={setFoodId} />
       <div className="run-result-row">
         {/* 손이 걷는 키에 있으므로 Enter로 바로 시작할 수 있게 초점을 준다. */}
-        <button type="button" className="hud-button" onClick={onStart} autoFocus>Start</button>
+        <button type="button" className="hud-button" onClick={() => onStart(foodId)} autoFocus>Start</button>
         <button type="button" className="hud-button" onClick={onCancel}>Cancel</button>
       </div>
     </section>

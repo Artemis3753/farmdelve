@@ -36,3 +36,21 @@ export function gearStats(player, templates) {
 
   return stats
 }
+
+// 음식 하나를 능력치에 얹는다(2026-12-05). food는 /api/templates의 foods 한 줄이고, 안 먹었으면 undefined다.
+//
+// 치명타만 갈래가 다르다. 장비의 crit은 확률이 아니라 수치라서(combat/rules.js critChance) 거기에 5를 더하면
+// 5%p가 아니다. 확률에 그대로 더할 몫을 critBonus 칸에 따로 싣는다.
+export function applyFood(stats, food) {
+  if (!food) return stats
+  const bonus = food.bonusPercent / 100
+  if (food.stat === 'crit') return { ...stats, critBonus: bonus }
+  return { ...stats, [food.stat]: Math.round(stats[food.stat] * (1 + bonus)) }
+}
+
+const STAT_LABELS = { maxHp: 'HP', attackPower: 'Attack', crit: 'Crit' }
+
+// 화면에 적는 짧은 글. 'HP +10%'
+export function foodBonusText(food) {
+  return `${STAT_LABELS[food.stat]} +${food.bonusPercent}%`
+}

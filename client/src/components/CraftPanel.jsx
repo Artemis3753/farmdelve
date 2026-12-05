@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react'
 import { playSound } from '../audio.js'
 import { mergeStack } from '../stacks.js'
+import { foodBonusText } from '../stats.js'
 import ItemIcon from './ItemIcon.jsx'
 
-// 대장간의 제작 창. 레시피는 templates.recipes에 있는 만큼 줄이 생긴다 — 지금은 정제 한 줄이고, 물약 레시피를
-// DB에 넣으면 여기는 그림(ItemIcon의 표)만 더하면 된다.
+// 제작 창. 대장간(정제)과 거처(요리)가 같이 쓰고, 어느 레시피를 보여 줄지는 부르는 쪽이 recipes로 정한다.
+// 레시피를 DB에 더하면 여기는 그림(ItemIcon의 표)만 더하면 된다.
 //
 // 서버가 한 번의 요청에 1회분만 만들므로(services/craft.ts) 버튼 한 번이 한 개다.
-function CraftPanel({ templates, player, onPlayerChange, onClose }) {
+function CraftPanel({ title, recipes, templates, player, onPlayerChange, onClose }) {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState(null)
 
@@ -55,13 +56,16 @@ function CraftPanel({ templates, player, onPlayerChange, onClose }) {
 
   return (
     <section className="run-result">
-      <h2 className="run-result-title">Craft</h2>
+      <h2 className="run-result-title">{title}</h2>
       <ul className="craft-recipes">
-        {templates.recipes.map((recipe) => {
+        {recipes.map((recipe) => {
           const ingredient = nameOf(recipe.ingredientStackTemplateId)
           const crafted = nameOf(recipe.craftedStackTemplateId)
           const held = heldOf(recipe.ingredientStackTemplateId)
           const short = held < recipe.ingredientAmount
+          const food = templates.foods.find((f) => f.stackTemplateId === recipe.craftedStackTemplateId)
+          // 음식 줄은 올려 주는 능력치의 색을 입혀 줄끼리 구분되게 한다. 정제 줄은 색이 없다.
+          const color = food && `food-${food.stat}`
 
           return (
             <li key={recipe.recipeId} className="craft-recipe">
@@ -73,8 +77,10 @@ function CraftPanel({ templates, player, onPlayerChange, onClose }) {
               </span>
               <span>→</span>
               <ItemIcon of={crafted} className="craft-icon" />
-              <span>{crafted}</span>
-              <span>{heldOf(recipe.craftedStackTemplateId)}</span>
+              <span className={color}>{crafted}</span>
+              {/* 정제 줄에는 적을 효과가 없지만, 격자의 열을 지키려고 칸은 남긴다. */}
+              <span className={color}>{food && foodBonusText(food)}</span>
+              <span className="craft-owned">×{heldOf(recipe.craftedStackTemplateId)}</span>
               <button
                 type="button"
                 className="hud-button"

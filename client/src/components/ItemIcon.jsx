@@ -19,6 +19,9 @@ const FILES = {
   Wheat: 'wheat',
   Potato: 'potato',
   'Chili Pepper': 'chili',
+  'Mashed Potato': 'mashedPotato',
+  'Chili Stew': 'chiliStew',
+  Bread: 'bread',
 }
 
 /**
