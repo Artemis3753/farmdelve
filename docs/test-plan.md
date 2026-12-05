@@ -790,6 +790,20 @@ display, and the aura stopping on defeat or a clear (the code passes `false` for
 Breakages: 11. Ten were caught at first. The survivor let dummies attack for 0 damage; TR1 now
 also checks that no event was recorded.
 
+### W. Crafting — `craftItem` (2026-12-05)
+
+`server/test/craft.test.ts`, against the real test database. Written after the service, when the craft
+window was added.
+
+| # | Case |
+|---|---|
+| CF1 | 5 Ironroot are spent and 1 Refined Ironroot is added |
+| CF2 | With 4 Ironroot the call is rejected with 409 and nothing changes |
+| CF3 | An unknown recipe is rejected with 404 and nothing changes |
+
+Turning the service's `COMMIT` into `ROLLBACK` made CF1 fail. The window was checked by hand and in
+headless Chrome against the test database: crafting, the disabled button when short, and Esc.
+
 ## Movement rule change (2026-11-17)
 
 The author changed the rule from "the first step comes on the next tick" to "a key

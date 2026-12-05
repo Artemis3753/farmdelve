@@ -28,8 +28,8 @@ In development. Working end to end, from the screen to the database:
 - **Inventory and equipping**
 - **Guest players** — every browser gets its own save without signing up
 
-Crafting, which refines produce into an upgrade material, has an endpoint
-(`POST /api/craft/:recipeId`) but no screen yet.
+The smithy's Craft window refines Ironroot into the upgrade material. The other
+crops have no recipe yet.
 
 The dungeon screen runs combat in the browser. Arrow keys or WASD move one
 tile at a time, monster packs aggro and chase, both sides auto-attack, and

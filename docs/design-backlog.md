@@ -77,6 +77,12 @@ Last updated: 2026-11-26
   - 5 Ironroot -> 1 refined upgrade material
 - Reuses the same atomic-transaction pattern as gear upgrading
   (check materials -> consume -> produce, all or nothing).
+- **Craft window as built (2026-12-05).** A Craft button in the smithy opens a
+  window with one row per row of the `recipe` table; one click makes one batch.
+  Only the Ironroot recipe exists. The two potion recipes were put off the same
+  day, so Potato and Chili Pepper still have no use.
+- New guests still get 40 Refined Ironroot (kept 2026-12-05): without it a
+  playtester would wait an hour for Ironroot before upgrading again.
 
 ### Gear upgrading (2026-08-26, specified)
 
