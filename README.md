@@ -28,20 +28,27 @@ In development. Working end to end, from the screen to the database:
 - **Inventory and equipping**
 - **Guest players** — every browser gets its own save without signing up
 
-The smithy's Craft window refines Ironroot into the upgrade material. The other
-crops have no recipe yet.
+The smithy's Craft window refines Ironroot into the upgrade material. The
+shelter's Cook window turns the other three crops into food that boosts max
+health, attack power or crit chance for one dungeon run. Upgraded gear raises
+the attack, health, armor and crit chance the hero fights with.
 
 The dungeon screen runs combat in the browser. Arrow keys or WASD move one
 tile at a time, monster packs aggro and chase, both sides auto-attack, and
 four skills share a global cooldown: two build Rage, two spend it, and one of
 the spenders leaves a bleed. Two more are cooldowns off the global cooldown:
-one raises all damage, the other marks a patch of ground where enemies take more. The dungeon's door leads to a room with
-a door per tier, where only tier 1 is open. A start is confirmed there, and
-after a three-second count behind a fence the server opens a run and a
-panel counts down the time limit and the kills. Killing the last monster
-reports the clear, and the server pays gold and Seed Crests that the smithy
-can spend. The first full 22-monster run played by hand cleared in 2:57,
-inside the 5-minute limit.
+one raises all damage, the other marks a patch of ground where enemies take
+more. A damage meter breaks the damage down by skill.
+
+The dungeon's door leads to a room with a door for each of ten tiers. Doors
+open up to two tiers above your best in-time clear. Monsters gain 8% health and
+damage per tier; from tier 5 they enrage at low health, and from tier 9 each
+death also leaves a stacking damage-over-time on the player. A start is
+confirmed at the door, and after a three-second count behind a fence the server
+opens a run and a panel counts down the time limit (five to seven minutes by
+tier) and the kills. The last pack's death brings out a boss with a charge
+attack. Killing it reports the clear, and the server pays gold and crests that
+the smithy can spend. An overtime clear pays half the gold and no crests.
 
 A ladder in the room with the tier doors leads down to a training room (press
 E on it): one dummy and a cluster of five that never die, move or attack. The
@@ -49,8 +56,9 @@ damage meter there counts from the first hit to the last, and R resets it
 along with Rage and the cooldowns. It runs in the browser only, with no run on
 the server.
 
-A leaderboard on the main screen and the clear screen ranks each player's
-fastest in-time tier 1 clear. A nickname can be set on the clear screen.
+A leaderboard on the main screen and the clear screen ranks players by their
+highest tier cleared in time, then by the fastest time at it. A nickname can be
+set on the clear screen.
 
 ## 🏃 Running it locally
 
@@ -110,7 +118,7 @@ React + Vite  :5173
 Express       :3001
      │   pg
      ▼
-PostgreSQL          15 tables
+PostgreSQL          16 tables
 ```
 
 - `server/services/` — one file per feature. None of them know about `req` or
@@ -122,9 +130,10 @@ PostgreSQL          15 tables
 - `server/db/` — `schema.sql` and `seed.sql`. No migration tool.
 - `client/src/screens/` — one file per screen, switched by `useState` rather
   than a router.
-- `client/src/combat/rules.js` — combat as a reducer with no randomness and no
-  clock of its own. `Dungeon.jsx` dispatches a tick ten times a second, plus
-  the key presses.
+- `client/src/combat/rules.js` — combat as a reducer with no clock of its own.
+  Critical strikes are rolled from a seed held in its state, so the same seed
+  and inputs replay the same fight. `Dungeon.jsx` dispatches a tick ten times a
+  second, plus the key presses.
 - `client/src/scale.js` — picks the largest whole multiple of the pixel art
   that fits the window.
 
@@ -173,7 +182,7 @@ Settings, rebuild and teardown steps are in
 | Method | Path | |
 |---|---|---|
 | `GET` | `/api/health` | database reachable? |
-| `GET` | `/api/templates` | static data — item names, crops, recipes, upgrade costs, dungeon tiers. Fetched once |
+| `GET` | `/api/templates` | static data — item names, crops, recipes, foods, upgrade costs, dungeon tiers. Fetched once |
 | `POST` | `/api/guest` | creates a guest player and sets its cookie |
 | `GET` | `/api/player` | everything that changes — gold, stacks, gear, plots |
 | `POST` | `/api/gear/:gearInstanceId/upgrade` | rolls for `+1`. The roll is server-side |
@@ -181,9 +190,9 @@ Settings, rebuild and teardown steps are in
 | `POST` | `/api/plots/:plotNumber/plant` | body `{ cropTemplateId }` |
 | `POST` | `/api/plots/:plotNumber/harvest` | returns produce, seeds and gold |
 | `POST` | `/api/craft/:recipeId` | spends ingredients, returns the result |
-| `POST` | `/api/dungeon/enter` | body `{ tier }`. Closes any leftover run as failed, then starts a new one |
+| `POST` | `/api/dungeon/enter` | body `{ tier, foodId? }`. Closes any leftover run as failed, spends the food if one was picked, then starts a new run |
 | `POST` | `/api/dungeon/:runId/complete` | body `{ cleared }`. An overtime clear counts but does not raise the best tier |
-| `GET` | `/api/leaderboard` | fastest tier 1 clears: top 10 plus your own rank |
+| `GET` | `/api/leaderboard` | highest in-time tier, then fastest time: top 10 plus your own rank |
 | `PUT` | `/api/player/nickname` | body `{ nickname }`. The name shown on the leaderboard |
 
 Every write that touches more than one row runs in one transaction and either
@@ -214,8 +223,8 @@ function, `create_player()`, that the seed uses for its development player.
   server is a command typed in by hand.
 - **No migrations.** `schema.sql` drops and recreates everything, so
   `npm run db:reset` wipes the save — and on the demo, a schema change
-  means either wiping the database volume and every guest with it, or an
-  `ALTER TABLE` typed in by hand.
+  means either wiping the database volume and every guest with it, or a
+  one-off SQL change run by hand, like `server/db/update-*.sql`.
 - **Dungeon clears are self-reported.** The client says whether a run was
   cleared; the server only keeps the clock. Accepted for a portfolio game —
   the leaderboard built on these runs can be cheated.
@@ -230,14 +239,16 @@ The finish line is fixed in the Definition of Done at the end of
 - 🎨 A pixel UI kit across every screen, and icons that match the pack
 - 🧪 A playtest of the public URL
 
-Deliberately not planned: dungeon tiers 2–10, the talent tree, and
-the Crossbow and Watering Can specializations — all designed, none built.
+Deliberately not planned: the talent tree (the lectern beside the tier doors
+only says "Coming soon") and the Crossbow and Watering Can specializations —
+all designed, none built.
 
 ## 🤖 Working with Claude Code
 
-[`CLAUDE.md`](CLAUDE.md) holds one rule for Claude Code in this repo: before
+[`CLAUDE.md`](CLAUDE.md) holds two rules for Claude Code in this repo. Before
 offering options on a combat or stat decision, look up how WoW and Fellowship
-solved the same problem, and put that comparison into the options. The "Stats"
+solved the same problem, and put that comparison into the options. And keep UI
+text to short labels and numbers, not sentences that explain rules. The "Stats"
 section of [`docs/design-backlog.md`](docs/design-backlog.md) is an example —
 it compares the armor formula `armor / (armor + 1000)` with the banded
 diminishing returns those two games use.
@@ -266,10 +277,10 @@ The font is [Galmuri11](https://github.com/quiple/galmuri)
 by **Lee Minseo**, under the
 [SIL Open Font License 1.1](client/public/fonts/LICENSE.txt).
 
-Item and gear icons outside the smithy come from [game-icons.net](https://game-icons.net),
-made by **Lorc**, **Delapouite**, **Lucas** and **Irongamer**, and licensed
+The crest icons on the start panel and the clear screen come from
+[game-icons.net](https://game-icons.net), made by **Lorc**, **Delapouite**, **Lucas** and **Irongamer**, and licensed
 under [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/).
 
-They are recolored here, and seeds and crests are drawn onto backgrounds
+They are recolored here, and drawn onto backgrounds
 that are not part of the originals — see
 [`Icon.jsx`](client/src/components/Icon.jsx).
