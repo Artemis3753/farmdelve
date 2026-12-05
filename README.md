@@ -2,9 +2,10 @@
 
 [![CI](https://github.com/Artemis3753/farmdelve/actions/workflows/ci.yml/badge.svg)](https://github.com/Artemis3753/farmdelve/actions/workflows/ci.yml)
 
-A single-player browser game where the farm feeds the dungeon: grow crops,
+A browser game where the farm feeds the dungeon: grow crops,
 refine them into upgrade materials, push your gear to `+1`, `+2`, … and take
-it into a timed dungeon run.
+it into a timed dungeon run. You fight alone, and see other players walking
+around the village.
 
 **Play it:** https://d3vo9j7lhnrych.cloudfront.net — each browser gets its
 own save without signing up, and crops grow ten times faster than their
@@ -27,6 +28,8 @@ In development. Working end to end, from the screen to the database:
 - **Gear upgrading** — spend materials on a `+1` roll that can fail
 - **Inventory and equipping**
 - **Guest players** — every browser gets its own save without signing up
+- **Shared village** — other players on the main screen are shown live, with
+  their names
 
 The smithy's Craft window refines Ironroot into the upgrade material. The
 shelter's Cook window turns the other three crops into food that boosts max
@@ -127,6 +130,9 @@ PostgreSQL          16 tables
 - `server/app.ts` builds the Express app and `server/index.ts` only starts
   listening, so the HTTP tests can send requests to a fresh app without
   opening a port.
+- `server/presence.ts` — who is in the village, over a WebSocket on the same
+  HTTP server. The list lives in memory. `client/src/usePresence.js` is the
+  other end and reconnects with a growing delay.
 - `server/db/` — `schema.sql` and `seed.sql`. No migration tool.
 - `client/src/screens/` — one file per screen, switched by `useState` rather
   than a router.
@@ -193,7 +199,8 @@ Settings, rebuild and teardown steps are in
 | `POST` | `/api/dungeon/enter` | body `{ tier, foodId? }`. Closes any leftover run as failed, spends the food if one was picked, then starts a new run |
 | `POST` | `/api/dungeon/:runId/complete` | body `{ cleared }`. An overtime clear counts but does not raise the best tier |
 | `GET` | `/api/leaderboard` | highest in-time tier, then fastest time: top 10 plus your own rank |
-| `PUT` | `/api/player/nickname` | body `{ nickname }`. The name shown on the leaderboard |
+| `PUT` | `/api/player/nickname` | body `{ nickname }`. The name shown on the leaderboard and in the village |
+| WebSocket | `/api/presence` | village positions. The messages are listed at the top of `server/presence.ts` |
 
 Every write that touches more than one row runs in one transaction and either
 commits whole or rolls back whole. A **409** means the request itself was fine
@@ -228,6 +235,9 @@ function, `create_player()`, that the seed uses for its development player.
 - **Dungeon clears are self-reported.** The client says whether a run was
   cleared; the server only keeps the clock. Accepted for a portfolio game —
   the leaderboard built on these runs can be cheated.
+- **Village positions are not checked.** The server only checks that a
+  position is on the grid, so a modified client can stand in a wall. Nothing
+  in the village affects a save.
 - **Only English profanity is filtered in nicknames.** Korean names are
   allowed, and a Korean swear word gets through.
 
