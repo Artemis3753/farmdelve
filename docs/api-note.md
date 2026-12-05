@@ -7,7 +7,8 @@ response shapes and every rejection reason spelled out.
 Read from `server/index.js` and `server/services/*.js` on 2026-09-14. The
 guest player parts were added from `server/app.ts` and
 `server/services/guest.ts` on 2026-11-23; the server has been TypeScript
-since 2026-11-22, and `index.js` below now means `app.ts`.
+since 2026-11-22, and `index.js` below now means `app.ts`. Every route was
+checked against `app.ts` and `server/services/*.ts` again on 2026-12-05.
 **If the two ever disagree, the code is right and this file is stale.**
 
 | Method | Path | |
@@ -21,8 +22,10 @@ since 2026-11-22, and `index.js` below now means `app.ts`.
 | `POST` | `/api/plots/:plotNumber/plant` | |
 | `POST` | `/api/plots/:plotNumber/harvest` | |
 | `POST` | `/api/craft/:recipeId` | |
-| `POST` | `/api/dungeon/enter` | body `{ tier }`; closes a leftover run first |
+| `POST` | `/api/dungeon/enter` | body `{ tier, foodId? }`; closes a leftover run first |
 | `POST` | `/api/dungeon/:runId/complete` | body `{ cleared }`; the client asserts it |
+| `PUT` | `/api/player/nickname` | body `{ nickname }` |
+| `GET` | `/api/leaderboard` | top 10 plus your own rank |
 
 ## Shared rules
 
@@ -81,7 +84,7 @@ body  none
 
 ```
 body  none
-200   { stacks, gear, upgrades, crops, recipes, monsters, packs, tiers }
+200   { stacks, gear, upgrades, crops, recipes, monsters, packs, tiers, foods }
 500   internal_error
 ```
 
@@ -101,6 +104,10 @@ body  none
 > `tiers` is `tier`, `timeLimitSeconds`, `rewardGold`, `rewardCrestStackTemplateId`
 > and `rewardCrestAmount` for each of the ten tiers. The start confirmation shows
 > them before `POST /api/dungeon/enter`, because that request starts the clock.
+>
+> `gear` carries each item's base stats (`baseAttackPower`, `baseHealth`,
+> `baseArmor`, `baseCrit`); the client applies the upgrade level. `foods` is
+> `stackTemplateId`, `stat` and `bonusPercent` per food.
 
 ### `GET /api/player`
 
@@ -111,7 +118,9 @@ body  none
 500   internal_error
 ```
 
-`player` spreads `gold` and `highestTierCleared` at the top level.
+`player` spreads `gold`, `highestTierCleared`, `openTiers` and `nickname` at
+the top level. `openTiers` is the highest tier the player may enter: best clear
+plus two, capped at the last tier. `nickname` is `null` until one is set.
 `equipped` is an object keyed by slot, not an array.
 
 > The middleware has just found this player, so the 404 needs the row to be
@@ -230,7 +239,7 @@ body  none
         stacks: [ ... ],
         gold,
         gained: { gold, crop, seeds } }
-404   plot_not_found
+404   plot_not_found | player_not_found
 409   plot_empty | not_ready
 500   internal_error
 ```
@@ -265,14 +274,19 @@ progress endpoint, so nothing here can tell you how far into a run a player is.
 ### `POST /api/dungeon/enter`
 
 ```
-body  { tier }
-200   { runId, tier, startTime, timeLimitSeconds }
+body  { tier, foodId? }     foodId is a food's stackTemplateId, or null
+200   { runId, tier, startTime, timeLimitSeconds, stacks }
 400   invalid_body
-404   player_not_found
+404   player_not_found | food_not_found
 409   tier_too_high            details { highestTierCleared }
+      insufficient_materials   details from spendStack
 500   internal_error
 ```
 
+> **Food is spent in the transaction that opens the run**, so it is gone even
+> if the run is lost or abandoned. `stacks` is the food's new balance, empty
+> when none was picked. The client applies the bonus, since it runs the combat.
+>
 > Unlike every other write endpoint, nothing rides in the URL — at this point
 > the run does not exist yet, so there is nothing to point at.
 >
@@ -298,7 +312,8 @@ body  { tier }
 
 ```
 body  { cleared }          boolean, and only true or false
-200   { status, overtime, highestTierCleared }
+200   { status, overtime, highestTierCleared, openTiers,
+        stacks, gold, gained: { gold, crests } }
 400   invalid_body
 404   run_not_found
 409   run_already_ended       details { status }
@@ -324,23 +339,54 @@ body  { cleared }          boolean, and only true or false
 > beating the timer, and the limit would only shave rewards instead of gating
 > progress — the same split WoW makes by handing back a lower keystone.
 >
-> `highestTierCleared` comes back `null` when nothing moved, and the new value
-> otherwise. `GREATEST` in SQL keeps a lower tier from lowering the record,
-> and keeps read-compare-write from becoming three steps with a gap in them.
+> `highestTierCleared` and `openTiers` are `null` after a failed or overtime
+> run. After an in-time clear they carry the current values, even when a lower
+> tier left them unchanged. `GREATEST` in SQL keeps a lower tier from lowering
+> the record, and keeps read-compare-write from becoming three steps with a gap
+> in them.
+>
+> **Rewards:** an in-time clear pays the tier's gold and crests, an overtime
+> clear pays half the gold (rounded down) and no crests, a failed run pays
+> nothing. `gold` and `stacks` are balances, `gained` is what this run added,
+> as in the harvest response.
 
-**Rewards are not here yet.** Gold and crests per tier are unsettled
-(`design-backlog.md` §2, *Drop details*), so completing a run changes status
-and the best tier and nothing else.
+---
+
+## Leaderboard
+
+### `PUT /api/player/nickname`
+
+```
+body  { nickname }          a string
+200   { nickname }          as stored
+400   invalid_body | invalid_nickname | profane_nickname
+404   player_not_found
+500   internal_error
+```
+
+> The name is normalized to NFC and trimmed first, then must be 2–16
+> characters of English letters, digits, complete Hangul syllables, spaces,
+> `_` or `-`. Only English profanity is filtered.
+
+### `GET /api/leaderboard`
+
+```
+body  none
+200   { top: [ { rank, name, bestTier, seconds, isYou } ],
+        you: { rank, bestTier, seconds } | null }
+500   internal_error
+```
+
+> One board, in-time clears only: the highest tier first, then the fastest
+> time at it, one row per player. A tie shares a rank, so `top` can hold more
+> than ten rows. `you` is `null` only when the player has no in-time clear. A
+> player without a nickname shows as `Guest #<id>`.
 
 ---
 
 ## Not built
 
-- Combat. The dungeon screen reads the monsters and the pack layout from
-  `/api/templates` and draws them in the corridor, but nobody fights yet:
-  the client rules cover walking only, with no attacks, damage, or monster
-  behavior.
-- The remaining dungeon tables — `dungeon_drop`, and whatever the boss
-  needs. Drop rules are still open.
-- Rewards on the completion response.
+- Drops. A clear pays only gold and crests; there is no `dungeon_drop` table.
+- Server-side combat. The fight runs in the client, and the server only keeps
+  the clock.
 - Accounts and login (`design-backlog.md` §4). Guests stand in for them.
