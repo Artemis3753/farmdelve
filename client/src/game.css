@@ -601,7 +601,14 @@
   aspect-ratio: 1;
   /* 바닥은 BarnLayer가 그리므로 칸은 비워 둔다. 균열 빗금만 칸에 칠한다. */
   --rift: none;
-  background-image: var(--rift);
+  /* 뿌리 그림(48×48 한 장)을 칸마다 잘라 보여 주는 층. 균열 빗금 아래에 깔리고, 그림이 없으면 none이다. --rx·--ry는
+     이 칸이 원의 몇 번째 칸인지(0~2)이고, Dungeon.jsx가 넘긴다. */
+  --roots-art: none;
+  background-image: var(--roots-art), var(--rift);
+  background-size: calc(48px * var(--scale)) calc(48px * var(--scale)), auto;
+  background-position: calc(-16px * var(--scale) * var(--rx, 0)) calc(-16px * var(--scale) * var(--ry, 0)), 0 0;
+  background-repeat: no-repeat, repeat;
+  image-rendering: pixelated;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -753,8 +760,23 @@
 
 /* 보스의 돌진 예고. 나한테 위험한 칸이라 붉게 채우고, 나갈 때가 가까울수록 진해진다(--charge 0~1). 빗금(균열)·선
    (스윙·스핀)과 겹쳐도 같이 보이게 배경색만 쓴다. */
-.tile-charge {
+.tile-charge,
+.tile-roots {
   background-color: rgba(224, 22, 43, calc(0.22 + 0.4 * var(--charge)));
+}
+
+/* 뿌리 폭발 그림. 예고는 갈라진 땅(RootsWarn)이고 붉은 칠 위에 얹힌다. 터질 때는 RootsBurst 시트(48px 6프레임)에서
+   --frame번째 프레임의 이 칸 조각을 보여 준다 — 프레임은 게임 틱으로 센다(Dungeon.jsx). */
+.tile-roots {
+  --roots-art: url(/art/roots/RootsWarn.png);
+}
+
+.tile-roots-burst {
+  --roots-art: url(/art/roots/RootsBurst.png);
+  background-size: calc(288px * var(--scale)) calc(48px * var(--scale)), auto;
+  background-position:
+    calc(-1 * (var(--frame) * 48px + var(--rx) * 16px) * var(--scale)) calc(-16px * var(--scale) * var(--ry)),
+    0 0;
 }
 
 /* 자동공격 대상. 쌓인 막대의 대상 표시(.monster-bar-target)와 같은 파랑이다. 붉은색은 밭흙과 붉은 막대에 묻힌다.

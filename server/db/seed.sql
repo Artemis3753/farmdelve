@@ -187,7 +187,7 @@ VALUES ('The Fallow Deep');
 --     정해놨다 — 1~4는 5분, 5~8은 6분, 9~10은 7분.
 --
 --     2026-12-03에 10·15분에서 6·7분으로 줄였다(J). 10단 모두 같은 22마리 복도라서, 몬스터가
---     1단의 두 배(1.08^9)인 10단도 강화 없이 대략 6분이면 깬다. 15분이면 시간 초과가 사실상 없어서
+--     1단의 두 배(1.08^9)인 10단도 강화 없이 대략 6분이면 깬다(이 계산은 2차 밸런스 이전 곡선이다 — 5단부터 12%가 된 지금은 장비 없이 7분에 못 깨는 것이 의도다). 15분이면 시간 초과가 사실상 없어서
 --     문장을 안 주는 벌칙이 의미를 잃는다.
 --
 --     오늘 아침에 "배율은 표에 안 넣는다"고 정했는데 제한 시간은 표에 넣는 것이
@@ -206,14 +206,17 @@ VALUES ('The Fallow Deep');
 --     첫 클리어로 장비 하나를 +2까지(문장 1 + 2) 올리고 2개가 남는다. 골드는 밀 한 칸(20분에
 --     8)보다 확실히 많아서 던전이 주 수입원이라는 백로그 규칙을 지킨다.
 --
---     골드는 100 × 1.08^(tier-1) 반올림이다(2026-12-03). 몬스터가 세지는 비율과 같은 비율로 늘려서
---     1단 100, 10단 200이다. 식이지만 표에 넣는 이유: 보상은 서버가 주고 서버는 이 표를 읽는다.
---     배율처럼 클라이언트가 곱하는 값이 아니다.
+--     골드는 몬스터가 세지는 비율(client/src/combat/rules.js tierScale)을 따라 100 × 배율 반올림이다.
+--     처음(2026-12-03)에는 100 × 1.08^(tier-1)이었고, 2차 밸런스(2026-12-06)에서 5단부터 12%로 꺾었다
+--     (1~4단 8%, 5단부터 12%): 1단 100, 5단 141, 10단 249. 몬스터 곡선이 5단에서 꺾이는데 보상이 8%로 남으면
+--     위험은 가파르게 오르는데 장비 강화 비용을 댈 골드는 느리게 올라 "5단부터 강화 필수"가 막힌다.
+--     식이지만 표에 넣는 이유: 보상은 서버가 주고 서버는 이 표를 읽는다. 배율처럼 클라이언트가 곱하는 값이 아니다.
+--     운영 DB는 update-balance-2026-12.sql을 한 번 돌려야 한다.
 --
 --     문장 번호는 이름으로 찾는다. 3번 블록(강화 비용표)이 문장을 찾는 방식과 같다.
 INSERT INTO dungeon_tier_template
   (tier, time_limit, reward_gold, reward_crest_stack_template_id, reward_crest_amount)
-SELECT v.tier, v.time_limit, round(100 * power(1.08, v.tier - 1))::int,
+SELECT v.tier, v.time_limit, round(100 * power(1.08, least(v.tier, 4) - 1) * power(1.12, greatest(v.tier - 4, 0)))::int,
        (SELECT stack_template_id FROM stack_template WHERE name = v.crest_name),
        5
 FROM (VALUES
@@ -253,14 +256,19 @@ FROM (VALUES
 --     곳이 없다.
 --
 --     보스 Rootmaw(2026-12-02)는 백로그의 60초 × DPS 100 = 유효 체력 6000을 다른 1단 몬스터처럼
---     절반으로 내린 3000이다. 엘리트와 같은 방어 250이라 hp는 2400이다. 돌진의 수치는 규칙서(rules.js)에 있다.
+--     절반으로 내린 3000이다. 엘리트와 같은 방어 250이라 hp는 2400이었다. 돌진의 수치는 규칙서(rules.js)에 있다.
+--
+--     2026-12-06 2차 밸런스에서 보스만 4800으로 되돌렸다(J: "확실히 늘려야겠다"). 유효 체력 6000 = 백로그 원래 값이다.
+--     쫄은 절반이 맞았지만(체인풀링을 요구하지 않으려고), 보스는 마지막 한 마리라 서두를 이유가 없고 기믹이 보이려면
+--     돌진이 여러 번 나올 만큼 오래 버텨야 한다 — 2400이면 첫 돌진(6초)과 다음(16초) 사이에 끝나기 쉬웠다.
+--     운영 DB는 update-balance-2026-12.sql을 한 번 돌려야 한다(이 파일은 빈 볼륨에서만 돈다).
 INSERT INTO monster_template (name, hp, armor, auto_attack, auto_attack_interval, is_boss)
 VALUES
   ('Field Rat',    500,   0, 10, INTERVAL '2 seconds', false),  -- 스웜
   ('Thresher',     800, 250, 20, INTERVAL '2 seconds', false),  -- 엘리트 A, 회전
   ('Blight Slug',  800, 250, 20, INTERVAL '2 seconds', false),  -- 엘리트 B, 장판
   ('Seedspitter',  750,   0, 10, INTERVAL '2 seconds', false),  -- 원거리, 일제사격
-  ('Rootmaw',     2400, 250, 20, INTERVAL '2 seconds', true);   -- 보스, 돌진
+  ('Rootmaw',     4800, 250, 20, INTERVAL '2 seconds', true);   -- 보스, 돌진
 
 
 -- 9. The Fallow Deep의 팩 구성 — 8팩 22마리, 14행. 백로그 §1 Pack layout and
