@@ -823,7 +823,39 @@ FD1–FD4 are in `server/test/food.test.ts`, against the real test database. FD5
 
 The food picker, the Cook button and the question before a retry have no automated test.
 
-### Y. Hit feel — `knockback.js`, `shake.js`, `debris.js`, `hitStop.js`, `whiteFlash.js`, `skillEffects.js` (2026-12-06)
+### Y. Boss roots — `bossMechanicsFor`, `combatReducer`, `inRoots` (2026-12-06)
+
+All in `client/src/combat/rules.test.js`. Times count from the tick the boss appears; tier 5 scale is
+1.08³ × 1.12 = 1.4109, so the hit is 200 × 1.4109 = 282.2 → 282. The charge is pushed out of the way so only
+the roots show. A6 (tier scale) was rewritten for the new curve: tier 4 = 1.2597, 5 = 1.4109, 10 = 2.4864.
+
+| # | Case |
+|---|---|
+| Y1 | Tiers below 5 have no roots (`bossMechanicsFor`, no fields, no events) |
+| Y2 | First wind-up at 11 s lasting 2 s, then every 12 s; the cast is one event |
+| Y3 | Three circles, the first on the player's tile; without a seed the others sit 3 tiles left and right |
+| Y4 | One hit of 282 however long the player stays; tier 10 reads 497 from the roots event |
+| Y5 | Leaving every circle in time takes nothing; standing in any one still hurts |
+| Y6 | Overlapping circles hit once |
+| Y7 | With a seed: same seed, same circles; always inside the corridor and within 4 × 3 of the player; seeds differ |
+| Y8 | Killing the boss during the wind-up stops the roots |
+| Y9 | `inRoots` is 3×3 around each centre and false with nothing winding up |
+
+Eleven breakages (first cast 11 → 10 s, interval 12 → 11 s, roots from tier 4, radius 2, both corridor clamps
+removed, no damage, only the first circle counted, no tier scale on the damage, the first circle off the
+player, never clearing the wind-up) were all caught. The red fill on the screen has no automated test and
+was not looked at in a browser by the author of this change.
+
+### Z. Controls guide — `controls.js` (2026-12-06)
+
+| # | Case |
+|---|---|
+| Z1 | Once marked seen the guide is remembered, even when storage is unavailable |
+| Z2 | The Move row matches the eight key codes `moveKeys.js` accepts |
+
+The button, the window and the first-visit opening have no automated test.
+
+### AA. Hit feel — `knockback.js`, `shake.js`, `debris.js`, `hitStop.js`, `whiteFlash.js`, `skillEffects.js` (2026-12-06)
 
 One test file per module, beside it (`knockback.test.js`, `shake.test.js`, `debris.test.js`,
 `hitStop.test.js`, `whiteFlash.test.js`), plus four cases in `skillEffects.test.js` for the slam arc.

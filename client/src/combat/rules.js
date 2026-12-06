@@ -277,6 +277,28 @@ export const CHARGE_WINDUP_TICKS = secondsToTicks(2);
 const CHARGE_LENGTH = 8;
 const CHARGE_DAMAGE = 300;
 
+// 보스의 두 번째 패턴 "뿌리 폭발"(Roots, 2026-12-06 J 결정, 숫자는 선데이의 잠정값). 5단부터 켜진다(bossMechanicsFor).
+// 땅에 3×3 원 셋을 2초 예고하고 터진다 — 하나는 시전 순간 플레이어가 서 있던 칸, 나머지 둘은 그 근처 아무 칸이다.
+// 한 번 터질 때 겹쳐도 피해는 한 번이다. 피하려면 예고가 끝나기 전에 원 밖으로 나가야 한다.
+//
+// 타이밍은 돌진(6초, 그 뒤 10초마다)과 예고가 겹치지 않게 어긋난다: 11초에 처음, 그 뒤 12초마다라서 예고 구간이
+// 돌진 6~8, 16~18, 26~28초 / 뿌리 11~13, 23~25, 35~37초다. 한 번에 두 곳을 피해야 하는 순간은 만들지 않는다.
+// 예고 2초는 돌진과 같다 — WoW 포럼에도 예고 원이 너무 빨라서 높은 단에서 죽음이 속출한다는 불만이 있다.
+// 2초면 한 칸 0.4초로 5칸을 걸어 나갈 수 있어서 원(반경 1) 밖으로 나가기에 넉넉하다.
+//
+// 피해 200은 최대 체력의 10%다(돌진 300은 15%). 원이 셋이고 12초마다라 돌진보다 자주 오므로 한 방은 가볍게 잡았다.
+const ROOTS_FIRST_TICKS = secondsToTicks(11);
+const ROOTS_INTERVAL_TICKS = secondsToTicks(12);
+export const ROOTS_WINDUP_TICKS = secondsToTicks(2);
+const ROOTS_COUNT = 3;
+export const ROOTS_RADIUS = 1;
+const ROOTS_DAMAGE = 200;
+// 플레이어 칸에서 나머지 원 중심까지의 최대 거리(칸). 가로 ±4, 세로 ±3 — 복도가 9칸 높이라 세로는 더 좁다.
+const ROOTS_SPREAD_X = 4;
+const ROOTS_SPREAD_Y = 3;
+// 시드가 없으면(테스트) 나머지 원은 플레이어 좌우 3칸에 선다. 원끼리 겹치지 않고 플레이어 칸의 원과 붙는 거리다.
+const ROOTS_FALLBACK_OFFSETS = [{ dx: 3, dy: 0 }, { dx: -3, dy: 0 }];
+
 // 방향은 문자열로 들고, 움직일 때만 이 표에서 칸 차이를 찾는다. 상태에 객체를
 // 넣으면 { dx: 1, dy: 0 } === { dx: 1, dy: 0 }이 false라 "오른쪽을 보고 있나"를
 // ===로 물을 수 없다. y는 아래로 갈수록 커진다 — 화면 좌표와 같은 방향이다.
@@ -303,12 +325,27 @@ export function secondsToTicks(seconds) {
   return Math.round(seconds * TICKS_PER_SECOND);
 }
 
-// 단수가 하나 오를 때마다 몬스터 체력·피해가 8%씩 복리로 는다(백로그 Dungeon loop and rewards, 2026-08-26).
-// 10단이 1.08^9 ≈ 2.0배라 +10 강화가 플레이어 스탯에 주는 두 배와 천장이 맞는다. 서버는 1단 값을 모두에게
-// 똑같이 보내고 곱하는 것은 전투를 돌리는 여기다(templates.ts, 2026-09-30). 방어력은 곱하지 않는다 — 피해
-// 감소율로 들어가서 체력 배율과 겹치면 10단이 2배가 아니라 약 2.33배가 된다(2026-09-15).
+// 단수가 하나 오를 때마다 몬스터 체력·피해가 복리로 는다(백로그 Dungeon loop and rewards). 1~4단은 8%씩,
+// 5단부터는 12%씩이다(2차 밸런스, 2026-12-06 J 결정).
+//
+// 왜 꺾는가: 처음 8%(2026-08-26)는 10단이 1.08^9 ≈ 2.0배가 되어 +10 강화(플레이어 스탯 2배)와 천장을 맞춘 값이었다.
+// 그런데 그러면 +10이 아니라 +0으로도 6단 근처까지 실력만으로 갈 수 있다 — J가 원하는 "1~4단은 강화 없이 실력으로,
+// 5단부터는 강화가 있어야 클리어"가 안 된다. 5단부터 12%로 올리면 +0의 위험 지수(체력배율 × 피해배율 ÷ 플레이어
+// 공격·유효체력)가 5단 약 2.0, 10단 약 6.2가 되고, 5칸 모두 +10이어도 10단은 1단 +0의 약 1.8배라 끝단은 강화에
+// 실력까지 보태야 한다. 1~4단은 그대로라 저단 기록과 기존 테스트가 안 바뀐다. 5단이 분노 어픽스 구간의 시작이라
+// 경계가 같다. WoW 쐐기도 구간마다 비율이 다르다(Blizzard 시즌 2 공지: 2~10단 7%, 11단부터 10%).
+//
+// 서버는 1단 값을 모두에게 똑같이 보내고 곱하는 것은 전투를 돌리는 여기다(templates.ts, 2026-09-30). 방어력은
+// 곱하지 않는다 — 피해 감소율로 들어가서 체력 배율과 겹치면 더 가파르게 세진다(2026-09-15).
+const TIER_GROWTH = 0.08;
+const HARD_TIER_START = 5;
+const HARD_TIER_GROWTH = 0.12;
+
 export function tierScale(tier) {
-  return Math.pow(1.08, tier - 1);
+  // 5단 이전 구간만 8%이고, 넘는 단수만 12%로 더 곱한다. 두 구간이 5단에서 끊기지 않고 이어진다.
+  const easySteps = Math.min(tier, HARD_TIER_START - 1) - 1;
+  const hardSteps = Math.max(tier - (HARD_TIER_START - 1), 0);
+  return Math.pow(1 + TIER_GROWTH, easySteps) * Math.pow(1 + HARD_TIER_GROWTH, hardSteps);
 }
 
 // 분노(Raging) 어픽스: 일반 몹이 체력 30% 이하가 되면 죽을 때까지 플레이어에게 주는 피해가 2배다(백로그 Affixes,
@@ -332,6 +369,12 @@ export const BURSTING_DURATION = secondsToTicks(4);
 export function affixesFor(tier) {
   if (tier >= 9) return ['raging', 'bursting'];
   return tier >= 5 ? ['raging'] : [];
+}
+
+// 이 단수의 보스가 쓰는 패턴. 어픽스처럼 구간에 고정이다 — 돌진은 언제나, 뿌리 폭발은 5단부터(분노 어픽스와 같은
+// 경계라 "중단부터 한 겹 더"가 한 번에 느껴진다, J 결정 2026-12-06).
+export function bossMechanicsFor(tier) {
+  return tier >= 5 ? ['charge', 'roots'] : ['charge'];
 }
 
 // 체력이 hp로 바뀐 뒤 이 몬스터가 분노 상태인가. 한 번 분노하면 그대로다(몬스터는 회복하지 않지만, 깃발로 들고
@@ -423,6 +466,10 @@ export function createInitialState(monsters, packs, gateOpen = true, tier = 1, s
         reach: BOSS_REACH,
         // 돌진 피해는 템플릿에 없는 상수라 몸에 단수를 곱한 값을 따로 들려 둔다. 자동공격과 같은 몬스터 피해다.
         chargeDamage: Math.round(CHARGE_DAMAGE * scale),
+        // 뿌리 폭발도 같은 이유로 단수를 곱한 값을 들고 있다. hasRoots는 이 단수에서 켜졌는가 — 등장할 때(spawnBoss)
+        // 첫 시전 틱을 잡을지 정한다.
+        rootsDamage: Math.round(ROOTS_DAMAGE * scale),
+        hasRoots: bossMechanicsFor(tier).includes('roots'),
       }
     : null;
 
@@ -694,6 +741,66 @@ function chargeStep(state) {
 }
 
 
+// 칸 (x, y)가 예고 중인 보스의 뿌리 원 안인가. 원 중심에서 가로·세로 1칸(3×3)이다. 화면도 이 함수로 예고를 칠한다.
+export function inRoots(boss, x, y) {
+  if (!boss.roots) return false;
+  return boss.roots.spots.some((s) => Math.abs(x - s.x) <= ROOTS_RADIUS && Math.abs(y - s.y) <= ROOTS_RADIUS);
+}
+
+
+// 뿌리 원의 중심들을 정한다. 첫 원은 지금 플레이어 칸이고, 나머지는 플레이어 근처다. 중심은 복도 안으로 당긴다 —
+// 복도 밖에 중심이 있으면 원이 반쯤 잘려서 예고가 거의 안 보인다. 시드가 있으면 난수를 꺼내 쓰고 난수 위치를 다음으로
+// 넘긴다(치명타와 같은 상자라 같은 시드면 같은 수열이다).
+function pickRootSpots(state) {
+  const { x, y } = state.player;
+  const spots = [{ x, y }];
+  let next = state;
+
+  for (let i = 1; i < ROOTS_COUNT; i++) {
+    let dx;
+    let dy;
+    if (next.rngState === null) {
+      ({ dx, dy } = ROOTS_FALLBACK_OFFSETS[(i - 1) % ROOTS_FALLBACK_OFFSETS.length]);
+    } else {
+      const first = nextRandom(next.rngState);
+      const second = nextRandom(first.rngState);
+      next = { ...next, rngState: second.rngState };
+      dx = Math.floor(first.value * (ROOTS_SPREAD_X * 2 + 1)) - ROOTS_SPREAD_X;
+      dy = Math.floor(second.value * (ROOTS_SPREAD_Y * 2 + 1)) - ROOTS_SPREAD_Y;
+    }
+    spots.push({
+      x: Math.min(Math.max(x + dx, 0), CORRIDOR_LENGTH - 1),
+      y: Math.min(Math.max(y + dy, 0), CORRIDOR_HEIGHT - 1),
+    });
+  }
+  return { spots, state: next };
+}
+
+
+// 보스의 뿌리 폭발. 때가 되면 원을 정해 예고하고, 예고가 끝난 틱에 그 자리에 서 있는 플레이어를 한 번 때린다.
+// 돌진처럼 원은 예고 시작에 고정된다 — 따라다니면 걸어서는 피할 수 없다.
+function rootsStep(state) {
+  const boss = state.monsters.find((m) => m.nextRootsTick !== undefined);
+  if (!boss) return state;
+
+  if (!boss.roots) {
+    if (state.tick < boss.nextRootsTick) return state;
+    const { spots, state: picked } = pickRootSpots(state);
+    return changeMonster(
+      record(picked, { type: 'cast', source: boss.id, ability: 'roots' }),
+      boss.id,
+      { roots: { releaseTick: state.tick + ROOTS_WINDUP_TICKS, spots }, nextRootsTick: state.tick + ROOTS_INTERVAL_TICKS },
+    );
+  }
+
+  if (state.tick < boss.roots.releaseTick) return state;
+
+  const released = changeMonster(state, boss.id, { roots: null });
+  if (!inRoots(boss, state.player.x, state.player.y)) return released;
+  return damagePlayer(released, [{ source: boss.id, ability: 'roots', amount: boss.rootsDamage }]);
+}
+
+
 // 몬스터 하나의 값만 바꾼 상태.
 function changeMonster(state, id, changes) {
   return { ...state, monsters: state.monsters.map((m) => (m.id === id ? { ...m, ...changes } : m)) };
@@ -875,6 +982,10 @@ function spawnBoss(state, spot) {
       // 예고 중이면 { direction, releaseTick }: 고정된 방향과 돌진이 나가는 틱. 아니면 null.
       charge: null,
       nextChargeTick: state.tick + CHARGE_FIRST_TICKS,
+      // 뿌리 폭발 예고 중이면 { releaseTick, spots }: 터지는 틱과 원 중심들. 아니면 null. 꺼진 단수에서는 nextRootsTick
+      // 자체가 없어서 rootsStep이 보스를 찾지 못하고 지나간다.
+      roots: null,
+      ...(state.boss.hasRoots ? { nextRootsTick: state.tick + ROOTS_FIRST_TICKS } : {}),
     }],
   };
 }
@@ -1259,7 +1370,7 @@ function resetPractice(state) {
 
 
 // 시간이 한 틱 흐른 뒤 전투 쪽에서 일어나는 일: 어그로를 붙이고, MOVE_TICKS 박자에는 걷고,
-// 보스가 돌진하고, 몬스터가 때리고, 채널이 한 틱 돌고, 출혈이 틱하고, 파열이 틱하고, 기억해 둔 스킬이 나가고, 마지막에
+// 보스가 돌진하고, 5단부터는 뿌리를 터뜨리고, 몬스터가 때리고, 채널이 한 틱 돌고, 출혈이 틱하고, 파열이 틱하고, 기억해 둔 스킬이 나가고, 마지막에
 // 플레이어의 자동공격이 나간다(이 순서). 파열이 출혈 뒤라서 같은 틱에 출혈로 죽은 몹의 중첩도 그 틱의 피해에 들어가고,
 // 파열로 죽은 플레이어는 그 틱에 스킬도 자동공격도 쓰지 못한다. 채널이 기억해 둔 스킬보다 먼저라서, 채널의 마지막 틱이 끝난 뒤에야 입력이
 // 나간다. 출혈은 채널 뒤라서 같은 틱에 채널이 죽인 몬스터에게는 틱하지 않고, 출혈로 죽은 몬스터는 기억해
@@ -1272,7 +1383,7 @@ function resetPractice(state) {
 function advanceCombat(state) {
   const pulled = regenStep(pullPacks(state));
   const chased = pulled.tick % MOVE_TICKS === 0 ? spreadStep(chaseStep(pulled)) : pulled;
-  return playerAttackStep(queuedSkillStep(burstingStep(bleedStep(channelStep(attackStep(chargeStep(chased)))))));
+  return playerAttackStep(queuedSkillStep(burstingStep(bleedStep(channelStep(attackStep(rootsStep(chargeStep(chased))))))));
 }
 
 

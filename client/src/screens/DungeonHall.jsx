@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import Avatar from '../components/Avatar.jsx'
+import ControlsPanel from '../components/ControlsPanel.jsx'
 import FootDust from '../components/FootDust.jsx'
 import LoopEffects from '../components/LoopEffects.jsx'
 import SkillBar from '../components/SkillBar.jsx'
@@ -7,6 +8,7 @@ import StartPanel from '../components/StartPanel.jsx'
 import TalentPanel from '../components/TalentPanel.jsx'
 import SignFace from '../components/SignFace.jsx'
 import { WALL_HEIGHT } from '../barn.js'
+import { hasSeenControls, markControlsSeen } from '../controls.js'
 import {
   isHallExit,
   nearTalentStand,
@@ -68,6 +70,13 @@ function DungeonHall({ templates, openTiers, attackPower, heldStacks, lastFoodId
       return true
     },
   })
+
+  // 조작 가이드 창. 처음 이 방에 왔을 때 한 번 저절로 열리고(키를 모르면 문까지 걸어가지도 못한다), 그 뒤로는 오른쪽
+  // 위 Controls 버튼으로만 연다. 열린 순간 "본 것"으로 적어서, 닫지 않고 새로고침해도 다시 뜨지 않는다.
+  const [controlsOpen, setControlsOpen] = useState(() => !hasSeenControls())
+  useEffect(() => {
+    if (controlsOpen) markControlsSeen()
+  }, [controlsOpen])
 
   // 특성 창(Coming soon)이 열려 있는가. 홈 기념비의 순위판처럼 받침대 옆에서 E로 열고 닫는다.
   const [talentsOpen, setTalentsOpen] = useState(false)
@@ -197,6 +206,17 @@ function DungeonHall({ templates, openTiers, attackPower, heldStacks, lastFoodId
         <section className="hud hud-hall" style={{ top: stageHeight - HUD_HEIGHT }}>
           <SkillBar state={null} attackPower={attackPower} />
         </section>
+
+        {/* 던전의 Abandon run과 같은 오른쪽 위 구석. 단수 방에는 그 버튼이 없어서 자리가 비어 있다. */}
+        <button type="button" className="hud-button hall-controls-button" onClick={() => setControlsOpen(true)}>
+          Controls
+        </button>
+
+        {controlsOpen && (
+          <div className="run-result-place hall-talent-place">
+            <ControlsPanel onClose={() => setControlsOpen(false)} />
+          </div>
+        )}
 
         {talentsOpen && (
           <div className="run-result-place hall-talent-place">

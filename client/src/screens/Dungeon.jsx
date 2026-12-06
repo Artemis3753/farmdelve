@@ -32,6 +32,7 @@ import {
   distanceBetween,
   inChargeLane,
   inRift,
+  inRoots,
   inSwingArea,
   BURSTING_DURATION,
   CHARGE_WINDUP_TICKS,
@@ -40,6 +41,8 @@ import {
   CORRIDOR_LENGTH,
   GATE_X,
   MELEE_RANGE,
+  ROOTS_RADIUS,
+  ROOTS_WINDUP_TICKS,
   RAGE_PER_POINT,
   TICKS_PER_SECOND,
 } from '../combat/rules.js'
@@ -63,6 +66,9 @@ const MAP_ART = {
 
 // 화면 양옆 밖에 더 그려 두는 칸 수. 걷는 동안 격자가 한 칸 남짓 밀려 있어서, 없으면 가장자리가 빈다.
 const VIEW_MARGIN = 2
+
+// 균열 범위(3×3)를 켠 직후 보여 주는 시간(틱). 1초 동안 서서히 옅어진다. 그 뒤로는 범위를 칠하지 않는다.
+const RIFT_FLASH_TICKS = TICKS_PER_SECOND
 
 // 키 → 스킬 id. 방향 키와 같은 이유로 event.code(Digit1)를 쓴다. 키 재설정은 이 표를 바꾸는
 // 방식으로 붙일 수 있다(칸 번호와 키를 하나로 묶지 않은 까닭이다). 칸 글자는 SkillBar.jsx의
@@ -126,6 +132,12 @@ function AuraIcon({ icon, seconds, ratio, stacks, debuff = false }) {
 
 // 울타리 문이 열리기까지의 시간. WoW의 10초는 파티가 준비할 시간이고, 여기서는 손을 키보드로 옮길 틈이면 된다.
 const COUNTDOWN_MS = 3000
+
+// 점 (x, y)가 닿는 뿌리 원 하나(없으면 undefined). 원이 겹쳐도 한 칸에는 하나만 고른다 — 그림은 한 장만 깔 수 있다.
+// 닿는지의 기준(반지름)은 규칙서와 같은 ROOTS_RADIUS라서, 칠한 칸과 실제로 맞는 칸이 어긋나지 않는다.
+function circleAt(spots, x, y) {
+  return spots.find((s) => Math.abs(x - s.x) <= ROOTS_RADIUS && Math.abs(y - s.y) <= ROOTS_RADIUS)
+}
 
 // 한 번의 도전. 죽어서 다시 시작하면 이 컴포넌트를 통째로 새로 만든다(맨 아래 Dungeon).
 // run은 서버가 열어 준 런(App의 openRun)이고, 클리어를 알릴 때 runId를 쓴다. 기다렸다 시작하는 판은 카운트다운이
@@ -478,6 +490,32 @@ function DungeonRun({ templates, run, tier, stats, foodId, heldStacks, waits, tr
   const boss = state.monsters.find((m) => m.reach)
   // 돌진 예고가 얼마나 찼는가(0~1). 진해질수록 곧 나간다.
   const chargeRatio = boss?.charge ? 1 - (boss.charge.releaseTick - state.tick) / CHARGE_WINDUP_TICKS : 0
+  // 뿌리 폭발 예고도 같은 모양이다(0~1). 돌진과 같은 --charge 값을 쓰는 이유: 칸은 하나의 CSS 변수로 칠하고, 두 예고는
+  // 시간이 겹치지 않게 짜여 있어서(rules.js ROOTS_FIRST_TICKS) 한 칸에 두 값이 필요한 순간이 없다.
+  const rootsRatio = boss?.roots ? 1 - (boss.roots.releaseTick - state.tick) / ROOTS_WINDUP_TICKS : 0
+  // 균열의 범위 표시는 켠 직후 한 번만 보였다가 사라진다(2026-12-06 J 요청: 장판 대신 이펙트만 남기기). 사라지는 정도는
+  // 시계(ms)가 아니라 게임 틱으로 센다 — CSS 애니메이션이면 카메라가 움직일 때 칸이 재사용되며 처음부터 다시 시작한다.
+  // 안 켜졌으면 endTick이 0이라 경과 틱이 지속 시간보다 커서 0이 된다.
+  const riftElapsed = state.tick - (state.tilling.endTick - COOLDOWN_SKILLS.tilling.durationTicks)
+  const riftFade = Math.max(0, 1 - riftElapsed / RIFT_FLASH_TICKS)
+
+  // 뿌리가 터지는 그림. 터지는 틱에 boss.roots가 null이 되어 원 위치가 사라지므로, 사라지는 순간 위치와 틱을 따로
+  // 적어 둔다. 프레임을 시계(ms)가 아니라 게임 틱으로 세는 이유: 카메라가 움직이면 칸이 다른 원으로 바뀌어 CSS
+  // 애니메이션이 칸마다 다시 시작해 버리고, 틱이면 어느 칸이든 같은 프레임을 보여 준다(일시정지에도 함께 멈춘다).
+  const rootsSpots = boss?.roots?.spots ?? null
+  const lastRootsSpots = useRef(null)
+  const [rootsBurst, setRootsBurst] = useState(null)
+  useEffect(() => {
+    if (lastRootsSpots.current && rootsSpots === null && !state.defeated && !state.cleared) {
+      setRootsBurst({ spots: lastRootsSpots.current, startTick: state.tick })
+    }
+    lastRootsSpots.current = rootsSpots
+    // 터지는 틱에 한 번만 보면 되고, 틱이 바뀔 때마다 다시 돌 이유가 없다.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [rootsSpots])
+  // 1~5번째 프레임만 쓴다. 0번(땅이 부푸는 장면)은 건너뛴다 — 피해가 들어가는 순간에 뿌리가 이미 올라와 있어야 한다.
+  const burstFrame = rootsBurst ? state.tick - rootsBurst.startTick + 1 : 0
+  const burstSpots = burstFrame >= 1 && burstFrame <= 5 ? rootsBurst.spots : null
 
   // 화면 배치(px). 창이 ×3 지도보다 작으면 지도 크기를 지키고 스크롤한다.
   const { scale, width: windowWidth, height: windowHeight } = useScale(MAP_ART, HUD_HEIGHT)
@@ -550,14 +588,24 @@ function DungeonRun({ templates, run, tier, stats, foodId, heldStacks, waits, tr
       if (inside && state.channel && distanceBetween({ x, y }, state.player) <= MELEE_RANGE) {
         className += ' tile-spin'
       }
-      // Tilling의 균열(3×3). 피해가 10% 더 들어가는 자리라 "몬스터를 저 안으로 끌어와야 한다"가 한눈에
-      // 보여야 한다. 진짜 그림이 오기 전까지는 CSS 무늬로 대신한다. 어느 칸인지는 규칙서의 inRift가
-      // 정한다 — 피해 계산과 같은 함수라 칠해진 칸과 실제로 세지는 칸이 어긋나지 않는다. 복도 밖은 균열이
-      // 걸쳐도 칠하지 않는다(그 칸에는 아무것도 설 수 없다).
-      if (inside && inRift(state, { x, y })) className += ' tile-rift'
+      // Tilling의 균열(3×3). 피해가 10% 더 들어가는 자리라 켠 순간에는 범위가 보여야 한다. 하지만 계속 칠해 두면
+      // 이펙트를 가려서, 켠 뒤 1초만 보이고 옅어진다(riftFade). 어느 칸인지는 규칙서의 inRift가 정한다 —
+      // 피해 계산과 같은 함수라 칠해진 칸과 실제로 세지는 칸이 어긋나지 않는다. 복도 밖은 균열이 걸쳐도
+      // 칠하지 않는다(그 칸에는 아무것도 설 수 없다).
+      const inRiftFlash = inside && riftFade > 0 && inRift(state, { x, y })
+      if (inRiftFlash) className += ' tile-rift'
       // 보스의 돌진 예고. 균열처럼 규칙서의 함수로 칠해서 맞는 칸과 어긋나지 않는다.
       const inLane = inside && boss !== undefined && inChargeLane(boss, x, y)
       if (inLane) className += ' tile-charge'
+      // 보스의 뿌리 폭발 예고(5단부터). 돌진 길과 같은 붉은 칠이다 — "붉은 칸은 나가라"가 하나의 약속이 되게 한다.
+      const inRootsCircle = inside && boss !== undefined && inRoots(boss, x, y)
+      if (inRootsCircle) className += ' tile-roots'
+      // 그림 한 장(48×48)을 칸마다 잘라 깐다 — 울타리 문과 같은 방식이라 걸을 때 격자와 함께 밀린다. 이 칸이
+      // 원의 어느 자리인지(0~2)를 --rx·--ry로 넘기고, CSS가 그림의 그 조각을 보여 준다.
+      const warnCircle = inRootsCircle ? circleAt(boss.roots.spots, x, y) : undefined
+      const burstCircle = inside && burstSpots ? circleAt(burstSpots, x, y) : undefined
+      if (burstCircle) className += ' tile-roots-burst'
+      const artCircle = burstCircle ?? warnCircle
       // 울타리 문은 그림 한 장을 줄마다 잘라 칸에 깐다. 그래야 걸을 때 격자와 함께 밀린다.
       const gate = inside && x === GATE_X && !state.gateOpen
       if (gate) className += ' tile-gate'
@@ -572,7 +620,20 @@ function DungeonRun({ templates, run, tier, stats, foodId, heldStacks, waits, tr
         <div
           key={`${col},${y}`}
           className={className}
-          style={gate || inLane ? { '--gate-row': y, '--charge': chargeRatio } : undefined}
+          style={
+            gate || inLane || inRootsCircle || burstCircle || inRiftFlash
+              ? {
+                  '--gate-row': y,
+                  '--rift-fade': riftFade,
+                  '--charge': inRootsCircle && !inLane ? rootsRatio : chargeRatio,
+                  ...(artCircle && {
+                    '--rx': x - artCircle.x + ROOTS_RADIUS,
+                    '--ry': y - artCircle.y + ROOTS_RADIUS,
+                    '--frame': burstFrame,
+                  }),
+                }
+              : undefined
+          }
           onClick={
             onBoss || monsters.length === 1
               ? () => dispatch({ type: 'selectTarget', monsterId: onBoss ? boss.id : monsters[0].id })

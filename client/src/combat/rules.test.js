@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { affixesFor, combatReducer, createInitialState, critChance, skillNumbers, tierScale } from './rules.js'
+import { affixesFor, bossMechanicsFor, combatReducer, createInitialState, critChance, inRoots, skillNumbers, tierScale } from './rules.js'
 
 // 케이스 목록과 각 케이스를 왜 두는지는 docs/test-plan.md에 있다(A1~A5, B1~B7).
 // 이 파일은 그 목록에 승인된 케이스만 담는다.
@@ -132,14 +132,17 @@ describe('createInitialState — initial layout (seam A)', () => {
     expect(state.monsters[2]).toMatchObject({ packNumber: 2, x: 20, y: 4 })
   })
 
-  test('A6: tier 10 doubles health and auto-attack damage, rounded, and leaves armor alone', () => {
-    // 1.08^9 = 1.999…. 정답은 백로그의 "10단 ≈ 1단의 2배"에서 손으로 적는다.
+  test('A6: tiers 1-4 grow 8% per tier and tier 5 on grow 12%, health and damage rounded, armor left alone', () => {
+    // 손으로 쓴 정답: 4단 = 1.08³ = 1.2597, 5단 = 1.2597 × 1.12 = 1.4108, 10단 = 1.08³ × 1.12⁶ = 1.2597 × 1.9738 = 2.4864.
     expect(tierScale(1)).toBe(1)
-    expect(tierScale(10)).toBeCloseTo(1.999, 3)
+    expect(tierScale(4)).toBeCloseTo(1.2597, 4)
+    expect(tierScale(5)).toBeCloseTo(1.4109, 4)
+    expect(tierScale(10)).toBeCloseTo(2.4864, 4)
 
+    // 몬스터 2번은 체력 80·공격 20·방어 250. 80 × 2.4864 = 198.9 → 199, 20 × 2.4864 = 49.7 → 50.
     const state = createInitialState(MONSTERS, [{ packNumber: 1, monsterTemplateId: 2, amount: 1 }], true, 10)
 
-    expect(state.monsters[0]).toMatchObject({ hp: 160, maxHp: 160, armor: 250, attackDamage: 40 })
+    expect(state.monsters[0]).toMatchObject({ hp: 199, maxHp: 199, armor: 250, attackDamage: 50 })
   })
 
   test('A5: the player starts at the left end of the corridor, in the middle row, facing right', () => {
@@ -3096,5 +3099,147 @@ describe('Bursting affix (U)', () => {
     const killed = castFurious({ ...boss, monsters: boss.monsters.map((m) => ({ ...m, hp: 40 })) })
     expect(killed.cleared).toBe(true)
     expect(bursts(killed)).toEqual([])
+  })
+})
+
+
+// 보스의 두 번째 패턴 뿌리 폭발(2026-12-06, docs/test-plan.md Y절). 5단부터 켜진다. 등장하는 틱을 0으로 두고 센 시각이다:
+// 첫 예고 110(11초), 터짐 130(예고 2초), 다음 예고 230(12초 뒤), 터짐 250. 돌진은 틱 100000으로 미뤄서 끈다 — 예고 구간이
+// 겹치지 않게 짜 놓았지만(돌진 60~80), 이 절은 뿌리만 보려는 것이다.
+// 5단 배율 1.08³ × 1.12 = 1.4109라 피해는 200 × 1.4109 = 282.2 → 282, 10단은 200 × 2.4864 = 497.3 → 497이다.
+function rootsBossAt(player, { tier = 5, seed = null, overrides = {} } = {}) {
+  const base = createInitialState(
+    WITH_BOSS,
+    [{ packNumber: 1, monsterTemplateId: 1, amount: 1 }],
+    true,
+    tier,
+    undefined,
+    seed,
+  )
+  const ready = {
+    ...base,
+    player: { x: 19, y: 4, facing: 'right' },
+    targetId: 0,
+    nextPlayerAttackTick: 1000,
+    monsters: base.monsters.map((m) => ({ ...m, x: 20, y: 4, hp: 10, aggro: true, nextAttackTick: 1000 })),
+  }
+  const spawned = castFurious(ready)
+  return {
+    ...spawned,
+    targetId: null,
+    rage: 0,
+    gcdReadyTick: 0,
+    player: { facing: 'right', ...player },
+    monsters: spawned.monsters.map((m) => ({ ...m, x: 20, y: 4, nextAttackTick: 1000, nextChargeTick: 100000, ...overrides })),
+  }
+}
+
+describe('combatReducer — the boss roots (seam Y)', () => {
+  test('Y1: only tier 5 and above has roots; below it the boss never carries the fields', () => {
+    expect(bossMechanicsFor(4)).toEqual(['charge'])
+    expect(bossMechanicsFor(5)).toEqual(['charge', 'roots'])
+
+    const low = runTicks(rootsBossAt({ x: 25, y: 4 }, { tier: 4 }), 130)
+    expect(low.monsters[0].roots).toBe(null)
+    expect(low.monsters[0].nextRootsTick).toBeUndefined()
+    expect(low.events.filter((e) => e.ability === 'roots')).toHaveLength(0)
+    expect(low.playerHp).toBe(2000)
+  })
+
+  test('Y2: the first wind-up comes after eleven seconds, lasts two, and repeats twelve seconds later', () => {
+    const start = rootsBossAt({ x: 25, y: 4 })
+    expect(runTicks(start, 109).monsters[0].roots).toBe(null)
+    expect(runTicks(start, 110).monsters[0].roots).toMatchObject({ releaseTick: 130 })
+    expect(runTicks(start, 129).monsters[0].roots).not.toBe(null)
+    expect(runTicks(start, 130).monsters[0].roots).toBe(null)
+    expect(runTicks(start, 229).monsters[0].roots).toBe(null)
+    expect(runTicks(start, 230).monsters[0].roots).toMatchObject({ releaseTick: 250 })
+    // 시전은 사건 하나로 남는다.
+    expect(runTicks(start, 110).events.filter((e) => e.ability === 'roots')).toEqual([
+      expect.objectContaining({ type: 'cast', source: 1, ability: 'roots' }),
+    ])
+  })
+
+  test('Y3: three 3x3 circles, the first on the player tile; without a seed the other two sit three tiles to each side', () => {
+    const { spots } = runTicks(rootsBossAt({ x: 25, y: 4 }), 110).monsters[0].roots
+    expect(spots).toEqual([{ x: 25, y: 4 }, { x: 28, y: 4 }, { x: 22, y: 4 }])
+  })
+
+  test('Y4: it hits once for 200 times the tier scale when the player is still inside, however long they stay', () => {
+    expect(runTicks(rootsBossAt({ x: 25, y: 4 }), 129).playerHp).toBe(2000)
+    const hit = runTicks(rootsBossAt({ x: 25, y: 4 }), 130)
+    expect(hit.playerHp).toBe(1718)
+    expect(hit.events.filter((e) => e.type === 'damage' && e.ability === 'roots')).toEqual([
+      expect.objectContaining({ target: 'player', amount: 282 }),
+    ])
+    expect(runTicks(hit, 20).playerHp).toBe(1718)
+
+    // 10단은 파열 어픽스도 켜져서 총 체력에는 도트가 섞인다. 뿌리 피해 사건의 amount만 본다.
+    const tenth = runTicks(rootsBossAt({ x: 25, y: 4 }, { tier: 10 }), 130)
+    expect(tenth.events.filter((e) => e.type === 'damage' && e.ability === 'roots')).toEqual([
+      expect.objectContaining({ amount: 497 }),
+    ])
+  })
+
+  test('Y5: stepping out of every circle before it goes off takes no damage; any one circle still hurts', () => {
+    const windingUp = runTicks(rootsBossAt({ x: 25, y: 4 }), 111)
+    const moveTo = (x, y) => runTicks({ ...windingUp, player: { ...windingUp.player, x, y } }, 19)
+    // 원은 가로 21~23, 24~26, 27~29에 세로 3~5다. 두 칸 아래(y 6)는 어느 원에도 안 든다.
+    expect(moveTo(25, 6).playerHp).toBe(2000)
+    expect(moveTo(22, 6).playerHp).toBe(2000)
+    expect(moveTo(30, 4).playerHp).toBe(2000)
+    expect(moveTo(29, 5).playerHp).toBe(1718)
+    expect(moveTo(21, 3).playerHp).toBe(1718)
+  })
+
+  test('Y6: circles that overlap still hit only once', () => {
+    const windingUp = runTicks(rootsBossAt({ x: 25, y: 4 }), 111)
+    const boss = windingUp.monsters[0]
+    const stacked = {
+      ...windingUp,
+      monsters: [{ ...boss, roots: { ...boss.roots, spots: [{ x: 25, y: 4 }, { x: 25, y: 4 }, { x: 26, y: 4 }] } }],
+    }
+    expect(runTicks(stacked, 19).playerHp).toBe(1718)
+  })
+
+  test('Y7: with a seed the circles repeat for the same seed, stay inside the corridor, and the first one is always the player tile', () => {
+    const spotsFor = (seed, player) => runTicks(rootsBossAt(player, { seed }), 110).monsters[0].roots.spots
+    expect(spotsFor(1234, { x: 25, y: 4 })).toEqual(spotsFor(1234, { x: 25, y: 4 }))
+
+    for (let seed = 1; seed <= 30; seed++) {
+      for (const player of [{ x: 25, y: 4 }, { x: 0, y: 0 }, { x: 89, y: 8 }]) {
+        const spots = spotsFor(seed, player)
+        expect(spots).toHaveLength(3)
+        expect(spots[0]).toEqual({ x: player.x, y: player.y })
+        for (const { x, y } of spots) {
+          expect(x).toBeGreaterThanOrEqual(0)
+          expect(x).toBeLessThanOrEqual(89)
+          expect(y).toBeGreaterThanOrEqual(0)
+          expect(y).toBeLessThanOrEqual(8)
+          // 플레이어에서 가로 4칸·세로 3칸 안이다.
+          expect(Math.abs(x - player.x)).toBeLessThanOrEqual(4)
+          expect(Math.abs(y - player.y)).toBeLessThanOrEqual(3)
+        }
+      }
+    }
+    // 시드가 다르면 어딘가는 다르다(30개가 전부 같은 자리면 난수를 안 쓰는 것이다).
+    const distinct = new Set(Array.from({ length: 30 }, (_, i) => JSON.stringify(spotsFor(i + 1, { x: 25, y: 4 }))))
+    expect(distinct.size).toBeGreaterThan(5)
+  })
+
+  test('Y8: killing the boss during the wind-up stops the roots', () => {
+    const windingUp = runTicks(rootsBossAt({ x: 22, y: 4 }, { overrides: { hp: 10 } }), 111)
+    const killed = castFurious({ ...windingUp, targetId: windingUp.monsters[0].id })
+    expect(runTicks(killed, 30)).toMatchObject({ cleared: true, playerHp: 2000 })
+  })
+
+  test('Y9: inRoots reads the circles as 3x3 around each centre and is false when nothing is winding up', () => {
+    const boss = { roots: { releaseTick: 0, spots: [{ x: 10, y: 4 }] } }
+    expect(inRoots(boss, 10, 4)).toBe(true)
+    expect(inRoots(boss, 11, 5)).toBe(true)
+    expect(inRoots(boss, 9, 3)).toBe(true)
+    expect(inRoots(boss, 12, 4)).toBe(false)
+    expect(inRoots(boss, 10, 6)).toBe(false)
+    expect(inRoots({ roots: null }, 10, 4)).toBe(false)
   })
 })
