@@ -9,8 +9,10 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
 import { CORRIDOR_HEIGHT, distanceBetween } from '../combat/rules.js'
 import { darknessAt } from '../light.js'
+import { knockbackOffset, knockDirection } from '../knockback.js'
+import { prefersReducedMotion } from '../reducedMotion.js'
 import { cameraLeft, slideAt, snap, SLIDE_MS } from '../motion.js'
-import { slowedNow } from '../slowMotion.js'
+import { visualNow } from '../hitStop.js'
 import {
   attackSource,
   bossPlacement,
@@ -163,7 +165,7 @@ function poolImage() {
   return pool
 }
 
-function SpriteLayer({ player, monsters, events, channel, glowing, defeated, nameOf, motionsRef, slowFromRef, width, heroLeft, tile }) {
+function SpriteLayer({ player, monsters, events, channel, glowing, defeated, nameOf, motionsRef, slowFromRef, stopsRef, width, heroLeft, tile }) {
   const canvasRef = useRef(null)
 
   // 그리기 루프가 읽을 최신 장면. 루프는 한 번 만든 함수가 계속 도는 것이라 props를 직접 보면 처음 값에 머문다.
@@ -172,6 +174,8 @@ function SpriteLayer({ player, monsters, events, channel, glowing, defeated, nam
   // 누가 → 번쩍이기 시작한 시각, 몬스터 id → 돌진을 시작한 시각.
   const flashesRef = useRef(new Map())
   const lungesRef = useRef(new Map())
+  // 몬스터 id → 맞아서 밀리기 시작한 시각·방향·치명타 여부. 방향은 맞은 순간에 정한다 — 그리는 때 정하면 주인공이 걸어서 지나가는 동안 밀리는 쪽이 뒤집힌다.
+  const knocksRef = useRef(new Map())
   // 주인공이 마지막으로 휘두른 시각과 방향.
   const swingRef = useRef({ start: -Infinity, direction: 'right' })
   // 마지막으로 처리한 사건 번호. 키로 쓴 스킬의 사건은 다음 틱까지 남아서 여러 렌더에 걸쳐 들어온다(EffectLayer와 같다).
@@ -187,7 +191,7 @@ function SpriteLayer({ player, monsters, events, channel, glowing, defeated, nam
 
   // 격자와 같은 프레임에 바뀌어야 해서 useLayoutEffect다(useMotions와 같은 이유).
   useLayoutEffect(() => {
-    const now = slowedNow(performance.now(), slowFromRef.current)
+    const now = visualNow(performance.now(), slowFromRef.current, stopsRef.current)
     const positions = new Map(monsters.map((m) => [m.id, m]))
 
     for (const event of events) {
@@ -209,6 +213,13 @@ function SpriteLayer({ player, monsters, events, channel, glowing, defeated, nam
           swingRef.current = { start: now, direction }
         }
         if (event.target === 'player') lungesRef.current.set(event.source, now)
+
+        // 출혈은 맞는 순간이 없으므로 밀지 않는다. 보스는 몸이 커서 두어 픽셀 밀려도 읽히지 않아 뺀다.
+        // 움직임을 줄이는 설정이면 아무도 밀지 않는다.
+        const struck = event.source === 'player' && event.ability !== 'bleed' ? positions.get(event.target) : undefined
+        if (struck && !struck.reach && !prefersReducedMotion()) {
+          knocksRef.current.set(event.target, { start: now, direction: knockDirection(player, struck), heavy: event.crit })
+        }
       }
     }
 
@@ -327,7 +338,12 @@ function SpriteLayer({ player, monsters, events, channel, glowing, defeated, nam
       const direction = monsterFacing(monster, scene.player)
       const { movedAt } = motionsRef.current.get(monster.id)
       const lungedFor = now - (lungesRef.current.get(monster.id) ?? -Infinity)
-      const { dx, dy } = lungeOffset(direction, lungedFor, scale)
+      const lunge = lungeOffset(direction, lungedFor, scale)
+      // 돌진과 밀림은 더한다. 맞으면서 때리는 순간에도 둘 다 보여야 한다.
+      const knock = knocksRef.current.get(monster.id)
+      const pushed = knock ? knockbackOffset(knock.direction, now - knock.start, scale, knock.heavy) : { dx: 0, dy: 0 }
+      const dx = lunge.dx + pushed.dx
+      const dy = lunge.dy + pushed.dy
       const flashing = now - (flashesRef.current.get(monster.id) ?? -Infinity) < FLASH_MS
       const name = MONSTER_SHEETS[scene.nameOf(monster)]
       // 돌진하는 동안은 쉬는 자세를 섞지 않는다. 때리는 순간의 몸이 두 가지로 흔들려 보인다.
@@ -368,7 +384,7 @@ function SpriteLayer({ player, monsters, events, channel, glowing, defeated, nam
     let frameId
     // 보스를 잡은 뒤 느려지는 동안 숨쉬기·돌진·번쩍임도 같이 느려진다(slowMotion.js).
     function draw(realNow) {
-      const now = slowedNow(realNow, slowFromRef.current)
+      const now = visualNow(realNow, slowFromRef.current, stopsRef.current)
       frameId = requestAnimationFrame(draw)
       // 원점을 격자의 왼쪽 위로 옮겨서, 아래 계산은 늘린 만큼을 몰라도 된다.
       ctx.setTransform(dpr, 0, 0, dpr, 0, headroom * dpr)
@@ -449,7 +465,7 @@ function SpriteLayer({ player, monsters, events, channel, glowing, defeated, nam
     }
     frameId = requestAnimationFrame(draw)
     return () => cancelAnimationFrame(frameId)
-  }, [width, height, scale, rise, headroom, heroLeft, tile, motionsRef, slowFromRef])
+  }, [width, height, scale, rise, headroom, heroLeft, tile, motionsRef, slowFromRef, stopsRef])
 
   return (
     <canvas

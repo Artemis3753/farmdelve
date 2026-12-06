@@ -1,7 +1,7 @@
 // 사건을 이펙트로 바꾸는 계산의 테스트. 그리는 것(canvas)은 여기서 보지 않는다.
 
 import { describe, expect, test } from 'vitest'
-import { effectsFor, rageAuraEffect, spinCue, BURST_ORB_HIT, EFFECT_SCALE } from './skillEffects.js'
+import { effectsFor, rageAuraEffect, riftQuakeEffect, riftRuneEffect, spinCue, BURST_ORB_HIT, EFFECT_SCALE } from './skillEffects.js'
 
 // 칸 (x, y)의 왼쪽 위(아트 픽셀).
 const at = (x, y) => ({ x: x * 16, y: y * 16 })
@@ -24,7 +24,7 @@ describe('effectsFor', () => {
   test('each ability picks its effect', () => {
     const name = (event) => run([event], { 1: at(6, 5) }).map((s) => s.effect)
     expect(name(damage({ ability: 'furiousThrust' }))).toEqual(['thrust'])
-    expect(name(damage({ ability: 'overheadSlam' }))).toEqual(['slam'])
+    expect(name(damage({ ability: 'overheadSlam' }))).toEqual(['slamArc', 'slam'])
     expect(name(damage({ ability: 'autoAttack' }))).toEqual(['hit'])
     expect(name(damage({ ability: 'brutalSwing' }))).toEqual(['hit'])
     expect(name(damage({ ability: 'whirlingSlash' }))).toEqual(['hit'])
@@ -51,6 +51,22 @@ describe('effectsFor', () => {
 
   test('the rage aura follows the hero at full size', () => {
     expect(rageAuraEffect()).toMatchObject({ effect: 'rageAura', x: 8, y: 16, body: 'player', options: { scale: 1 } })
+  })
+
+  // 균열은 쓴 칸에 고정이라 몸을 따라다니지 않고(body null) 복도의 자리에 그린다. 칸 (3, 2)의 바닥 가운데는 (56, 48).
+  test('the rift quake opens at the floor of the tile Tilling was used on and stays there', () => {
+    expect(riftQuakeEffect({ x: 3, y: 2, endTick: 90 })).toMatchObject({ effect: 'riftQuake', x: 56, y: 48, body: null, options: { seed: 90 } })
+  })
+
+  test('two rifts get different quakes, one rift always the same', () => {
+    const seed = (endTick) => riftQuakeEffect({ x: 3, y: 2, endTick }).options.seed
+    expect(seed(90)).not.toBe(seed(210))
+    expect(seed(90)).toBe(seed(90))
+  })
+
+  // 룬 고리는 칸 한가운데보다 4픽셀 아래(원본의 위쪽 반짝이가 길어서)에 두고, 3칸 폭에 맞게 줄인다.
+  test('the rift rune circle sits on the same tile, shrunk to three tiles wide', () => {
+    expect(riftRuneEffect({ x: 3, y: 2, endTick: 90 })).toMatchObject({ effect: 'riftRune', x: 56, y: 44, body: null, options: { scale: 0.4 } })
   })
 
   test('a body nobody has seen draws nothing', () => {
@@ -82,8 +98,51 @@ describe('effectsFor', () => {
   })
 
   test('the slam lands on the target', () => {
-    const [spec] = run([damage({ ability: 'overheadSlam' })], { 1: at(6, 4) })
+    const spec = run([damage({ ability: 'overheadSlam' })], { 1: at(6, 4) }).find((s) => s.effect === 'slam')
     expect(drawnAt(spec, spec.options.height)).toEqual({ x: 104, y: 72 })
+  })
+
+  // 호가 먼저 그려지고, 맞은 자리의 터짐은 호가 대상을 지난 뒤에 나온다(Brutal Swing의 불꽃과 같은 관계).
+  test('slam sparks wait for the arc', () => {
+    const [arc, slam] = run([damage({ ability: 'overheadSlam' })], { 1: at(6, 5) })
+    expect(arc.effect).toBe('slamArc')
+    expect(arc.delay).toBe(0)
+    expect(slam.delay).toBeGreaterThan(arc.delay)
+  })
+
+  // 호의 중심은 주인공이고, 바깥 테두리가 대상 한가운데를 조금 지나야 호가 대상 칸 위에 걸린다. 대각선은 더 멀다.
+  test.each([
+    ['right', at(6, 5), [1, 0], 16],
+    ['left', at(4, 5), [-1, 0], 16],
+    ['up', at(5, 4), [0, -1], 16],
+    ['diagonal', at(6, 6), [Math.SQRT1_2, Math.SQRT1_2], 16 * Math.SQRT2],
+    ['two tiles away', at(7, 5), [1, 0], 32],
+  ])('the slam arc is centred on the hero and reaches the target (%s)', (_, target, [dx, dy], distance) => {
+    const [arc] = run([damage({ ability: 'overheadSlam' })], { 1: target })
+    expect(arc).toMatchObject({ effect: 'slamArc', body: 'player', x: 8, y: 8, options: { palette: expect.any(Array) } })
+    const side = arc.options.flip ? -1 : 1
+    expect(side * Math.cos(arc.options.angle)).toBeCloseTo(dx)
+    expect(side * Math.sin(arc.options.angle)).toBeCloseTo(dy)
+    expect(arc.options.radius * EFFECT_SCALE).toBeGreaterThan(distance)
+    expect(arc.options.radius * EFFECT_SCALE).toBeLessThan(distance + 8)
+  })
+
+  test('the slam arc is red and the swing arc is steel', () => {
+    const [arc] = run([damage({ ability: 'overheadSlam' })], { 1: at(6, 5) })
+    const [swing] = run([{ type: 'cast', source: 'player', ability: 'brutalSwing' }], {})
+    expect(arc.options.palette).not.toEqual(swing.options.palette)
+    expect(arc.options.palette[3]).toBe('#ff7a2a')
+  })
+
+  // 호는 Overhead Slam에만 붙는다. 다른 기술이나 몬스터의 공격에는 없다.
+  test('only the hero slam draws an arc', () => {
+    const names = (events) => run(events, { 1: at(6, 5) }).map((s) => s.effect)
+    expect(names([damage({ ability: 'furiousThrust' })])).not.toContain('slamArc')
+    expect(names([damage({ ability: 'overheadSlam', source: 1, target: 'player' })])).not.toContain('slamArc')
+  })
+
+  test('a slam on a body nobody has seen draws no arc', () => {
+    expect(run([damage({ ability: 'overheadSlam', target: 99 })], {})).toEqual([])
   })
 
   // 바닥이 가까우면 아래로 튄 불꽃이 튕겨 올라온다.

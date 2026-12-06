@@ -1861,6 +1861,61 @@ Stepping on the dungeon's door used to open the run at once, so the clock was al
   cluster, and the dummies have no armor, so the numbers match the tooltips and are higher
   than against an armored monster.
 
+### Hit feel (2026-12-06)
+
+Five small effects for the moment a hit lands, picked from a frame-by-frame look at the
+Sanabi trailer. All five are drawn from the same combat events as the rest, with no change to the
+rules or the server.
+
+- **Knockback** (`knockback.js`): a monster the hero hits slides 2 art pixels away from the hero
+  and back in 140 ms; a critical hit pushes 1.75 times as far. Bleed ticks and the boss do not
+  push (the boss is too big for two pixels to read). A hit that lands inside the 140 ms of the
+  last one restarts the slide from zero, so fast hits can make a monster jump.
+- **Shake** (`shake.js`, `useShake.js`): a critical hit, Overhead Slam or the boss dying shakes the
+  corridor frame for 200 ms, strongest on the boss (1, 1.5 and 2). The direction changes every 40 ms
+  and the power fades out. The backdrop and the dark layer do not shake, so a gap or parallax at the
+  edges is possible.
+- **Debris** (`debris.js`): a dying monster throws 5 pieces in its own colours, which fly for about
+  300 ms, lie on the floor, and fade out between 1.0 and 1.15 s. The training dummy and the boss
+  throw none. **Not yet checked on screen by the author.**
+- **White crescent** (`whiteFlash.js`): Brutal Swing's arc and Overhead Slam's new arc are pure white
+  for their first 0.06 s, then turn to their own colours. This is a second copy of the effect with an
+  all-white palette, swapped in for those 0.06 s, so pixelfx is left untouched. Overhead Slam's
+  sparks wait 0.03 s for the arc.
+- **Hit stop** (`hitStop.js`, `useHitStops.js`): a hero critical hit or Overhead Slam freezes the
+  pictures for 60 ms (monsters, hero, effects, numbers), then they run 1.5 times as fast until real
+  time is caught up, never lagging more than 120 ms. Combat ticks and sounds keep real time. Bleed
+  and damage the hero takes do not stop. The clock sits under slow motion: the stop is in real time.
+- **Reduced motion:** all five follow `prefers-reduced-motion` (`reducedMotion.js`) and do not play
+  at all. Shake was written with it; the other four were missed at first and fixed before merge.
+- **Numbers were chosen while building, not tuned by play.** Every constant above is a guess to
+  adjust on screen.
+
+### The rift effects (2026-12-06)
+
+- **Tilling now plays a cast effect and a lasting one**, so the orange hatching is no longer all there
+  is to see. When the rift turns on, the ground splits once at the tile the hero stood on (pixelfx
+  Quake, in field-soil browns with the orange of the hatching glowing inside); while it lasts, a ring
+  of gold runes turns on the 3×3 floor (Rune circle). Both are drawn at the rift's own tile, so they
+  stay put when the hero walks away. The sound is the existing `till`.
+- **Picked from a mockup board** (the same way as Market Price Rage). Cast: split ground, dirt clods
+  and a landing thump were shown. Lasting: the rune ring, a mud puddle and both together were shown.
+  Dirt clods throw dust over the hero's body and the thump is too faint to read; the puddle is a strip at
+  the hero's feet and does not mark the 3×3.
+- **State, not event.** `EffectLayer` takes a `rift` prop (`state.tilling` while it is on, `null`
+  when it is over, the run is lost or cleared) and starts both effects when `endTick` changes, the way
+  the rage aura follows the buff. Using the cast event would have put the quake and the ring on two
+  different sources for the same tile. `endTick` also seeds the quake, so each cast differs.
+- **Sizes:** the quake opens `reach` 40 in the original's units, which the usual 0.6 shrink turns into
+  about 3 tiles on screen; the ring is scaled to 0.4 so it is also about 3 tiles wide. At 0.6 the
+  ring would run about 4.5 tiles and reach the next ones.
+- **Reduced motion draws neither**, the hatching stays.
+- **Seen and left as is:** the gold sparkles of the ring cover much of the hero's body while the
+  rift is on, and when the rift is cut by the corridor's edge the glow spills onto the dark side of the
+  wall. Checked in headless Chrome at 1440×800 against the real dev server, with the player and run
+  requests faked: a cast mid-corridor and at the wall, 9 rift tiles, none after 15 s, none under
+  reduced motion. Not checked in Safari or Firefox.
+
 ### Skill effects (2026-12-01)
 
 - **pixelfx's own effects at 60% of their shape, with pixels the size of a monster's**
