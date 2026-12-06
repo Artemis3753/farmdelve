@@ -1,7 +1,7 @@
 // 사건을 이펙트로 바꾸는 계산의 테스트. 그리는 것(canvas)은 여기서 보지 않는다.
 
 import { describe, expect, test } from 'vitest'
-import { effectsFor, rageAuraEffect, spinCue, BURST_ORB_HIT, EFFECT_SCALE } from './skillEffects.js'
+import { effectsFor, rageAuraEffect, riftQuakeEffect, riftRuneEffect, spinCue, BURST_ORB_HIT, EFFECT_SCALE } from './skillEffects.js'
 
 // 칸 (x, y)의 왼쪽 위(아트 픽셀).
 const at = (x, y) => ({ x: x * 16, y: y * 16 })
@@ -51,6 +51,22 @@ describe('effectsFor', () => {
 
   test('the rage aura follows the hero at full size', () => {
     expect(rageAuraEffect()).toMatchObject({ effect: 'rageAura', x: 8, y: 16, body: 'player', options: { scale: 1 } })
+  })
+
+  // 균열은 쓴 칸에 고정이라 몸을 따라다니지 않고(body null) 복도의 자리에 그린다. 칸 (3, 2)의 바닥 가운데는 (56, 48).
+  test('the rift quake opens at the floor of the tile Tilling was used on and stays there', () => {
+    expect(riftQuakeEffect({ x: 3, y: 2, endTick: 90 })).toMatchObject({ effect: 'riftQuake', x: 56, y: 48, body: null, options: { seed: 90 } })
+  })
+
+  test('two rifts get different quakes, one rift always the same', () => {
+    const seed = (endTick) => riftQuakeEffect({ x: 3, y: 2, endTick }).options.seed
+    expect(seed(90)).not.toBe(seed(210))
+    expect(seed(90)).toBe(seed(90))
+  })
+
+  // 룬 고리는 칸 한가운데보다 4픽셀 아래(원본의 위쪽 반짝이가 길어서)에 두고, 3칸 폭에 맞게 줄인다.
+  test('the rift rune circle sits on the same tile, shrunk to three tiles wide', () => {
+    expect(riftRuneEffect({ x: 3, y: 2, endTick: 90 })).toMatchObject({ effect: 'riftRune', x: 56, y: 44, body: null, options: { scale: 0.4 } })
   })
 
   test('a body nobody has seen draws nothing', () => {

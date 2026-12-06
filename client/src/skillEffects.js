@@ -68,6 +68,21 @@ const RAGE_AURA = {
 // 폭발 원본은 0.22초 동안 빛을 모은 뒤 터진다. 키를 누른 순간 터져야 해서 모으는 앞부분을 건너뛴다(초).
 const RAGE_BURST_SKIP = 0.18
 
+// Tilling(E)의 균열 이펙트(J 결정 2026-12-06, 목업에서 시전 A "땅이 갈라짐"과 지속 A "금빛 룬 고리"를 골랐다).
+// 켜질 때 땅이 갈라지고(Quake), 균열이 있는 15초 동안 3×3 바닥에 룬 고리가 돈다(Rune circle). 갈라진 땅은 밭흙색,
+// 갈라진 틈에서 나는 빛은 지금 균열 표시(주황 빗금·테두리)와 같은 주황이고, 고리는 낫의 금빛이다.
+const RIFT_QUAKE = {
+  palette: ['#140e0a', '#241810', '#33241a', '#47321e', '#5e4228', '#7a5834', '#9a7444', '#bd9a62'],
+  glow: ['#3a1a08', '#8a4a14', '#d9731f', '#f0b424', '#fff0b0'],
+  // 균열은 3칸 폭이다(48). 원본은 288폭이라 그만큼만 벌어지게 줄인다(reach는 원본 단위).
+  reach: 40,
+}
+const RIFT_RUNE = {
+  palette: ['#1e1206', '#4a2c08', '#86520c', '#c48412', '#f0b424', '#ffe066', '#fff6c4', '#ffffff'],
+  // 고리 하나의 폭이 3칸(48)쯤 되도록 줄인다. 다른 이펙트의 0.6배로는 4.5칸이라 옆 칸까지 번진다.
+  scale: 0.4,
+}
+
 const HALF = FRAME_SIZE / 2
 
 const FACINGS = {
@@ -256,4 +271,18 @@ export function rageAuraEffect() {
 // 파열 디버프가 걸린 동안 주인공의 몸에서 이는 주황 불꽃. 끝나지 않는 이펙트라, 디버프가 끝나면 그리는 쪽이 멈춘다.
 export function burstAuraEffect() {
   return spec('burstAura', { x: HALF, y: FRAME_SIZE }, { palette: EMBER }, { body: 'player' })
+}
+
+// 균열이 켜진 순간 한 번 땅이 갈라진다. rift는 상태의 tilling({ x, y, endTick }): 쓴 순간 주인공이 선 칸에 고정이라
+// 몸을 따라다니지 않고(body null) 복도의 자리에 그린다. 칸의 바닥 가운데에서 벌어진다. 시드는 켠 시각이라 번마다 모양이 다르다.
+export function riftQuakeEffect(rift) {
+  return spec('riftQuake', { x: rift.x * FRAME_SIZE + HALF, y: (rift.y + 1) * FRAME_SIZE }, {
+    ...RIFT_QUAKE, seed: rift.endTick,
+  })
+}
+
+// 균열이 있는 동안 3×3 바닥에서 도는 고리. 끝나지 않는 이펙트라, 균열이 끝나면 그리는 쪽이 멈춘다.
+// 원본은 바닥 가운데보다 위(공중 반짝이가 오르는 쪽)가 길어서 칸 한가운데보다 4픽셀 아래에 둔다.
+export function riftRuneEffect(rift) {
+  return spec('riftRune', { x: rift.x * FRAME_SIZE + HALF, y: rift.y * FRAME_SIZE + HALF + 4 }, RIFT_RUNE)
 }

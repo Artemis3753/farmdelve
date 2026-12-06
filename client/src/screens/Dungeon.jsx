@@ -655,6 +655,7 @@ function DungeonRun({ templates, run, tier, stats, foodId, heldStacks, waits, tr
             raging={buffed && !state.defeated}
             // 끝난 판(죽음·클리어)은 상태가 멈춰서 디버프가 남아 있어도 불꽃을 끈다.
             bursting={state.bursting !== null && !state.defeated && !state.cleared}
+            rift={state.tick < state.tilling.endTick && !state.defeated && !state.cleared ? state.tilling : null}
             motionsRef={motionsRef}
             slowFromRef={slowFromRef}
             stopsRef={stopsRef}
