@@ -40,11 +40,11 @@ describe('training room (TR)', () => {
   })
 
   test('TR2: direct hits and bleed ticks are counted but take no health', () => {
-    // (2, 4)에서는 하나짜리(0번)만 사거리 안이다. 5포인트: 회전 5번 × 100, 출혈 14초 / 2초 = 7틱 × 50.
+    // (2, 4)에서는 하나짜리(0번)만 사거리 안이다. 5포인트: 회전 5번 × 100, 출혈 14초 / 2초 = 7틱 × 35.
     let state = training(2, { targetId: 0, rage: 50, nextPlayerAttackTick: 10000 })
     state = ticks(use(state, 'whirlingSlash'), 200)
 
-    expect(state.meter.bySkill).toEqual({ whirlingSlash: 500, bleed: 350 })
+    expect(state.meter.bySkill).toEqual({ whirlingSlash: 500, bleed: 210 })
     expect(state.monsters.map((m) => m.hp)).toEqual([1000, 1000, 1000, 1000, 1000, 1000])
   })
 

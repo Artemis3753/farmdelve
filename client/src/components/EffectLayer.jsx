@@ -98,19 +98,21 @@ function numberSize(steps, scale) {
   return Math.max(1, Math.round((steps * scale) / 4)) * FONT_GRID
 }
 
-// 색. 대상 테두리의 붉은색(#B4402F)·출혈 점(#E0162B)은 game.css와 같은 값을 쓴다 — 같은 뜻에 같은 색.
+// 색. 대상 테두리의 붉은색(#B4402F)과 출혈 줄의 보라(#B15CFF)는 game.css와 같은 값을 쓴다 — 같은 뜻에 같은 색.
 // canvas는 CSS 변수를 직접 못 읽어서 여기 숫자로 적는다.
 const PLAYER_FLASH = '224, 22, 43'
 const HIT_TEXT = '#FFFFFF'
 const PLAYER_HIT_TEXT = '#FF6B5A'
-// 출혈은 직접 맞힌 게 아니라 틱마다 새는 피해라, 흰 숫자보다 어두운 핏빛에 글자도 작게 해서 구분한다.
-const BLEED_TEXT = '#E0162B'
+// 출혈은 직접 맞힌 게 아니라 틱마다 새는 피해다. 체력 막대가 붉어서 핏빛 숫자는 묻히고 "도트 피해"라는 것도 구분되지
+// 않아서, 출혈 줄(game.css .bleed-gauge)과 같은 보라로 바꿨다(2026-12-06 J). 글자도 직접 피해와 같은 크기로 키웠다 —
+// 작은 글자는 보라와 만나 더 안 보였다. 크기가 같아도 색으로 갈린다.
+const BLEED_TEXT = '#B15CFF'
 const HEAL_TEXT = '#4ADE80'
 // 직접 피해의 치명타. 게임의 강조 금색(SpriteLayer GLOW_COLOR, game.css)과 같은 색이라 새 색을 늘리지 않는다.
 const CRIT_TEXT = '#FFD24A'
 
-// 치명타 숫자 왼쪽에 붙는 터지는 별(13×12 아트 픽셀, J 결정 2026-12-03). 직접 피해는 금색, 출혈은 핏빛 — 숫자 색과
-// 짝을 맞춘다. 숫자와 같은 canvas에 그려야 같이 떠오르고 같이 흐려지므로 <img>가 아니라 그림으로 불러 둔다.
+// 치명타 숫자 왼쪽에 붙는 터지는 별(13×12 아트 픽셀, J 결정 2026-12-03). 직접 피해는 금색, 출혈은 보라 — 숫자 색과
+// 짝을 맞춘다. 출혈 별 그림(CritBurstBleed.png)은 핏빛에서 보라로 다시 칠했다(2026-12-06 J). 숫자와 같은 canvas에 그려야 같이 떠오르고 같이 흐려지므로 <img>가 아니라 그림으로 불러 둔다.
 const CRIT_ICON_FILES = { gold: 'CritBurst', bleed: 'CritBurstBleed' }
 const critIcons = new Map()
 let critIconsRequested = false
@@ -144,14 +146,14 @@ function numbersFor(event, start, positionOf) {
         { kind: 'number', ...pos, start, duration: NUMBER_MS, offset, text: String(event.amount), color: PLAYER_HIT_TEXT, steps: 2 },
       ]
     }
-    // 치명타는 두 단계 큰 글자(평타 24px → 48px, 출혈 12px → 36px)에 터지는 별을 붙인다. 직접 피해는 금색으로
-    // 바꾸고, 출혈은 핏빛 그대로 둔다(J 결정) — 출혈까지 금색이면 출혈 치명타와 직접 치명타가 색으로 구분되지 않는다.
+    // 치명타는 큰 글자에 터지는 별을 붙인다(평타 24px → 48px, 출혈 24px → 36px). 직접 피해는 금색으로 바꾸고,
+    // 출혈은 보라 그대로 둔다(J 결정) — 출혈까지 금색이면 출혈 치명타와 직접 치명타가 색으로 구분되지 않는다.
     const critStep = event.crit ? 2 : 0
     if (event.ability === 'bleed') {
       return [
         {
           kind: 'number', ...pos, start, duration: NUMBER_MS, offset, text: String(event.amount),
-          color: BLEED_TEXT, steps: 1 + critStep, icon: event.crit ? 'bleed' : null,
+          color: BLEED_TEXT, steps: event.crit ? 3 : 2, icon: event.crit ? 'bleed' : null,
         },
       ]
     }

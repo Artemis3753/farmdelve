@@ -164,15 +164,23 @@ const SPIN_TICK_INTERVAL = secondsToTicks(0.7);
 const SPIN_TICK_COEFFICIENT = 10;
 const SPIN_COMPLETION_HEAL = 20;
 
-// Whirling Slash의 출혈(2026-11-18, 숫자는 잠정): 채널을 누르는 순간 선택한 대상(사거리 1칸 안)에게
-// 건다. 지속시간은 4초 + 쓴 포인트당 2초라서 1c 6초, 5c 14초이고 틱 간격(2초)의 배수라 틱이 딱 떨어진다.
-// 틱 피해 50은 방어력을 무시한다(백로그 Stats). 5c 한 번이면 대상 하나에 채널 500 + 출혈 350 = 850이지만,
-// 그동안 GCD를 3.5초 잡으므로 단일 대상에서는 Overhead Slam(5c 700, GCD 1초)보다 손해다.
+// Whirling Slash의 출혈(2026-11-18, 숫자는 잠정): 채널을 누르는 순간 사거리 1칸 안의 모든 적에게 건다
+// (2026-12-06 J — 처음에는 선택한 대상 한 명이었다). 지속시간은 4초 + 쓴 포인트당 2초라서 1c 6초, 5c 14초이고
+// 틱 간격(2초)의 배수라 틱이 딱 떨어진다. 틱 피해는 방어력을 무시한다(백로그 Stats).
 const BLEED_BASE_TICKS = secondsToTicks(4);
 const BLEED_TICKS_PER_POINT = secondsToTicks(2);
 const BLEED_TICK_INTERVAL = secondsToTicks(2);
-// 틱 피해 = 공격력 × 5(공격력 10이면 50).
-const BLEED_TICK_COEFFICIENT = 5;
+// 틱 피해 = (기본 + 쓴 포인트 × 포인트당) × 공격력(2026-12-06 J 결정, 숫자는 선데이). 공격력 10이면 1c 14, 3c 22,
+// 5c 30이고, 지속시간도 같이 늘어서 한 대상의 출혈 합은 1c 42 / 3c 110 / 5c 210이다(예전에는 포인트와 상관없이
+// 틱 50이라 5c 350). 포인트당 계수는 처음 0.5였다가 같은 날 J가 "소폭 너프"를 청해 0.4가 됐다. 포인트를 받아 틱 피해를 계산하는 곳은 bleedTickDamage 하나다 — 툴팁(SKILL_NUMBERS)과
+// 실제 틱이 같은 식을 쓴다.
+const BLEED_BASE_COEFFICIENT = 1;
+const BLEED_COEFFICIENT_PER_POINT = 0.4;
+
+// 출혈 틱 하나의 피해(방어력·배율·치명타 전). 포인트는 거는 순간의 값이 상태(bleed.points)에 들어 있다.
+function bleedTickDamage(points, attackPower) {
+  return (BLEED_BASE_COEFFICIENT + BLEED_COEFFICIENT_PER_POINT * points) * attackPower;
+}
 
 // pandemic(WoW, 2026-11-18): 이미 걸린 출혈을 다시 걸면 남은 시간을 새 지속시간에 이어 붙이되, 이어 붙이는
 // 양은 새 지속시간의 30%까지다. 그래서 막판에 갱신하면 손해가 없고 일찍 갱신하면 초과분만 버려진다.
@@ -247,7 +255,9 @@ export function skillNumbers(attackPower) {
       tickTicks: SPIN_TICK_INTERVAL,
       tickDamage: SPIN_TICK_COEFFICIENT * attackPower,
       heal: SPIN_COMPLETION_HEAL,
-      bleedDamage: BLEED_TICK_COEFFICIENT * attackPower,
+      // 출혈 틱 피해 = 기본 + 포인트당 × 쓴 포인트. 툴팁이 "Bleed 10 +4 / Rage"로 읽는다.
+      bleedDamage: bleedTickDamage(0, attackPower),
+      bleedDamagePerPoint: bleedTickDamage(1, attackPower) - bleedTickDamage(0, attackPower),
       bleedIntervalTicks: BLEED_TICK_INTERVAL,
       bleedBaseTicks: BLEED_BASE_TICKS,
       bleedTicksPerPoint: BLEED_TICKS_PER_POINT,
@@ -1168,29 +1178,33 @@ function castChannelSkill(state, skillId) {
 }
 
 
-// 선택한 대상이 사거리 1칸 안이면 그 한 명에게 출혈을 걸거나 갱신한 몬스터 목록을 돌려준다(아니면 그대로).
+// 사거리 1칸 안의 모든 몬스터에게 출혈을 걸거나 갱신한 몬스터 목록을 돌려준다(아무도 없으면 그대로).
+// 대상 선택은 필요 없다 — 범위 판정이 채널 틱(channelStep)과 같아서 "누른 순간 맞을 자리의 적 전원"이다.
 // 사거리는 거는 순간에만 본다. 이미 걸려 있으면 pandemic: 남은 시간을 새 지속시간의 30%까지 이어 붙이고,
-// 다음 틱 시각은 건드리지 않아서 갱신해도 틱을 잃거나 덤으로 얻지 않는다.
+// 다음 틱 시각은 건드리지 않아서 갱신해도 틱을 잃거나 덤으로 얻지 않는다. 포인트는 새 값으로 바뀐다 —
+// 1c로 갱신하면 5c 출혈이 약해지지만 시간은 이어 붙으므로, 약한 갱신을 피하는 것은 플레이어의 몫이다.
 function applyBleed(state, points) {
-  const target = state.monsters.find((m) => m.id === state.targetId);
-  if (!target || distanceBetween(target, state.player) > MELEE_RANGE) return state.monsters;
-
   const duration = BLEED_BASE_TICKS + points * BLEED_TICKS_PER_POINT;
-  const bleed = target.bleed
-    ? {
-        endTick:
-          state.tick +
-          duration +
-          Math.min(target.bleed.endTick - state.tick, Math.round(duration * BLEED_CARRY_RATIO)),
-        nextTickTick: target.bleed.nextTickTick,
-      }
-    : { endTick: state.tick + duration, nextTickTick: state.tick + BLEED_TICK_INTERVAL };
 
-  return state.monsters.map((m) => (m.id === target.id ? { ...m, bleed } : m));
+  return state.monsters.map((m) => {
+    if (distanceBetween(m, state.player) > MELEE_RANGE) return m;
+
+    const bleed = m.bleed
+      ? {
+          endTick:
+            state.tick +
+            duration +
+            Math.min(m.bleed.endTick - state.tick, Math.round(duration * BLEED_CARRY_RATIO)),
+          nextTickTick: m.bleed.nextTickTick,
+          points,
+        }
+      : { endTick: state.tick + duration, nextTickTick: state.tick + BLEED_TICK_INTERVAL, points };
+    return { ...m, bleed };
+  });
 }
 
 
-// 출혈의 틱: 틱 시각이 되면 방어력과 상관없이 50을 준다. 만료 시각이 되면(마지막 틱이 만료 시각과 같은
+// 출혈의 틱: 틱 시각이 되면 방어력과 상관없이 bleedTickDamage만큼 준다. 만료 시각이 되면(마지막 틱이 만료 시각과 같은
 // 틱에 나가고 그 뒤에) 출혈이 사라진다. 그래서 갱신으로 만료가 틱 사이에 걸려도 만료 뒤의 틱은 나가지
 // 않는다 — 부분 틱은 없다(정수 틱 규칙, 따로 검사하는 줄은 필요 없다). 출혈로
 // 죽은 몬스터는 지우고, 대상이었다면 다음 대상을 고른다. 사거리는 보지 않는다 — 한 번 걸리면 멀어져도 돈다.
@@ -1207,7 +1221,7 @@ function bleedStep(state) {
       continue;
     }
 
-    const { endTick, nextTickTick } = m.bleed;
+    const { endTick, nextTickTick, points } = m.bleed;
     const ticks = state.tick >= nextTickTick;
     let hp = m.hp;
     if (ticks) {
@@ -1217,7 +1231,7 @@ function bleedStep(state) {
       // 쿨기 배율은 거는 순간이 아니라 틱이 나가는 순간에 본다(현행 WoW처럼 스냅샷 없음). 출혈마다 배율을
       // 저장할 필요가 없고, 버프가 꺼지면 이미 걸린 출혈도 바로 약해진다.
       const amount = Math.round(
-        BLEED_TICK_COEFFICIENT * state.playerAttackPower * damageMultiplier(state, m)
+        bleedTickDamage(points, state.playerAttackPower) * damageMultiplier(state, m)
           * (rolled.crit ? CRIT_MULTIPLIER : 1),
       );
       hp = m.dummy ? m.hp : m.hp - amount;
@@ -1234,7 +1248,7 @@ function bleedStep(state) {
     const bleed =
       state.tick >= endTick
         ? null
-        : { endTick, nextTickTick: ticks ? nextTickTick + BLEED_TICK_INTERVAL : nextTickTick };
+        : { endTick, nextTickTick: ticks ? nextTickTick + BLEED_TICK_INTERVAL : nextTickTick, points };
     // 출혈 틱으로 30%를 넘어도 damageMonster와 같은 사건을 남긴다.
     const enraged = enragedAfter(state, m, hp);
     if (enraged && !m.enraged) next = record(next, { type: 'enrage', target: m.id });

@@ -50,9 +50,9 @@ describe('damage meter (T)', () => {
     const crit = castFurious(fighting(1000, {}, { playerCrit: 1e9, rngState: 1 }))
     expect(crit.meter.bySkill).toEqual({ furiousThrust: 100 })
 
-    // 출혈 한 틱은 5 × 공격력 10 = 50.
-    const bled = tick(fighting(1000, { bleed: { endTick: 60, nextTickTick: 1 } }))
-    expect(bled.meter).toEqual({ combatTicks: 1, total: 50, bySkill: { bleed: 50 } })
+    // 5c 출혈 한 틱은 (1 + 0.4 × 5) × 공격력 10 = 30.
+    const bled = tick(fighting(1000, { bleed: { endTick: 60, nextTickTick: 1, points: 5 } }))
+    expect(bled.meter).toEqual({ combatTicks: 1, total: 30, bySkill: { bleed: 30 } })
   })
 
   test('DM4: damage the player takes and a heal add nothing', () => {

@@ -672,16 +672,20 @@
   outline: 2px solid #2F8CFF;
 }
 
-/* 쌓인 막대 중 출혈. 칸의 출혈 점(.tile-bleed)과 같은 색·크기이고, 체력을 가리지 않게 막대 바깥에 둔다. */
-.monster-bar-bleed::after {
-  content: '';
+/* 출혈 남은 시간 줄. 출혈이 걸린 모든 몬스터의 체력 막대 바로 위에 붙어서 막대와 함께 움직인다. 막대 밑에 두면
+   몬스터 머리에 겹쳐 안 보여서 몸과 안 겹치는 위쪽 허공으로 올렸다. 출혈도 피라 체력 막대와 같은 붉은색이면 "도트
+   피해가 들어가는 중"이라는 게 구분되지 않는다(J). 그래서 붉지 않은 보라를 쓰고, 검은 테두리로 밝은 밭과 어두운
+   밭 모두에서 떨어져 보이게 한다. 빈 부분은 어두운 바탕으로 남겨 얼마나 줄었는지 보인다. --left는 남은 비율(0~1)이다. */
+.bleed-gauge {
   position: absolute;
-  top: 1px;
-  right: -8px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #E0162B;
+  bottom: 100%;
+  left: 0;
+  width: 100%;
+  height: 4px;
+  margin-bottom: 2px;
+  background: linear-gradient(to right, #B15CFF calc(var(--left) * 100%), rgba(0, 0, 0, 0.45) 0);
+  box-shadow: 0 0 0 1px #000;
+  pointer-events: none;
 }
 
 /* 몬스터의 몸을 누르는 층. 그림은 SpriteLayer가 그리고 여기는 투명한 클릭 영역만 둔다. 흐름에서 빼고
@@ -789,26 +793,6 @@
 /* 위의 균열+스윙 규칙(-7px)이 클래스 두 개라 더 세서, 그대로면 대상 테두리가 더 안쪽으로 들어가 몸에 가린다. */
 .tile-rift.tile-target {
   outline-offset: -2px;
-}
-
-/* 출혈 중인 몬스터. outline은 대상·Brutal Swing·Whirling Slash 표시가 이미 쓰고 있고 한 칸에
-   하나만 그려지므로, 겹쳐도 서로 지우지 않게 구석의 점으로 따로 그린다. 구석이라 가운데의
-   이름 글자도 가리지 않는다. 위쪽은 체력 막대가 차지해서 아래 구석에 둔다. */
-.tile-bleed {
-  /* 점을 이 칸의 구석 기준으로 놓으려면 칸이 기준점이 되어야 한다. */
-  position: relative;
-}
-
-/* 밭흙의 붉은 기운에 묻히지 않게 선명한 핏빛을 쓴다. */
-.tile-bleed::after {
-  content: '';
-  position: absolute;
-  bottom: 2px;
-  right: 2px;
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: #E0162B;
 }
 
 /* 분노 다섯 칸. 자원을 칸으로 세기로 한 결정이 화면에도 그대로 드러난다. */
