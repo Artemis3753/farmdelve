@@ -19,6 +19,13 @@ const SWING_SPARK_DELAY = 0.07
 // 출혈은 끝나지 않는 이펙트라 이만큼 흐른 뒤 멈춘다(초). 피해는 2초마다 오므로 다음 것과 겹치지 않는다.
 const BLEED_SECONDS = 0.6
 
+// Overhead Slam의 불꽃을 늦추는 시간(초). 호가 대상을 지나간 뒤에 터지게 한다 — 호가 시작도 전에 맞은 것처럼 보이지 않게.
+const SLAM_SPARK_DELAY = 0.03
+
+// Overhead Slam의 호가 대상 한가운데를 지나 더 나가는 거리(아트 픽셀). 호는 안쪽으로 두께를 가져서, 바깥 테두리가
+// 한가운데보다 조금 더 나가야 대상 칸 위에 호가 걸린다.
+const SLAM_ARC_OVERSHOOT = 4
+
 // 범위기의 반지름(아트 픽셀). 주인공 칸 한가운데에서 3칸 폭의 끝(24)을 살짝 넘는다.
 const AREA_RADIUS = 25
 
@@ -60,6 +67,21 @@ const RAGE_AURA = {
 }
 // 폭발 원본은 0.22초 동안 빛을 모은 뒤 터진다. 키를 누른 순간 터져야 해서 모으는 앞부분을 건너뛴다(초).
 const RAGE_BURST_SKIP = 0.18
+
+// Tilling(E)의 균열 이펙트(J 결정 2026-12-06, 목업에서 시전 A "땅이 갈라짐"과 지속 A "금빛 룬 고리"를 골랐다).
+// 켜질 때 땅이 갈라지고(Quake), 균열이 있는 15초 동안 3×3 바닥에 룬 고리가 돈다(Rune circle). 갈라진 땅은 밭흙색,
+// 갈라진 틈에서 나는 빛은 지금 균열 표시(주황 빗금·테두리)와 같은 주황이고, 고리는 낫의 금빛이다.
+const RIFT_QUAKE = {
+  palette: ['#140e0a', '#241810', '#33241a', '#47321e', '#5e4228', '#7a5834', '#9a7444', '#bd9a62'],
+  glow: ['#3a1a08', '#8a4a14', '#d9731f', '#f0b424', '#fff0b0'],
+  // 균열은 3칸 폭이다(48). 원본은 288폭이라 그만큼만 벌어지게 줄인다(reach는 원본 단위).
+  reach: 40,
+}
+const RIFT_RUNE = {
+  palette: ['#1e1206', '#4a2c08', '#86520c', '#c48412', '#f0b424', '#ffe066', '#fff6c4', '#ffffff'],
+  // 고리 하나의 폭이 3칸(48)쯤 되도록 줄인다. 다른 이펙트의 0.6배로는 4.5칸이라 옆 칸까지 번진다.
+  scale: 0.4,
+}
 
 const HALF = FRAME_SIZE / 2
 
@@ -150,6 +172,18 @@ function effectFor(event, player, positionOf) {
     return at && spec('poof', { x: at.x + HALF, y: at.y + FRAME_SIZE - 1 })
   }
 
+  // 내려치기의 초승달 호. 피해 사건 바로 앞에 effectsFor가 끼워 넣는 사건이다(withSlamArcs).
+  // 주인공 몸을 따라다니고, 바깥 테두리가 대상 한가운데를 지난다.
+  if (event.type === 'slamArc') {
+    const at = positionOf(event.target)
+    const from = positionOf('player')
+    if (!at || !from) return undefined
+    const blow = blowBetween(from, at, player.facing)
+    return spec('slamArc', { x: HALF, y: HALF }, {
+      ...turn(blow), radius: (Math.hypot(blow.dx, blow.dy) + SLAM_ARC_OVERSHOOT) / EFFECT_SCALE, palette: RAGE,
+    }, { body: 'player' })
+  }
+
   if (event.type !== 'damage') return undefined
   const at = positionOf(event.target)
   if (!at) return undefined
@@ -169,10 +203,20 @@ function effectFor(event, player, positionOf) {
       ...turned, reach: Math.max(0, reach), palette: STEEL,
     })
   }
-  if (event.ability === 'overheadSlam') return burst('slam', at, blow, SLAM_HEIGHT, { palette: RAGE })
+  if (event.ability === 'overheadSlam') return burst('slam', at, blow, SLAM_HEIGHT, { palette: RAGE }, { delay: SLAM_SPARK_DELAY })
 
   const delay = event.ability === 'brutalSwing' ? SWING_SPARK_DELAY : 0
   return burst('hit', at, blow, HIT_HEIGHT, { seed: event.seq }, { delay })
+}
+
+// Overhead Slam의 피해 사건마다 그 앞에 호를 그리라는 사건을 하나 끼운다. 사건 하나가 이펙트 둘(호와 맞은 자리의
+// 터짐)을 내야 하는데, effectFor는 사건 하나에 이펙트 하나만 돌려주기 때문이다.
+function withSlamArcs(events) {
+  return events.flatMap((event) =>
+    event.type === 'damage' && event.ability === 'overheadSlam' && event.source === 'player'
+      ? [{ ...event, type: 'slamArc' }, event]
+      : [event],
+  )
 }
 
 // 사건 목록 → 그릴 이펙트 목록. positionOf(id)는 그려진 몸의 왼쪽 위(아트 픽셀)이고, 모르는 몸이면 undefined다.
@@ -187,7 +231,7 @@ export function effectsFor(events, player, positionOf) {
   const seen = new Set()
   const sounded = new Set()
   const specs = []
-  for (const event of events) {
+  for (const event of withSlamArcs(events)) {
     let made = effectFor(event, player, positionOf)
     if (!made) continue
     // 자리가 소수(미끄러지는 중)일 수 있어서 가까운 칸으로 묶는다.
@@ -227,4 +271,18 @@ export function rageAuraEffect() {
 // 파열 디버프가 걸린 동안 주인공의 몸에서 이는 주황 불꽃. 끝나지 않는 이펙트라, 디버프가 끝나면 그리는 쪽이 멈춘다.
 export function burstAuraEffect() {
   return spec('burstAura', { x: HALF, y: FRAME_SIZE }, { palette: EMBER }, { body: 'player' })
+}
+
+// 균열이 켜진 순간 한 번 땅이 갈라진다. rift는 상태의 tilling({ x, y, endTick }): 쓴 순간 주인공이 선 칸에 고정이라
+// 몸을 따라다니지 않고(body null) 복도의 자리에 그린다. 칸의 바닥 가운데에서 벌어진다. 시드는 켠 시각이라 번마다 모양이 다르다.
+export function riftQuakeEffect(rift) {
+  return spec('riftQuake', { x: rift.x * FRAME_SIZE + HALF, y: (rift.y + 1) * FRAME_SIZE }, {
+    ...RIFT_QUAKE, seed: rift.endTick,
+  })
+}
+
+// 균열이 있는 동안 3×3 바닥에서 도는 고리. 끝나지 않는 이펙트라, 균열이 끝나면 그리는 쪽이 멈춘다.
+// 원본은 바닥 가운데보다 위(공중 반짝이가 오르는 쪽)가 길어서 칸 한가운데보다 4픽셀 아래에 둔다.
+export function riftRuneEffect(rift) {
+  return spec('riftRune', { x: rift.x * FRAME_SIZE + HALF, y: rift.y * FRAME_SIZE + HALF + 4 }, RIFT_RUNE)
 }

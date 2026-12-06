@@ -11,6 +11,7 @@
 import { useEffect, useRef } from 'react'
 import { playSound } from '../audio.js'
 import { CORRIDOR_HEIGHT } from '../combat/rules.js'
+import { debrisFor, drawDebris } from '../debris.js'
 import { cameraLeft, slideAt } from '../motion.js'
 import { clearFrame, composite, createFrame, createFx } from '../pixelfx/core/index.js'
 import * as critHit from '../pixelfx/fx/impacts/crit-hit.js'
@@ -18,6 +19,8 @@ import * as hitSpark from '../pixelfx/fx/impacts/hit-spark.js'
 import * as spinSlash from '../pixelfx/fx/melee/spin-slash.js'
 import * as swordSlash from '../pixelfx/fx/melee/sword-slash.js'
 import * as manaBurst from '../pixelfx/fx/arcane/mana-burst.js'
+import * as runeCircle from '../pixelfx/fx/arcane/rune-circle.js'
+import * as quake from '../pixelfx/fx/nature/quake.js'
 import * as thrust from '../pixelfx/fx/melee/thrust.js'
 import * as poof from '../pixelfx/fx/spawn/poof.js'
 import * as bleeding from '../pixelfx/fx/status/bleeding.js'
@@ -26,16 +29,22 @@ import * as rage from '../pixelfx/fx/status/rage.js'
 import * as exclamation from '../pixelfx/fx/ui/exclamation.js'
 import * as magicMissile from '../pixelfx/fx/projectiles/magic-missile.js'
 import { soundsFor } from '../sounds.js'
-import { burstAuraEffect, effectsFor, rageAuraEffect, spinCue, spinEffect, EFFECT_SCALE } from '../skillEffects.js'
-import { slowedNow } from '../slowMotion.js'
-import { FRAME_SIZE } from '../sprites.js'
+import {
+  burstAuraEffect, effectsFor, rageAuraEffect, riftQuakeEffect, riftRuneEffect, spinCue, spinEffect, EFFECT_SCALE,
+} from '../skillEffects.js'
+import { visualNow } from '../hitStop.js'
+import { prefersReducedMotion } from '../reducedMotion.js'
+import { whiteFirst } from '../whiteFlash.js'
+import { FRAME_SIZE, MONSTER_SHEETS } from '../sprites.js'
 
 // skillEffects.js의 이름 → 원본. 묶음(import *)을 통째로 넘기지 않고 쓰는 것만 꺼내 담으면, 안 쓰는 원본의 캐릭터
 // 자세(act)가 번들에서 빠진다.
 const EFFECTS = {
   thrust: { meta: thrust.meta, create: thrust.create },
   slam: { meta: critHit.meta, create: critHit.create },
-  swing: { meta: swordSlash.meta, create: swordSlash.create },
+  // 호는 처음 잠깐 순백으로 그린다(whiteFlash.js). 휘두르기와 내려치기가 같은 호 원본을 색만 달리 쓴다.
+  swing: whiteFirst(swordSlash),
+  slamArc: whiteFirst(swordSlash),
   spin: { meta: spinSlash.meta, create: spinSlash.create },
   hit: { meta: hitSpark.meta, create: hitSpark.create },
   poof: { meta: poof.meta, create: poof.create },
@@ -45,6 +54,8 @@ const EFFECTS = {
   enrage: { meta: exclamation.meta, create: exclamation.create },
   burstOrb: { meta: magicMissile.meta, create: magicMissile.create },
   burstAura: { meta: burning.meta, draw: burning.draw, drawBack: burning.drawBack },
+  riftQuake: { meta: quake.meta, create: quake.create },
+  riftRune: { meta: runeCircle.meta, draw: runeCircle.draw, drawBack: runeCircle.drawBack },
 }
 
 // 출혈 이펙트는 몸의 윤곽에서 상처 자리를 찾는다. 원본은 사람 윤곽이라 몬스터 크기의 타원을 대신 넘긴다.
@@ -193,7 +204,7 @@ function spreadNumbers(effects) {
   return effects
 }
 
-function EffectLayer({ events, player, channel, tick, raging, bursting, motionsRef, slowFromRef, width, heroLeft, tile }) {
+function EffectLayer({ events, monsters, nameOf, player, channel, tick, raging, bursting, rift, motionsRef, slowFromRef, stopsRef, width, heroLeft, tile }) {
   const canvasRef = useRef(null)
   // 지금 도는 이펙트 목록. 그리기는 React 렌더가 아니라 requestAnimationFrame이 하므로, 바뀌어도
   // 화면을 다시 렌더할 필요가 없는 ref에 둔다.
@@ -206,18 +217,28 @@ function EffectLayer({ events, player, channel, tick, raging, bursting, motionsR
   const auraRef = useRef(null)
   // 지금 켜져 있는 파열 불꽃(skillsRef 안의 한 항목). 디버프가 끝나면 이것을 멈춘다.
   const burstAuraRef = useRef(null)
+  // 지금 켜져 있는 균열의 { endTick, rune }(rune은 skillsRef 안의 룬 고리). endTick은 균열이 켜진 번호표 구실을 한다 —
+  // 다른 번호가 오면 새 균열이다. 균열이 끝나면 고리를 멈춘다.
+  const riftRef = useRef(null)
   // 마지막으로 이펙트를 만든 사건 번호. 키로 쓴 스킬의 사건은 다음 틱까지 state에 남아서, 그 사이
   // 다른 이유로 다시 렌더되면 같은 사건이 또 들어온다. 이 번호보다 큰 사건만 그려서 두 번 그리지 않는다.
   // "Try again"은 DungeonRun을 새로 만들어서 이 ref도 같이 -1로 돌아가고, 번호도 0부터 다시 센다.
   const lastSeqRef = useRef(-1)
+  // 몬스터 id → 시트 이름. 죽은 몬스터는 죽는 사건이 온 상태에서 이미 목록에서 지워져 있어서, 살아 있을 때 적어 둔다
+  // (파편 색을 시트로 고른다).
+  const sheetsRef = useRef(new Map())
 
   const height = CORRIDOR_HEIGHT * tile
   const margin = (MARGIN * tile) / FRAME_SIZE
 
+  useEffect(() => {
+    for (const monster of monsters) sheetsRef.current.set(monster.id, MONSTER_SHEETS[nameOf(monster)])
+  }, [monsters, nameOf])
+
   // 새 사건 → 새 이펙트. ref를 고치는 일이라 렌더 중이 아니라 effect에서 한다(렌더는 몇 번이고 다시
   // 불릴 수 있어서, 렌더 중에 고치면 같은 일이 여러 번 일어날 수 있다).
   useEffect(() => {
-    const now = slowedNow(performance.now(), slowFromRef.current)
+    const now = visualNow(performance.now(), slowFromRef.current, stopsRef.current)
     // 규칙의 칸이 아니라 그려진 자리에 띄운다 — 걷는 중에 맞으면 칸은 몸보다 한 칸 앞일 수 있다. 움직임
     // 표에는 방금 죽어 상태에서 지워진 몬스터도 남아 있어서 터질 자리도 여기서 나온다.
     const positionOf = (id) => {
@@ -231,6 +252,11 @@ function EffectLayer({ events, player, channel, tick, raging, bursting, motionsR
     if (fresh.length > 0) lastSeqRef.current = fresh.at(-1).seq
 
     effectsRef.current.push(...spreadNumbers(fresh.flatMap((event) => numbersFor(event, now, positionOf))))
+    // 파편은 바닥에 깔리는 것이라 맨 앞(unshift)에 넣어 먼저 그린다 — 뒤에 push되는 숫자가 파편에 가려지지 않는다.
+    // 움직임을 줄이는 설정이면 파편을 만들지 않는다(날아가는 조각이 곧 움직임이다).
+    if (!prefersReducedMotion()) {
+      effectsRef.current.unshift(...fresh.flatMap((event) => debrisFor(event, now, positionOf, sheetsRef.current.get(event.target))))
+    }
 
     // 소리도 여기서 낸다. 같은 사건을 두 번 세지 않는 장부(lastSeqRef)와 고리의 번호(lastSpinRef)가 여기 있어서,
     // 다른 곳에서 내면 같은 장부를 하나 더 들어야 한다.
@@ -268,13 +294,32 @@ function EffectLayer({ events, player, channel, tick, raging, bursting, motionsR
       burstAuraRef.current = null
     }
 
+    // 균열도 사건이 아니라 상태(Tilling이 켜져 있는가)를 따른다. 켜진 순간 땅이 한 번 갈라지고 룬 고리가 돌기 시작하며,
+    // 끝나면 고리를 멈춘다. 시전 사건에 묶지 않은 이유는 고리와 같은 자리(state.tilling)에서 두 이펙트가 나와야 해서다.
+    // 움직임을 줄이는 설정이면 둘 다 그리지 않는다(칸의 주황 표시는 그대로 남는다).
+    const riftOn = rift !== null && !prefersReducedMotion()
+    if (riftOn && riftRef.current?.endTick !== rift.endTick) {
+      riftRef.current?.rune.fx.stop()
+      const start = (spec) => {
+        const options = { x: spec.x, y: spec.y, scale: EFFECT_SCALE, ...spec.options }
+        const skill = { spec, fx: createFx(EFFECTS[spec.effect], options), wait: 0 }
+        skillsRef.current.push(skill)
+        return skill
+      }
+      start(riftQuakeEffect(rift))
+      riftRef.current = { endTick: rift.endTick, rune: start(riftRuneEffect(rift)) }
+    } else if (!riftOn && riftRef.current) {
+      riftRef.current.rune.fx.stop()
+      riftRef.current = null
+    }
+
     for (const spec of specs) {
       const options = { x: spec.x, y: spec.y, scale: EFFECT_SCALE, actor: BLEED_BODY, ...spec.options }
       const fx = createFx(EFFECTS[spec.effect], options)
       if (spec.skip > 0) fx.update(spec.skip)
       skillsRef.current.push({ spec, fx, wait: spec.delay, sounded: false })
     }
-  }, [events, player, channel, tick, raging, bursting, motionsRef, slowFromRef, tile])
+  }, [events, player, channel, tick, raging, bursting, rift, motionsRef, slowFromRef, stopsRef, tile])
 
   // canvas 크기와 그리기 루프.
   useEffect(() => {
@@ -331,9 +376,9 @@ function EffectLayer({ events, player, channel, tick, raging, bursting, motionsR
 
     let frameId
     // 시각은 모두 slowedNow를 거친다. 보스를 잡은 뒤 느려지는 동안 진행도와 dt가 같이 줄어 이펙트가 느리게 돈다.
-    let last = slowedNow(performance.now(), slowFromRef.current)
+    let last = visualNow(performance.now(), slowFromRef.current, stopsRef.current)
     function draw(realNow) {
-      const now = slowedNow(realNow, slowFromRef.current)
+      const now = visualNow(realNow, slowFromRef.current, stopsRef.current)
       // canvas 크기를 바꾸면 변환과 설정이 초기화되므로, 매 프레임 처음에 다시 건다.
       // 원점을 복도의 왼쪽 위로 옮겨서, 아래 계산은 늘린 길이를 몰라도 된다.
       ctx.setTransform(dpr, 0, 0, dpr, 0, margin * dpr)
@@ -356,6 +401,8 @@ function EffectLayer({ events, player, channel, tick, raging, bursting, motionsR
         if (e.kind === 'flash') {
           ctx.fillStyle = `rgba(${e.color}, ${(e.alpha ?? 0.8) * (1 - t)})`
           ctx.fillRect(left, top, tile, tile)
+        } else if (e.kind === 'debris') {
+          drawDebris(ctx, e, now - e.start, left, top, scale, dpr)
         } else if (e.kind === 'number') {
           const size = numberSize(e.steps, scale)
           ctx.font = `700 ${size}px ${NUMBER_FONT}`
@@ -398,7 +445,7 @@ function EffectLayer({ events, player, channel, tick, raging, bursting, motionsR
     // 화면을 떠나면 루프를 끈다. 안 끄면 사라진 canvas에 계속 그리고, StrictMode의 "등록 → 정리 →
     // 다시 등록"에서 루프가 두 개가 된다.
     return () => cancelAnimationFrame(frameId)
-  }, [width, height, margin, heroLeft, tile, motionsRef, slowFromRef])
+  }, [width, height, margin, heroLeft, tile, motionsRef, slowFromRef, stopsRef])
 
   return (
     <canvas
