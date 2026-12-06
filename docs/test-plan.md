@@ -222,22 +222,29 @@ file is `client/src/combat/rules.test.js`; run it with `npm test` in `client/`.
   ticks is remembered and fires after the final tick. Within one tick the order is:
   monsters hit, the channel ticks, the bleeds tick, a remembered skill fires, the
   auto-attack swings.
-- **The Whirling Slash bleed** (decided 2026-11-18, numbers provisional): on the press, if
-  the selected target is within range 1, it gets a bleed. With no target, or one out of
-  range, no bleed is applied and the rest of the skill happens as before. The duration is
-  4 s plus 2 s per point spent (1c 6 s, 3c 10 s, 5c 14 s), it ticks every 2 s for 50, and it
-  ignores armor. Range is checked only when the bleed is applied: once it is on, it keeps
-  ticking if the target or the player walks away. Applying it again to a bleeding target
-  follows the pandemic rule: the new end is now plus the new duration plus the smaller of
-  the time left and 30% of the new duration, and the next tick time is left as it was.
-  The author chose the duration scaling, the moment of application (the press) and keeping the tick
-  schedule on a refresh. Two consequences were derived, not chosen: a refresh that puts the end
-  between ticks has no partial tick, and a bleed that kills a monster removes it like any
-  other kill. The bleed ticks after the channel and before the remembered skill and the
-  auto-attack, so a monster it kills cannot be hit by those on the same tick. The
-  50 and the 2-second tick are Claude's recommendations (balance numbers are the author's to adjust
-  later); 5c is 200 from the channel plus 350 from the bleed, against 525 for one Overhead Slam.
-  The tier 2 talent that spreads the bleed is not built.
+- **The Whirling Slash bleed** (decided 2026-11-18, changed 2026-12-06, numbers provisional):
+  on the press, every enemy within range 1 gets a bleed. No target is needed, and an enemy out
+  of range is not bled; the rest of the skill happens as before. (Until 2026-12-06 only the
+  selected target, if in range, was bled.) The duration is 4 s plus 2 s per point spent (1c 6 s,
+  3c 10 s, 5c 14 s). It ticks every 2 s for (1 + 0.4 × points spent) × attack power, so with
+  attack power 10 a tick is 14 / 18 / 22 / 26 / 30 for 1c to 5c and a whole bleed is 42 / 72 /
+  110 / 156 / 210 (it was 50 per tick whatever the points, 350 at 5c, before 2026-12-06). It ignores armor. The
+  points are stored on the bleed (`bleed.points`) because every tick reads them. Range is
+  checked only when the bleed is applied: once it is on, it keeps ticking if the target or the
+  player walks away. Applying it again to a bleeding target follows the pandemic rule: the new
+  end is now plus the new duration plus the smaller of the time left and 30% of the new
+  duration, and the next tick time is left as it was. The points are replaced by the new
+  press's points, so a 1c refresh weakens a 5c bleed for its remaining ticks (H9).
+  The author chose the duration scaling, the moment of application (the press), keeping the tick
+  schedule on a refresh, bleeding every enemy in range, and the tick formula. Two consequences
+  were derived, not chosen: a refresh that puts the end between ticks has no partial tick, and a
+  bleed that kills a monster removes it like any other kill. The bleed ticks after the channel and
+  before the remembered skill and the auto-attack, so a monster it kills cannot be hit by those on
+  the same tick. The coefficients (1 and 0.4) and the 2-second tick are Claude's recommendations
+  (balance numbers are the author's to adjust later). On one enemy 5c is 500 from the channel plus
+  210 from the bleed, against 700 for one Overhead Slam; on four enemies the bleed alone is 840.
+  (The 5c channel is 500 since the 2026-12-05 spender pass raised the tick from 90 to 100.)
+  The tier 2 talent that spread the bleed to a second target is no longer needed and is not built.
 
 ## Combat event rules (decided 2026-11-26)
 

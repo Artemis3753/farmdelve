@@ -580,8 +580,6 @@ function DungeonRun({ templates, run, tier, stats, foodId, heldStacks, waits, tr
       // 칸 표시는 "이 칸에 그런 몬스터가 있다"는 뜻이다. 그중 누구인지는 MonsterStack이 막대마다 단다.
       if (monsters.length > 0 || onBoss) className += ' tile-monster'
       if (monsters.some((m) => !m.reach && m.id === state.targetId)) className += ' tile-target'
-      // 출혈은 틱마다 조용히 체력을 깎아서, 표시가 없으면 어느 몬스터에 걸려 있는지 알 길이 없다.
-      if (monsters.some((m) => !m.reach && m.bleed !== null)) className += ' tile-bleed'
       // Brutal Swing이 닿는 칸(내 줄 3칸과 앞 1줄 3칸)을 연하게 보여 준다. 바라보는 방향이 왜 중요한지 눈으로 보이게 하려는 것이다.
       if (inside && inSwingArea(state.player, x, y)) className += ' tile-swing'
       // Whirling Slash를 도는 동안은 틱이 닿는 사거리 1칸을 칠한다. 몸이 겹친 적도 맞으므로 내 칸을 포함한다.
@@ -645,6 +643,7 @@ function DungeonRun({ templates, run, tier, stats, foodId, heldStacks, waits, tr
               monsters={monsters}
               templateOf={templateOf}
               targetId={state.targetId}
+              tick={state.tick}
               withPlayer={isPlayer}
               scale={scale}
               roomAbove={mapTop + y * tileSize}

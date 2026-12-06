@@ -306,7 +306,7 @@ describe('combatReducer — movement (seam B)', () => {
     const refreshing = deepFreeze({
       ...applying,
       tick: 19,
-      monsters: applying.monsters.map((m) => ({ ...m, bleed: { endTick: 100, nextTickTick: 20 } })),
+      monsters: applying.monsters.map((m) => ({ ...m, bleed: { endTick: 100, nextTickTick: 20, points: 5 } })),
     })
     const bleedKilling = deepFreeze({
       ...refreshing,
@@ -1290,12 +1290,18 @@ describe('combatReducer — skills, Rage and the GCD (seam F)', () => {
 const castSpin = (state) => combatReducer(state, { type: 'useSkill', skill: 'whirlingSlash' })
 const spinWith = (specs, { rage = 50, ...options } = {}) => ({ ...swingWith(specs, options), rage })
 const hpsOf = (state) => state.monsters.map((m) => m.hp)
+// 채널 피해만 보는 G 테스트용: 누른 직후 출혈을 지운다. 출혈이 범위 안 모두에게 걸리게 된 뒤(2026-12-06)로는
+// 대상을 안 골라도 출혈이 섞여서, 채널 틱 숫자를 읽는 케이스가 출혈 틱에 흔들린다. 출혈은 H 시임이 따로 본다.
+const castSpinOnly = (state) => {
+  const cast = castSpin(state)
+  return { ...cast, monsters: cast.monsters.map((m) => ({ ...m, bleed: null })) }
+}
 
 describe('combatReducer — Whirling Slash channel (seam G)', () => {
   test('G1: 3c spends all the Rage, deals nothing at once, then 100 at ticks 7, 14 and 21 and stops', () => {
     const state = spinWith([{ x: 6, y: 4 }], { rage: 30 })
 
-    const cast = castSpin(state)
+    const cast = castSpinOnly(state)
     expect(cast.rage).toBe(0)
     expect(cast.monsters[0].hp).toBe(1000)
 
@@ -1311,18 +1317,18 @@ describe('combatReducer — Whirling Slash channel (seam G)', () => {
 
   test('G2: one tick per point — 1c to 5c deal 100, 200, 300, 400, 500 and take 0.7 s per point', () => {
     for (let points = 1; points <= 5; points++) {
-      const cast = castSpin(spinWith([{ x: 6, y: 4 }], { rage: points * 10 }))
+      const cast = castSpinOnly(spinWith([{ x: 6, y: 4 }], { rage: points * 10 }))
       expect(runTicks(cast, 60).monsters[0].hp).toBe(1000 - 100 * points)
     }
 
     // 5c는 34틱에 네 번째 틱까지, 35틱에 마지막 틱이다.
-    const five = castSpin(spinWith([{ x: 6, y: 4 }], { rage: 50 }))
+    const five = castSpinOnly(spinWith([{ x: 6, y: 4 }], { rage: 50 }))
     expect(runTicks(five, 34).monsters[0].hp).toBe(600)
     expect(runTicks(five, 35).monsters[0].hp).toBe(500)
   })
 
   test('G3: the range is checked on every tick — a tick spent out of range is lost, and coming back resumes', () => {
-    const cast = castSpin(spinWith([{ x: 6, y: 4 }], { rage: 30 }))
+    const cast = castSpinOnly(spinWith([{ x: 6, y: 4 }], { rage: 30 }))
     const first = runTicks(cast, 7)
     expect(first.monsters[0].hp).toBe(900)
 
@@ -1402,7 +1408,7 @@ describe('combatReducer — Whirling Slash channel (seam G)', () => {
     expect(castSpin(half)).toEqual(half)
 
     // 2.5c는 2c만 쓰고 0.5c가 남는다. 틱도 두 번이다.
-    const leftover = castSpin(spinWith([{ x: 6, y: 4 }], { rage: 25 }))
+    const leftover = castSpinOnly(spinWith([{ x: 6, y: 4 }], { rage: 25 }))
     expect(leftover.rage).toBe(5)
     expect(runTicks(leftover, 40).monsters[0].hp).toBe(800)
   })
@@ -1412,16 +1418,16 @@ describe('combatReducer — Whirling Slash channel (seam G)', () => {
     const cast = castSpin(state) // 5c: 틱 35까지
 
     // 5틱에 누른 Furious Thrust는 끝나려면 30틱이 남아 버려진다: 틱 피해(5 × 100 = 500)만 남는다.
-    // (대상이 사거리 안이라 출혈도 걸린다: 45틱까지 출혈 틱 20·40의 100이 더 깎인다. 출혈은 H에서 본다.)
+    // (사거리 안이라 5c 출혈도 걸린다: 40틱까지 출혈 틱 20·40의 30 × 2 = 60이 더 깎인다. 출혈은 H에서 본다.)
     const early = castFurious(runTicks(cast, 5))
-    expect(runTicks(early, 40).monsters[0].hp).toBe(400)
+    expect(runTicks(early, 40).monsters[0].hp).toBe(440)
 
     // 틱 32(3틱 남음)에 누르면 기억했다가 마지막 틱(35) 뒤에 나간다: 34틱까지는 400, 35틱에 500 + 50.
-    // 여기에 출혈 틱 20의 50이 더 들어가 있다.
+    // 여기에 출혈 틱 20의 30이 더 들어가 있다.
     const queued = castFurious(runTicks(cast, 32))
-    expect(runTicks(queued, 2).monsters[0].hp).toBe(550)
+    expect(runTicks(queued, 2).monsters[0].hp).toBe(570)
     const fired = runTicks(queued, 3)
-    expect(fired.monsters[0].hp).toBe(400)
+    expect(fired.monsters[0].hp).toBe(420)
     expect(fired.rage).toBe(10)
 
     // 1c는 0.7초(7틱)가 아니라 GCD 1초(10틱)다: 틱 7에 누른 입력은 틱 10에 나간다.
@@ -1433,15 +1439,16 @@ describe('combatReducer — Whirling Slash channel (seam G)', () => {
     // 기억해 둔 것이 또 Whirling Slash여도 앞 채널의 마지막 틱이 먼저 끝난 뒤에 시작한다(마지막 틱이
     // 덮어써져 사라지면 안 된다). 틱 32에 분노를 2c로 채워 누르면: 틱 35에 앞 채널이 끝나며 500과
     // 회복 20, 곧바로 새 채널이 시작해 분노가 0이 되고, 틱 49에 둘째 채널(2틱)이 끝나 회복 20.
-    // 체력은 출혈 틱 20·40의 100이 더 깎여 있다: 틱 35에 450, 틱 49에 200.
+    // 체력은 5c 출혈 틱 20의 30이 더 깎여 있다: 틱 35에 470, 틱 49에 252(틱 32의 2c 갱신이 출혈 포인트를 2로 바꾼다).
     const hurt = { ...state, playerHp: 500 }
     const refilled = castSpin({ ...runTicks(castSpin(hurt), 32), rage: 20 })
     const atEnd = runTicks(refilled, 3)
-    expect(atEnd.monsters[0].hp).toBe(450)
+    expect(atEnd.monsters[0].hp).toBe(470)
     expect(atEnd.playerHp).toBe(520)
     expect(atEnd.rage).toBe(0)
     const secondDone = runTicks(refilled, 17)
-    expect(secondDone.monsters[0].hp).toBe(200)
+    // 틱 32의 2c 갱신이 포인트를 2로 바꿔서 틱 40의 출혈은 18이다: 500 + 30 + 18 + 둘째 채널 200을 뺀 252.
+    expect(secondDone.monsters[0].hp).toBe(252)
     expect(secondDone.playerHp).toBe(540)
   })
 
@@ -1456,9 +1463,9 @@ describe('combatReducer — Whirling Slash channel (seam G)', () => {
     expect(after7.monsters[0].hp).toBe(900)
 
     // 걷는 중에 누른 Furious Thrust(틱 10, 11틱 남음)는 버려진다: 끝까지 틱 피해 300만 들어가고, 걸어서
-    // 멀어져도 출혈은 돌아 틱 20의 50이 더 깎인다.
+    // 멀어져도 출혈은 돌아 3c 출혈 틱 20의 22가 더 깎인다.
     const pressed = castFurious(runTicks(walking, 10))
-    expect(runTicks(pressed, 11).monsters[0].hp).toBe(650)
+    expect(runTicks(pressed, 11).monsters[0].hp).toBe(678)
   })
 
   test('G10: an enemy killed by a tick is removed, and the target moves on only if the target died', () => {
@@ -1502,7 +1509,7 @@ describe('combatReducer — Whirling Slash channel (seam G)', () => {
     const cast = castSpin(state)
 
     expect(runTicks(cast, 1).monsters[0].hp).toBe(960)
-    expect(runTicks(cast, 21).monsters[0].hp).toBe(1000 - 80 - 300 - 50) // 마지막 50은 출혈 틱 20
+    expect(runTicks(cast, 21).monsters[0].hp).toBe(1000 - 80 - 300 - 30) // 마지막 30은 5c 출혈 틱 20
 
     // 같은 틱(7)에 채널 틱과 평타가 겹치면 채널 틱이 먼저다. 0번(대상, hp 40)이 채널 틱에 죽고
     // 대상이 1번으로 넘어가서, 평타는 1번을 때린다: 채널 100 + 평타 40 = 860. (평타가 먼저였다면
@@ -1516,11 +1523,12 @@ describe('combatReducer — Whirling Slash channel (seam G)', () => {
 })
 
 
-// Whirling Slash의 출혈(2026-11-18 합의). 채널을 누르는 순간 선택한 대상이 사거리 1칸 안이면 그
-// 대상 한 명에게 출혈을 건다. 지속시간은 4초 + 쓴 포인트당 2초, 2초(20틱)마다 한 번 50, 방어력을
-// 무시한다. 이미 걸려 있으면 pandemic: 새 만료 = 지금 + 새 지속시간 + min(남은 시간, 새 지속시간의
-// 30%), 다음 틱 시각은 그대로. 부분 틱은 없다(틱은 다음 틱 시각이 만료 이전일 때만 나간다). 사거리는
-// 거는 순간에만 본다. 출혈은 몬스터 객체의 bleed 필드에 { endTick, nextTickTick }로 든다.
+// Whirling Slash의 출혈(2026-11-18 합의, 2026-12-06 J 변경). 채널을 누르는 순간 사거리 1칸 안의 모든 적에게
+// 출혈을 건다(대상 선택은 필요 없다). 지속시간은 4초 + 쓴 포인트당 2초, 2초(20틱)마다 한 번
+// (1 + 0.5 × 포인트) × 공격력(공격력 10이면 1c 15, 3c 25, 5c 35), 방어력을 무시한다. 이미 걸려 있으면
+// pandemic: 새 만료 = 지금 + 새 지속시간 + min(남은 시간, 새 지속시간의 30%), 다음 틱 시각은 그대로, 포인트는
+// 새 값으로 바뀐다. 부분 틱은 없다(틱은 다음 틱 시각이 만료 이전일 때만 나간다). 사거리는 거는 순간에만 본다.
+// 출혈은 몬스터 객체의 bleed 필드에 { endTick, nextTickTick, points }로 든다.
 //
 // 아래 1c 기준의 숫자는 누른 틱이 0이고, 1c 채널(틱 7에 100)이 끼어 있다: 출혈 틱은 20·40·60.
 const castBleed = (specs, rage, options = {}) => castSpin(spinWith(specs, { rage, targetId: 0, ...options }))
@@ -1528,11 +1536,11 @@ const castBleed = (specs, rage, options = {}) => castSpin(spinWith(specs, { rage
 describe('combatReducer — Whirling Slash bleed (seam H)', () => {
   test('H1: pressing with a target in range puts a bleed on it, timed from the tick of the press', () => {
     const cast = castBleed([{ x: 6, y: 4 }], 10)
-    expect(cast.monsters[0].bleed).toEqual({ endTick: 60, nextTickTick: 20 })
+    expect(cast.monsters[0].bleed).toEqual({ endTick: 60, nextTickTick: 20, points: 1 })
 
     // 누른 틱이 0이 아니면 그 틱부터 센다.
     const later = castSpin({ ...runTicks(spinWith([{ x: 6, y: 4 }], { rage: 10, targetId: 0 }), 3) })
-    expect(later.monsters[0].bleed).toEqual({ endTick: 63, nextTickTick: 23 })
+    expect(later.monsters[0].bleed).toEqual({ endTick: 63, nextTickTick: 23, points: 1 })
   })
 
   test('H2: the duration is 4 s plus 2 s per point — 1c 6 s, 3c 10 s, 5c 14 s', () => {
@@ -1541,69 +1549,79 @@ describe('combatReducer — Whirling Slash bleed (seam H)', () => {
     expect(castBleed([{ x: 6, y: 4 }], 50).monsters[0].bleed.endTick).toBe(140)
   })
 
-  test('H3: it hits for 50 every 20 ticks, the last tick lands on the end, and then the bleed is gone', () => {
+  test('H3: it hits for 14 every 20 ticks, the last tick lands on the end, and then the bleed is gone', () => {
     const cast = castBleed([{ x: 6, y: 4 }], 10)
 
-    // 채널 틱 100이 틱 7에 먼저 들어가 있다.
+    // 채널 틱 100이 틱 7에 먼저 들어가 있다. 1c 출혈 틱은 (1 + 0.4) × 10 = 14.
     expect(runTicks(cast, 19).monsters[0].hp).toBe(900)
-    expect(runTicks(cast, 20).monsters[0].hp).toBe(850)
-    expect(runTicks(cast, 39).monsters[0].hp).toBe(850)
-    expect(runTicks(cast, 40).monsters[0].hp).toBe(800)
-    expect(runTicks(cast, 59).monsters[0].hp).toBe(800)
+    expect(runTicks(cast, 20).monsters[0].hp).toBe(886)
+    expect(runTicks(cast, 39).monsters[0].hp).toBe(886)
+    expect(runTicks(cast, 40).monsters[0].hp).toBe(872)
+    expect(runTicks(cast, 59).monsters[0].hp).toBe(872)
 
     // 마지막 틱(60)이 만료 시각에 나가고, 그 뒤에는 출혈이 없다.
     const done = runTicks(cast, 60)
-    expect(done.monsters[0].hp).toBe(750)
+    expect(done.monsters[0].hp).toBe(858)
     expect(done.monsters[0].bleed).toBeNull()
-    expect(runTicks(cast, 200).monsters[0].hp).toBe(750)
+    expect(runTicks(cast, 200).monsters[0].hp).toBe(858)
 
-    // 5c: 채널 500 + 출혈 7틱 350.
+    // 5c: 채널 500 + 출혈 7틱 210(틱 30).
     const five = castBleed([{ x: 6, y: 4 }], 50)
-    expect(runTicks(five, 200).monsters[0].hp).toBe(150)
+    expect(runTicks(five, 200).monsters[0].hp).toBe(290)
+  })
+
+  test('H3b: the tick damage is (1 + 0.4 × points) × attack power — 14, 18, 22, 26, 30 for 1c to 5c', () => {
+    // 포인트가 틱 피해로 들어가는지 본다. 채널 틱(7)이 끼므로 틱 7 직후의 체력을 기준으로 첫 출혈 틱(20)의 차이를 읽는다.
+    for (let points = 1; points <= 5; points++) {
+      const cast = castBleed([{ x: 6, y: 4 }], points * 10)
+      const before = runTicks(cast, 19).monsters[0].hp
+      const after = runTicks(cast, 20).monsters[0].hp
+      expect(before - after).toBe(10 + 4 * points)
+    }
   })
 
   test('H4: the bleed ignores armor, while the channel tick next to it does not', () => {
-    // 방어력 500: 채널 틱은 100 × (1 − 500/1500) = 66.67 → 67이고, 출혈은 방어력과 무관하게 50 × 3.
+    // 방어력 500: 채널 틱은 100 × (1 − 500/1500) = 66.67 → 67이고, 출혈은 방어력과 무관하게 14 × 3.
     const cast = castBleed([{ x: 6, y: 4, armor: 500 }], 10)
 
-    expect(runTicks(cast, 60).monsters[0].hp).toBe(1000 - 67 - 150)
+    expect(runTicks(cast, 60).monsters[0].hp).toBe(1000 - 67 - 42)
   })
 
-  test('H5: only the selected target is bled, even if others stand in range', () => {
+  test('H5: every enemy within range 1 is bled, the selected target or not', () => {
     const cast = castBleed([{ x: 6, y: 4 }, { x: 6, y: 3 }], 10)
 
-    expect(cast.monsters[0].bleed).toEqual({ endTick: 60, nextTickTick: 20 })
-    expect(cast.monsters[1].bleed).toBeNull()
-    // 둘 다 채널 틱 100은 맞고, 출혈은 선택한 쪽만 맞는다.
-    expect(hpsOf(runTicks(cast, 60))).toEqual([750, 900])
+    expect(cast.monsters[0].bleed).toEqual({ endTick: 60, nextTickTick: 20, points: 1 })
+    expect(cast.monsters[1].bleed).toEqual({ endTick: 60, nextTickTick: 20, points: 1 })
+    // 둘 다 채널 틱 100과 출혈 3틱 42를 맞는다.
+    expect(hpsOf(runTicks(cast, 60))).toEqual([858, 858])
   })
 
-  test('H6: with no target, or a target out of range, nothing is bled and the channel still runs', () => {
-    // 대상이 없다.
+  test('H6: only enemies within range 1 are bled — with no target they still are, and one out of range is not', () => {
+    // 대상이 없어도 범위 안의 적은 출혈이다(2026-12-06 전에는 대상이 없으면 아무도 안 걸렸다).
     const noTarget = castBleed([{ x: 6, y: 4 }], 10, { targetId: null })
-    expect(noTarget.monsters[0].bleed).toBeNull()
+    expect(noTarget.monsters[0].bleed).toEqual({ endTick: 60, nextTickTick: 20, points: 1 })
     expect(noTarget.rage).toBe(0)
-    expect(runTicks(noTarget, 60).monsters[0].hp).toBe(900)
+    expect(runTicks(noTarget, 60).monsters[0].hp).toBe(858)
 
-    // 대상이 사거리 밖이다: 거리 4, 그리고 사거리 바로 밖인 거리 2.
+    // 사거리 밖이다: 거리 4, 그리고 사거리 바로 밖인 거리 2.
     const far = castBleed([{ x: 9, y: 4 }], 10)
     expect(far.monsters[0].bleed).toBeNull()
     expect(runTicks(far, 60).monsters[0].hp).toBe(1000)
     expect(castBleed([{ x: 7, y: 4 }], 10).monsters[0].bleed).toBeNull()
 
-    // 사거리 안에 다른 적이 있어도 선택한 대상이 멀면 아무도 출혈이 아니다.
+    // 선택한 대상이 멀어도 사거리 안의 다른 적은 출혈이고, 먼 대상은 아니다.
     const other = castBleed([{ x: 6, y: 4 }, { x: 9, y: 4 }], 10, { targetId: 1 })
-    expect(other.monsters.map((m) => m.bleed)).toEqual([null, null])
-    expect(hpsOf(runTicks(other, 60))).toEqual([900, 1000])
+    expect(other.monsters.map((m) => m.bleed === null)).toEqual([false, true])
+    expect(hpsOf(runTicks(other, 60))).toEqual([858, 1000])
   })
 
   test('H7: once applied, the bleed keeps ticking after the target leaves the range', () => {
     const cast = castBleed([{ x: 6, y: 4 }], 10)
     const away = { ...cast, monsters: cast.monsters.map((m) => ({ ...m, x: 30 })) }
 
-    // 채널 틱은 헛되고(100 없음), 출혈 3틱 150만 들어간다.
+    // 채널 틱은 헛되고(100 없음), 출혈 3틱 42만 들어간다.
     expect(runTicks(away, 59).monsters[0].bleed).not.toBeNull()
-    expect(runTicks(away, 60).monsters[0].hp).toBe(850)
+    expect(runTicks(away, 60).monsters[0].hp).toBe(958)
   })
 
   test('H8: refreshing in the last 30% carries all the time left over and keeps the tick schedule', () => {
@@ -1611,30 +1629,31 @@ describe('combatReducer — Whirling Slash bleed (seam H)', () => {
     const refreshed = castSpin({ ...first, rage: 10 })
 
     // 새 만료 = 45 + 60 + 15. 다음 틱 시각은 첫 출혈의 60 그대로다(새로 45 + 20이 아니다).
-    expect(refreshed.monsters[0].bleed).toEqual({ endTick: 120, nextTickTick: 60 })
+    expect(refreshed.monsters[0].bleed).toEqual({ endTick: 120, nextTickTick: 60, points: 1 })
 
-    // 틱 60·80·100·120 네 번이 더 나간다: 채널 100 두 번과 출혈 6틱 300을 뺀 500.
-    expect(runTicks(refreshed, 200).monsters[0].hp).toBe(500)
+    // 틱 60·80·100·120 네 번이 더 나간다: 채널 100 두 번과 출혈 6틱 84를 뺀 716.
+    expect(runTicks(refreshed, 200).monsters[0].hp).toBe(716)
   })
 
   test('H9: refreshing earlier carries only 30% of the new duration, and there is no partial tick', () => {
     const first = runTicks(castBleed([{ x: 6, y: 4 }], 50), 40) // 틱 40까지 지났고 남은 시간은 100틱
 
     // 5c로 다시 걸면 14초의 30% = 42틱만 이어 붙는다: 40 + 140 + 42.
-    expect(castSpin({ ...first, rage: 50 }).monsters[0].bleed).toEqual({ endTick: 222, nextTickTick: 60 })
+    expect(castSpin({ ...first, rage: 50 }).monsters[0].bleed).toEqual({ endTick: 222, nextTickTick: 60, points: 5 })
 
     // 1c로 다시 걸면 6초의 30% = 18틱: 40 + 60 + 18 = 118. 다음 틱이 60·80·100이고 120은 만료(118)
-    // 뒤라서 나가지 않는다: 채널 500 + 100, 출혈 5틱 250을 뺀 150. 부분 틱이 있다면 더 깎인다.
+    // 뒤라서 나가지 않는다. 포인트도 1로 바뀌어서 남은 세 틱은 14다: 채널 500 + 100, 출혈 5c의 두 틱
+    // 60 + 1c의 세 틱 42를 뺀 298. 부분 틱이 있다면 더 깎인다.
     const short = castSpin({ ...first, rage: 10 })
-    expect(short.monsters[0].bleed).toEqual({ endTick: 118, nextTickTick: 60 })
+    expect(short.monsters[0].bleed).toEqual({ endTick: 118, nextTickTick: 60, points: 1 })
     const done = runTicks(short, 200)
-    expect(done.monsters[0].hp).toBe(150)
+    expect(done.monsters[0].hp).toBe(298)
     expect(done.monsters[0].bleed).toBeNull()
   })
 
   test('H10: a monster killed by a bleed tick is removed, and the target moves on if it was the target', () => {
-    // 0번(대상)은 채널 틱(7)에 hp 50이 되고, 출혈 틱(20)에 정확히 0이 되어 죽는다(0도 죽음이다).
-    const cast = castBleed([{ x: 6, y: 4, hp: 150 }, { x: 6, y: 3 }], 10)
+    // 0번(대상)은 채널 틱(7)에 hp 14가 되고, 출혈 틱(20)에 정확히 0이 되어 죽는다(0도 죽음이다).
+    const cast = castBleed([{ x: 6, y: 4, hp: 114 }, { x: 6, y: 3 }], 10)
 
     expect(runTicks(cast, 19).monsters.map((m) => m.id)).toEqual([0, 1])
     const dead = runTicks(cast, 20)
@@ -1646,7 +1665,7 @@ describe('combatReducer — Whirling Slash bleed (seam H)', () => {
     // 틱 7에 채널과 출혈이 겹치고, hp 40인 적은 채널 틱(100)에 죽는다. 채널이 먼저면 한 틱이 맞았으니
     // 끝날 때 회복(20)이 나가고, 출혈이 먼저면 적이 먼저 죽어 채널이 아무도 못 맞혀 회복이 없다.
     const state = {
-      ...spinWith([{ x: 6, y: 4, hp: 40, bleed: { endTick: 100, nextTickTick: 7 } }], { rage: 10 }),
+      ...spinWith([{ x: 6, y: 4, hp: 40, bleed: { endTick: 100, nextTickTick: 7, points: 1 } }], { rage: 10 }),
       playerHp: 500,
     }
     const after = runTicks(castSpin(state), 7)
@@ -1662,15 +1681,15 @@ describe('combatReducer — Whirling Slash bleed (seam H)', () => {
     const queued = castSpin(runTicks(first, 8))
     expect(queued.monsters[0].bleed).toBeNull()
 
-    expect(runTicks(queued, 2).monsters[0].bleed).toEqual({ endTick: 90, nextTickTick: 30 })
+    expect(runTicks(queued, 2).monsters[0].bleed).toEqual({ endTick: 90, nextTickTick: 30, points: 2 })
   })
 
   test('H13: a bleed tick that kills the target comes before a remembered skill, which then finds no target', () => {
-    // 틱 10에 출혈 틱(50)이 hp 40인 대상을 죽이고, 같은 틱에 기억해 둔 Furious Thrust가 나갈 차례다.
+    // 틱 10에 출혈 틱(14)이 hp 14인 대상을 죽이고, 같은 틱에 기억해 둔 Furious Thrust가 나갈 차례다.
     // 출혈이 먼저면 대상이 없어 스킬은 아무 일도 안 한다(분노 그대로). 스킬이 먼저였다면 대상을 때려
     // 죽이고 분노 1c를 얻는다.
     const state = {
-      ...spinWith([{ x: 6, y: 4, hp: 40, bleed: { endTick: 100, nextTickTick: 10 } }], { rage: 0, targetId: 0 }),
+      ...spinWith([{ x: 6, y: 4, hp: 14, bleed: { endTick: 100, nextTickTick: 10, points: 1 } }], { rage: 0, targetId: 0 }),
       tick: 9,
       gcdReadyTick: 10,
       queuedSkill: 'furiousThrust',
@@ -1682,12 +1701,12 @@ describe('combatReducer — Whirling Slash bleed (seam H)', () => {
   })
 
   test('H14: a bleed tick that kills the target comes before the auto-attack, which then swings at the next target', () => {
-    // 틱 20에 출혈이 0번(대상, hp 50)을 죽이고, 같은 틱에 자동공격이 나갈 차례다. 출혈이 먼저면 대상이
-    // 1번으로 넘어가 자동공격은 1번을 40 때린다. 자동공격이 먼저였다면 0번을 때리고(50 → 10) 출혈이
-    // 마저 죽여서 1번은 그대로 1000이다.
+    // 틱 20에 출혈(14)이 0번(대상, hp 14)을 죽이고, 같은 틱에 자동공격이 나갈 차례다. 출혈이 먼저면 대상이
+    // 1번으로 넘어가 자동공격은 1번을 40 때린다. 자동공격이 먼저였다면 0번을 죽이는 데 쓰여서 1번은 그대로
+    // 1000이다.
     const state = {
       ...spinWith(
-        [{ x: 6, y: 4, hp: 50, bleed: { endTick: 100, nextTickTick: 20 } }, { x: 6, y: 3 }],
+        [{ x: 6, y: 4, hp: 14, bleed: { endTick: 100, nextTickTick: 20, points: 1 } }, { x: 6, y: 3 }],
         { rage: 0, targetId: 0 },
       ),
       tick: 19,
@@ -1704,7 +1723,7 @@ describe('combatReducer — Whirling Slash bleed (seam H)', () => {
     // 죽은 뒤에는 시간이 흘러도 아무 일도 없다(G11과 같은 규칙).
     const state = {
       ...spinWith(
-        [{ x: 6, y: 4, nextAttackTick: 7, bleed: { endTick: 100, nextTickTick: 7 } }],
+        [{ x: 6, y: 4, nextAttackTick: 7, bleed: { endTick: 100, nextTickTick: 7, points: 1 } }],
         { rage: 0 },
       ),
       playerHp: 10,
@@ -1827,14 +1846,14 @@ describe('combatReducer — combat events (seam I)', () => {
   })
 
   test('I8: a bleed tick records damage from the player with the ability bleed, ignoring armor', () => {
-    // 방어력 250: 채널 틱(틱 7)은 80, 출혈 틱(틱 20)은 방어력을 무시해 50 그대로다.
+    // 방어력 250: 채널 틱(틱 7)은 80, 출혈 틱(틱 20)은 방어력을 무시해 14 그대로다.
     const cast = castBleed([{ x: 6, y: 4, armor: 250 }], 10)
 
     expect(eventsOf(runTicks(cast, 7))).toEqual([
       { type: 'damage', source: 'player', target: 0, ability: 'whirlingSlash', amount: 80, crit: false },
     ])
     expect(eventsOf(runTicks(cast, 20))).toEqual([
-      { type: 'damage', source: 'player', target: 0, ability: 'bleed', amount: 50, crit: false },
+      { type: 'damage', source: 'player', target: 0, ability: 'bleed', amount: 14, crit: false },
     ])
   })
 
@@ -1846,11 +1865,13 @@ describe('combatReducer — combat events (seam I)', () => {
       { type: 'death', target: 0 },
     ])
 
-    // H10과 같은 배치: 채널 틱(7)에 hp 50이 되고 출혈 틱(20)에 죽는다.
-    const bled = castBleed([{ x: 6, y: 4, hp: 150 }, { x: 6, y: 3 }], 10)
+    // H10과 같은 배치: 채널 틱(7)에 hp 14가 되고 출혈 틱(20)에 죽는다. 1번도 범위 안이라 같은 틱에 출혈을 맞는다
+    // (몬스터 순서대로: 0번의 피해와 죽음, 그다음 1번의 피해).
+    const bled = castBleed([{ x: 6, y: 4, hp: 114 }, { x: 6, y: 3 }], 10)
     expect(eventsOf(runTicks(bled, 20))).toEqual([
-      { type: 'damage', source: 'player', target: 0, ability: 'bleed', amount: 50, crit: false },
+      { type: 'damage', source: 'player', target: 0, ability: 'bleed', amount: 14, crit: false },
       { type: 'death', target: 0 },
+      { type: 'damage', source: 'player', target: 1, ability: 'bleed', amount: 14, crit: false },
     ])
   })
 
@@ -1924,16 +1945,16 @@ describe('combatReducer — dungeon clear (seam J)', () => {
   })
 
   test('J3: a bleed tick that kills the last monster clears the run; killing one of two does not', () => {
-    // 출혈 틱(50)이 틱 1에 나가게 걸어 둔다. 대상이 없고 평타·몬스터 공격은 틱 1000으로 미뤄져서
+    // 출혈 틱(5c 30)이 틱 1에 나가게 걸어 둔다. 대상이 없고 평타·몬스터 공격은 틱 1000으로 미뤄져서
     // 죽이는 것은 출혈뿐이다.
-    const bleeding = { endTick: 60, nextTickTick: 1 }
+    const bleeding = { endTick: 60, nextTickTick: 1, points: 5 }
 
-    const last = runTicks(swingWith([{ x: 6, y: 4, hp: 50, bleed: bleeding }]), 1)
+    const last = runTicks(swingWith([{ x: 6, y: 4, hp: 30, bleed: bleeding }]), 1)
     expect(last.monsters).toHaveLength(0)
     expect(last.cleared).toBe(true)
 
     const oneLeft = runTicks(swingWith([
-      { x: 6, y: 4, hp: 50, bleed: bleeding },
+      { x: 6, y: 4, hp: 30, bleed: bleeding },
       { x: 6, y: 3 },
     ]), 1)
     expect(oneLeft.monsters).toHaveLength(1)
@@ -2078,17 +2099,18 @@ describe('combatReducer — cooldowns: Market Price Rage and Tilling (seam L)', 
     expect(castFurious(armored).monsters[0].hp).toBe(952)
   })
 
-  test('L4: a bleed tick while Market Price Rage is on deals 60; after it ends, the same bleed deals 50', () => {
-    const buffed = useMarketPrice(swingWith([{ x: 6, y: 4, bleed: { endTick: 300, nextTickTick: 1 } }]))
-    expect(runTicks(buffed, 1).monsters[0].hp).toBe(940)
+  test('L4: a bleed tick while Market Price Rage is on deals 36; after it ends, the same bleed deals 30', () => {
+    // 5c 출혈 한 틱 30 × 1.2 = 36.
+    const buffed = useMarketPrice(swingWith([{ x: 6, y: 4, bleed: { endTick: 300, nextTickTick: 1, points: 5 } }]))
+    expect(runTicks(buffed, 1).monsters[0].hp).toBe(964)
 
     // 버프는 틱 150에 끝났다. 거는 순간이 아니라 틱이 나가는 순간을 본다.
     const later = {
       ...buffed,
       tick: 159,
-      monsters: buffed.monsters.map((m) => ({ ...m, bleed: { endTick: 300, nextTickTick: 160 } })),
+      monsters: buffed.monsters.map((m) => ({ ...m, bleed: { endTick: 300, nextTickTick: 160, points: 5 } })),
     }
-    expect(runTicks(later, 1).monsters[0].hp).toBe(950)
+    expect(runTicks(later, 1).monsters[0].hp).toBe(970)
   })
 
   test('L5: damage landing on the tick the buff ends is not boosted', () => {
@@ -2139,10 +2161,11 @@ describe('combatReducer — cooldowns: Market Price Rage and Tilling (seam L)', 
     const swung = combatReducer(swing, { type: 'useSkill', skill: 'brutalSwing' })
     expect(hpsOf(swung)).toEqual([972, 975])
 
-    // 1c 채널: 틱 7에 한 번 돈다(A 110, B 100). 대상 A에게 걸린 출혈은 틱 20에 55.
+    // 1c 채널: 틱 7에 한 번 돈다(A 110, B 100). 범위 안의 둘 다 출혈이고, 틱 20에 A는 14 × 1.1 = 15.4 → 15(반올림 한 번),
+    // B는 14.
     const spin = castSpin(rifted(spinWith(layout, { facing: 'left', targetId: 0, rage: 10 })))
     expect(hpsOf(runTicks(spin, 7))).toEqual([890, 900])
-    expect(hpsOf(runTicks(spin, 20))).toEqual([835, 900])
+    expect(hpsOf(runTicks(spin, 20))).toEqual([875, 886])
   })
 
   test('L9: with both on, the multipliers multiply: 66, or 53 through 250 armor, rounded once', () => {
@@ -2521,7 +2544,7 @@ describe('combatReducer — the boss appears (seam P)', () => {
     const base = beforeLastKill(30, 4)
     const bleeding = {
       ...base,
-      monsters: base.monsters.map((m) => ({ ...m, bleed: { endTick: 60, nextTickTick: 1 } })),
+      monsters: base.monsters.map((m) => ({ ...m, bleed: { endTick: 60, nextTickTick: 1, points: 5 } })),
     }
     const state = runTicks(bleeding, 1)
     expect(state.monsters).toHaveLength(1)
@@ -2718,13 +2741,13 @@ describe('gear stats in combat (Q)', () => {
     // Brutal Swing 2.5 × 20 = 50, 앞 칸의 한 명.
     expect(castSwing(withAttackPower(swingWith([{ x: 6, y: 4 }]), 20)).monsters[0].hp).toBe(950)
 
-    // 회전 1c: 틱 7에 10 × 20 = 200. 대상이 없어서 출혈은 걸리지 않는다.
+    // 회전 1c: 틱 7에 10 × 20 = 200.
     const spin = castSpin(withAttackPower(spinWith([{ x: 6, y: 4 }], { rage: 10 }), 20))
     expect(runTicks(spin, 7).monsters[0].hp).toBe(800)
 
-    // 출혈: 회전 200(틱 7) 뒤 틱 20에 5 × 20 = 100.
+    // 출혈: 회전 200(틱 7) 뒤 틱 20에 (1 + 0.4) × 20 = 28.
     const bleed = castSpin(withAttackPower(spinWith([{ x: 6, y: 4 }], { rage: 10, targetId: 0 }), 20))
-    expect(runTicks(bleed, 20).monsters[0].hp).toBe(700)
+    expect(runTicks(bleed, 20).monsters[0].hp).toBe(772)
   })
 
   test('GS6: player armor cuts each monster hit — 1000 halves 20 to 10, 112 turns 20 into 18', () => {
@@ -2815,16 +2838,16 @@ describe('critical strikes (R)', () => {
   })
 
   test('CR4: every bleed tick rolls its own crit', () => {
-    // 회전 1c(틱 7에 100 × 2 = 200) 뒤에 걸린 출혈의 첫 틱(틱 20)은 50 × 2 = 100. 1c 출혈은 4초 + 2초 = 6초, 2초마다
+    // 회전 1c(틱 7에 100 × 2 = 200) 뒤에 걸린 출혈의 첫 틱(틱 20)은 14 × 2 = 28. 1c 출혈은 4초 + 2초 = 6초, 2초마다
     // 한 번이라 틱 20·40·60의 세 번이다.
     const spin = castSpin(alwaysCrit(spinWith([{ x: 6, y: 4 }], { rage: 10, targetId: 0 })))
     const firstTick = runTicks(spin, 20)
-    expect(eventsOf(firstTick).at(-1)).toMatchObject({ ability: 'bleed', amount: 100, crit: true })
+    expect(eventsOf(firstTick).at(-1)).toMatchObject({ ability: 'bleed', amount: 28, crit: true })
 
-    // 첫 틱 뒤에 치명타를 끄면(시드 없음) 남은 두 틱은 50이다. 걸 때 한 번 굴려 모든 틱에 들고 가는 구현이었다면
-    // 이미 걸린 출혈은 계속 100이었을 것이다 — 이 줄이 "틱마다"를 확인한다.
+    // 첫 틱 뒤에 치명타를 끄면(시드 없음) 남은 두 틱은 14다. 걸 때 한 번 굴려 모든 틱에 들고 가는 구현이었다면
+    // 이미 걸린 출혈은 계속 28이었을 것이다 — 이 줄이 "틱마다"를 확인한다.
     const rest = playerHitsOver({ ...firstTick, rngState: null }, 60).filter((e) => e.ability === 'bleed')
-    expect(rest.map((e) => [e.amount, e.crit])).toEqual([[50, false], [50, false]])
+    expect(rest.map((e) => [e.amount, e.crit])).toEqual([[14, false], [14, false]])
   })
 
   test('FD7: the flat crit bonus from food is added to the chance in combat', () => {
@@ -2923,9 +2946,9 @@ describe('Raging affix (S)', () => {
   })
 
   test('RG4: a bleed tick that crosses 30% enrages too', () => {
-    // 출혈 한 틱은 5 × 10 = 50. 350 → 300.
-    const base = ragingRat(5, 350)
-    const bleeding = { ...base, monsters: base.monsters.map((m) => ({ ...m, bleed: { endTick: 60, nextTickTick: 1 } })) }
+    // 5c 출혈 한 틱은 (1 + 0.4 × 5) × 10 = 30. 330 → 300.
+    const base = ragingRat(5, 330)
+    const bleeding = { ...base, monsters: base.monsters.map((m) => ({ ...m, bleed: { endTick: 60, nextTickTick: 1, points: 5 } })) }
     expect(runTicks(bleeding, 1).monsters[0]).toMatchObject({ hp: 300, enraged: true })
   })
 
@@ -2955,12 +2978,12 @@ describe('Raging affix (S)', () => {
   })
 
   test('RG8: a bleed tick that crosses 30% records the enrage event too', () => {
-    const base = ragingRat(5, 350)
-    const bleeding = { ...base, monsters: base.monsters.map((m) => ({ ...m, bleed: { endTick: 60, nextTickTick: 1 } })) }
+    const base = ragingRat(5, 330)
+    const bleeding = { ...base, monsters: base.monsters.map((m) => ({ ...m, bleed: { endTick: 60, nextTickTick: 1, points: 5 } })) }
     expect(eventsOf(runTicks(bleeding, 1))).toContainEqual({ type: 'enrage', target: 0 })
-    // 다음 출혈 틱(2초 뒤, 300 → 250)은 이미 분노한 몸이라 사건이 없다.
+    // 다음 출혈 틱(2초 뒤, 300 → 270)은 이미 분노한 몸이라 사건이 없다.
     const later = runTicks(bleeding, 21)
-    expect(later.monsters[0].hp).toBe(250)
+    expect(later.monsters[0].hp).toBe(270)
     expect(eventsOf(later).filter((e) => e.type === 'enrage')).toEqual([])
   })
 
@@ -3043,7 +3066,7 @@ describe('Bursting affix (U)', () => {
     // 틱 20의 파열 한 틱은 이미 2중첩이다: 40(틱 10) + 80(틱 20).
     const start = burstingWith([
       { x: 6, y: 4, hp: 25 },
-      { x: 3, y: 4, hp: 50, bleed: { endTick: 60, nextTickTick: 20 } },
+      { x: 3, y: 4, hp: 30, bleed: { endTick: 60, nextTickTick: 20, points: 5 } },
     ])
     const after = runTicks(castSwing(start), 20)
     expect(after.bursting).toEqual({ stacks: 2, endTick: 60, nextTickTick: 30 })
@@ -3057,7 +3080,7 @@ describe('Bursting affix (U)', () => {
   })
 
   test('BU8: a monster the bleed kills adds a stack too', () => {
-    const start = burstingWith([{ x: 3, y: 4, hp: 50, bleed: { endTick: 60, nextTickTick: 1 } }])
+    const start = burstingWith([{ x: 3, y: 4, hp: 30, bleed: { endTick: 60, nextTickTick: 1, points: 5 } }])
     expect(runTicks(start, 1).bursting).toEqual({ stacks: 1, endTick: 41, nextTickTick: 11 })
   })
 

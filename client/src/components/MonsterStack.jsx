@@ -5,6 +5,7 @@
 // 누가 대상인지, 고르면 무슨 일이 일어나는지는 규칙서가 정한다. 여기는 id를 onSelect로 알리기만 한다.
 
 import { bodyOffset, HERO_RISE } from '../sprites.js'
+import { bleedRatio } from '../skills.js'
 
 // 막대 줄 사이의 틈(px). 대상 테두리가 들어갈 자리다.
 const BAR_GAP = 2
@@ -29,17 +30,18 @@ function hpPercent(hp, max) {
 //
 // 나머지 속성(onClick·style·title)은 몬스터 막대만 쓴다. 플레이어 막대는 누를 일이 없다. data-body는 누구의
 // 막대인지이고, useMotions가 이걸 보고 미끄러지는 몸을 따라 막대를 민다(클릭 영역도 같다).
-export function MiniHpBar({ hp, max, className = '', ...rest }) {
+export function MiniHpBar({ hp, max, className = '', children, ...rest }) {
   return (
     <div className={`mini-hp ${className}`} {...rest}>
       <div className="mini-hp-fill" style={{ width: `${hpPercent(hp, max)}%` }} />
+      {children}
     </div>
   )
 }
 
 // monsters는 규칙서의 배열에서 이 칸만 거른 것이라 id 순서다. 그래서 막대 순서가 틱마다 바뀌지 않는다.
-// withPlayer는 플레이어도 이 칸에 서 있는가, scale은 배율, roomAbove는 이 칸 위로 화면 끝까지 남은 길이(px)다.
-function MonsterStack({ monsters, templateOf, targetId, withPlayer, scale, roomAbove, onSelect }) {
+// tick은 출혈이 얼마나 남았는지 셈하는 지금 시각이다. withPlayer는 플레이어도 이 칸에 서 있는가, scale은 배율, roomAbove는 이 칸 위로 화면 끝까지 남은 길이(px)다.
+function MonsterStack({ monsters, templateOf, targetId, tick, withPlayer, scale, roomAbove, onSelect }) {
   const stacked = monsters.length > 1
   const barStep = BAR_HEIGHT * (scale - 1) + BAR_GAP
 
@@ -92,10 +94,9 @@ function MonsterStack({ monsters, templateOf, targetId, withPlayer, scale, roomA
           템플릿에 있다(상태의 hp는 지금 남은 값). */}
       {monsters.map((m, i) => {
         let className = 'monster-bar'
-        // 한 마리면 칸의 테두리(.tile-target)와 점(.tile-bleed)이 이미 누구인지 말해 준다. 여럿이면 칸
-        // 표시만으로는 그중 누구인지 알 수 없어서 막대마다 단다.
+        // 한 마리면 칸의 테두리(.tile-target)가 이미 누구인지 말해 주지만, 여럿이면 칸 표시만으로는 그중 누구인지
+        // 알 수 없어서 막대마다 단다.
         if (stacked && m.id === targetId) className += ' monster-bar-target'
-        if (stacked && m.bleed !== null) className += ' monster-bar-bleed'
         return (
           <MiniHpBar
             key={m.id}
@@ -106,7 +107,12 @@ function MonsterStack({ monsters, templateOf, targetId, withPlayer, scale, roomA
             style={{ top: `${firstBar + lowered - i * barStep}px` }}
             title={templateOf(m).name}
             onClick={(event) => select(event, m)}
-          />
+          >
+            {/* 출혈 남은 시간은 출혈이 걸린 모두에게 줄로 보여 준다(2026-12-06 J). Whirling Slash가 범위 안 전원에게 걸어서
+                누가 걸렸는지 알아야 하기 때문이다. 처음에는 칸 구석의 점과 숫자였는데 몬스터 그림 밑에 깔려 보이지
+                않았고, 막대 밑 줄도 몬스터 머리에 겹쳐 안 보여서 막대 위 허공으로 올렸다. */}
+            {m.bleed !== null && <span className="bleed-gauge" style={{ '--left': bleedRatio(tick, m.bleed.endTick) }} />}
+          </MiniHpBar>
         )
       })}
     </>

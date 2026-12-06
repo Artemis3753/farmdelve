@@ -46,6 +46,17 @@ export function secondsLeft(tick, untilTick) {
   return Math.ceil((untilTick - tick) / TICKS_PER_SECOND)
 }
 
+// 출혈 줄의 전체 길이 = 포인트를 다 쓴 5c 출혈의 지속시간(틱). 포인트마다 줄 길이를 따로 잡으면 1c 출혈도 꽉 찬 줄로
+// 시작해서 "얼마나 오래 걸렸나"가 줄 길이로 비교되지 않는다. 한 기준으로 두면 1c는 짧은 줄, 5c는 긴 줄이다.
+// 지속시간은 규칙서의 숫자에서 읽어 규칙이 바뀌어도 어긋나지 않는다(공격력은 지속시간과 상관없어 0을 넘긴다).
+const BLEED_NUMBERS = skillNumbers(0).whirlingSlash
+const BLEED_FULL_TICKS = BLEED_NUMBERS.bleedBaseTicks + BLEED_NUMBERS.bleedTicksPerPoint * BLEED_NUMBERS.maxPoints
+
+// 출혈이 아직 남은 비율(0~1). 갱신(pandemic)으로 5c 지속시간을 넘겨 늘어나도 줄이 틀 밖으로 나가지 않게 1에서 자른다.
+export function bleedRatio(tick, endTick) {
+  return Math.min(1, Math.max(0, (endTick - tick) / BLEED_FULL_TICKS))
+}
+
 // 틱 → "0.7s", 분노 단위 → "0.5", 배율 → "20%". 규칙서는 단위를 그대로 두므로 글자로 바꾸는 일은 여기서 한다.
 const seconds = (ticks) => `${ticks / TICKS_PER_SECOND}s`
 const points = (rage) => `${rage / RAGE_PER_POINT}`
@@ -75,10 +86,12 @@ export function tooltipLines(skill, attackPower) {
     case 'whirlingSlash':
       return [
         [`Rage ${n.minPoints}–${n.maxPoints}`, `${seconds(n.tickTicks)} / Rage`],
-        // 포인트 하나가 채널 한 바퀴다. 오른쪽은 1~5포인트를 다 썼을 때의 회전 피해 합(적 한 명당)이고, 출혈은
-        // 고른 대상 하나에만 걸려서 합에 넣지 않았다 — 바로 아래 줄에 따로 있다(2026-12-03 J).
+        // 포인트 하나가 채널 한 바퀴다. 오른쪽은 1~5포인트를 다 썼을 때의 회전 피해 합(적 한 명당)이다. 출혈도
+        // 범위 안 모든 적에게 걸리지만(2026-12-06 J) 합에 넣지 않고 아래 두 줄에 따로 둔다 — 틱 피해가 포인트에 따라
+        // 달라져서 한 숫자로 못 줄이고, 지속시간도 따로 늘기 때문이다.
         [`Damage ${n.tickDamage} / spin`, `${n.tickDamage * n.minPoints}–${n.tickDamage * n.maxPoints}`],
-        [`Bleed ${n.bleedDamage} / ${seconds(n.bleedIntervalTicks)}`, `${seconds(n.bleedBaseTicks)} +${seconds(n.bleedTicksPerPoint)} / Rage`],
+        [`Bleed ${n.bleedDamage} +${n.bleedDamagePerPoint} / Rage`, `${seconds(n.bleedIntervalTicks)} tick`],
+        [`Duration ${seconds(n.bleedBaseTicks)} +${seconds(n.bleedTicksPerPoint)} / Rage`],
         [`Heal ${n.heal}`],
       ]
     case 'marketPriceRage':

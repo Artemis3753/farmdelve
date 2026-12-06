@@ -171,6 +171,14 @@ three deploy commands above; it prints `UPDATE 1` (Rootmaw health 4800) and
 docker compose exec -T db psql -U farmdelve -d farmdelve < server/db/update-balance-2026-12.sql
 ```
 
+Crest conversion (2026-12-06) also ships as one file. It adds two recipe
+rows and prints `INSERT 0 2`; running it again prints `INSERT 0 0`. No code
+depends on it, so it can run before or after the deploy:
+
+```bash
+docker compose exec -T db psql -U farmdelve -d farmdelve < server/db/update-crest-convert-2026-12.sql
+```
+
 ## Taking it down
 
 Not run yet. In this order:

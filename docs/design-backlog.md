@@ -135,6 +135,17 @@ Last updated: 2026-11-26
 - The count resets at each band, but the crest tier rises, so the real cost
   keeps climbing. Higher crests only drop in deeper dungeons, which is what
   gates deep upgrading.
+- **Crests convert downward only, 1:1 (2026-12-06).** 1 Harvest Crest becomes
+  1 Sprout Crest, and 1 Sprout Crest becomes 1 Seed Crest, so a deep clear's
+  reward is never stuck with a band the player has already passed. This is how
+  WoW's crest trade-down works (1:1, while trading up costs about 3:1 there);
+  Fellowship has no equivalent that I could find. There is no upward
+  conversion, because it would let low tiers pay for the deep-upgrade gate.
+  It is two ordinary `recipe` rows, so it appears in the smithy's Craft window
+  and needs no new endpoint. Skipping a band takes two presses, which costs
+  nothing at 1:1. In the Craft window the crest names are painted in the
+  metal of their icon (gold, silver, copper) so these rows stand apart from the
+  plain refining rows and show which band goes to which.
 - Every upgrade also spends **one refined material** (5 Ironroot each).
   That is what keeps the farm attached to the headline feature — without
   it, Ironroot and its recipe have nowhere to go.
@@ -943,12 +954,59 @@ covered by tests H1–H15 and was checked by hand in the browser. The monster st
 - **Within one tick:** monsters hit, the channel ticks, the bleeds tick, a remembered skill fires,
   the auto-attack swings. A monster the channel kills is not bled that tick, and one the bleed kills
   is gone before the remembered skill or the auto-attack picks a target.
-- **Screen:** a bleeding monster tile has a small red dot in its top right corner (`tile-bleed`). It
-  shows on and off only, not the time left, and it can be seen together with the target outline.
+- **Screen:** see "Changed (2026-12-06)" below: the red dot (`tile-bleed`) is gone and the
+  every bleeding monster shows a purple line above its health bar that shrinks with the time left.
   A bleed tick also draws drops of blood since 2026-12-01 (*Skill effects* below).
 - **Still open:** the tier-2 talent that spreads the bleed to a second target per tick, and whether
   such a spread landing on a bleeding monster follows the pandemic rule (the question under
   Non-blocking). The 50 and the 2-second tick are untested balance guesses.
+- **Changed (2026-12-06): the bleed goes to every enemy in range, and its tick grows with
+  the points.** This supersedes "goes to the primary target", "every 2 s for 50" and the
+  "Still open" talent above. Three choices, all the author's (the numbers are Claude's):
+  - **Who:** on the press, every enemy within range 1 (the same distance test the channel
+    tick uses), with no target needed. This is the option the 2026-11-27 note below listed
+    as "compared and not taken" (WoW's Crimson Tempest bleeds every enemy it hits), so the
+    tier 2a talent that would have spread the bleed to a second target has nothing left to
+    do and is dropped from the plan. Searches could not confirm Crimson Tempest's numbers
+    (the Wowhead page was found, its values were not), so the choice rests on the author's
+    call, not on a sourced WoW figure.
+  - **How much:** tick = (1 + 0.4 × points) × attack power. (The first version of this change
+    used 0.5; J asked for a small nerf the same day and the per-point part went to 0.4. The
+    figures below are the 0.4 ones unless a line says otherwise.) WoW's Rupture scales both its
+    duration and its damage with combo points, and Fellowship's Mara scales only the
+    duration in the sources found; this makes the damage scale too. Because the duration
+    already grows with points, the whole bleed grows faster than the tick: with attack
+    power 10 a tick is 14 / 18 / 22 / 26 / 30 and the whole bleed is 42 / 72 / 110 / 156 / 210
+    for 1c to 5c (with 0.5 it was 45 / 80 / 125 / 180 / 245, and before this change 150 at 1c
+    and 350 at 5c). The small nerf takes 7% off 1c and 14% off 5c.
+    The alternative shown was a pure per-point tick, which makes 1c nearly worthless and 5c
+    the only sensible press.
+  - **How hard the nerf:** the light option (245 at 5c), then a little lower (210 at 5c). One
+    enemy at 5c is now 710 (channel 500 + bleed 210) instead of 850, about 16% less (745 with
+    the light option). Four enemies is 2,840 instead of 2,350, about 21% more (2,980, 27%
+    more, with the light option), because the bleed lands on all four. The heavy option
+    (140 at 5c) would have made four enemies about 9% more. **The figures quoted when the
+    options were shown used a channel of 450, the old 90-per-tick value, so they were a
+    little off (695 / 800 and 2,780 / 2,150); these are the corrected ones.** Whether the
+    area gain is too much is for the next hand-played run.
+  - **A refresh replaces the points** (Claude's call, not asked): pressing 1c on a 5c bleed
+    keeps the pandemic time but weakens the remaining ticks to 1c's. The alternative, keeping
+    the larger of the two, would need a rule about which one wins.
+  - **Screen:** every bleeding monster shows a purple line just above its health bar that
+    shrinks as the bleed runs out (`#B15CFF` with a black edge, the empty part left dark). It is
+    on all of them, not only the selected target, because Whirling Slash bleeds everyone in
+    range and the player has to see who is bleeding and for how long. The line is purple on
+    purpose: a bleed is also blood, and the health bar is red, so a red line would not read as
+    damage over time (J). Its full length is a 5-point bleed (14 s), so a 1-point bleed starts
+    at 6/14 of the line and the lengths compare across points; a refresh that runs past 14 s is
+    capped at a full line. There is no number. The line sits above the bar, not below it:
+    under the bar it lay on the monster's head and could not be seen. The first version put a
+    red dot in the tile corner with seconds beside it, but both sat under the monster's picture
+    and the dot was too small to see. Options mocked up over three rounds: a line below the bar,
+    above it, a vertical line beside it, a line inside the bar frame, a purple outline on the
+    body, a ring at the feet, remaining-tick pips, a drop with a number; the line above won.
+    When monsters share a tile the bars stack 2 px apart, so a line above a bar can touch the
+    bar over it; this was not checked on screen.
 - **Buff direction decided (2026-11-27): numbers only.** After the first hand-played run
   the channel felt weak. Its total is not small (5c on four enemies is 800 plus a 350
   bleed, over twice a 5c Overhead Slam), but the channel holds the GCD for 3.5 s, and
@@ -2405,12 +2463,20 @@ the time is `end_time - start_time`, both stamped by the server.
     state carries a seeded generator (mulberry32) forward, so the same seed
     and the same inputs give the same fight. A state with no seed rolls no
     crits, which keeps every combat test written before crits unchanged.
-  - Crit hits float up twice the plain size (direct 24 → 48 px, bleed
-    12 → 36 px at scale 4) with a 13×12 pixel burst on their left. A
+  - Crit hits float up bigger than the plain size (direct 24 → 48 px, bleed
+    24 → 36 px at scale 4) with a 13×12 pixel burst on their left. A
     direct crit and its burst turn gold (the game's highlight color); a
-    bleed crit and its burst stay blood red, so the two still read apart
+    bleed crit and its burst are purple, so the two still read apart
     by color. The burst was picked over a scythe-cut and a three-ray
     mark; drawn behind the number, every mark blurred the digit "1".
+  - **Bleed numbers are purple and plain-hit size (changed 2026-12-06, J).**
+    They were dark blood red at half size (12 px), which sank into the red
+    health bars and did not say "damage over time". They now share the
+    purple of the bleed line over the health bar (`#B15CFF`), and the
+    burst picture (`CritBurstBleed.png`) was repainted from red to purple, the
+    same five shades with the outline kept. The size is the same as a plain hit, so color alone
+    tells the two apart; with several monsters bleeding at once the
+    numbers may crowd, which has not been looked at on screen.
   - When several numbers land on one tile, the grid is spaced by the
     largest number in the group, and widens from 2× to 3× the font size
     if any of them carries a burst, so a crit does not cover its

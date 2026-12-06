@@ -98,4 +98,27 @@ describe('craftItem', () => {
 
     expect(await amountOf(ironrootId)).toBe(5);
   });
+
+  // 문장 내림 변환(2026-12-06). 서비스 코드가 같은 레시피 경로를 타므로, 이 테스트가 보는 것은
+  // "seed의 레시피 행이 1:1에 올바른 방향인가"다. 방향이 뒤집히거나 비율이 틀리면 여기서 걸린다.
+  it('CF4: converts 1 Harvest Crest into 1 Sprout Crest', async () => {
+    const harvestId = await stackTemplateIdOf('Harvest Crest');
+    const sproutId = await stackTemplateIdOf('Sprout Crest');
+    // 새 플레이어의 시작 가방에 이미 Harvest Crest가 있을 수 있어서 INSERT가 아니라 upsert로 3개에 맞춘다.
+    await pool.query(
+      `INSERT INTO player_stack (player_id, stack_template_id, amount) VALUES ($1, $2, 3)
+       ON CONFLICT (player_id, stack_template_id) DO UPDATE SET amount = 3`,
+      [playerId, harvestId],
+    );
+    const sproutBefore = await amountOf(sproutId);
+    const recipe = await pool.query<{ recipe_id: number }>(
+      'SELECT recipe_id FROM recipe WHERE ingredient_stack_template_id = $1 AND crafted_stack_template_id = $2',
+      [harvestId, sproutId],
+    );
+
+    await craftItem(playerId, recipe.rows[0].recipe_id);
+
+    expect(await amountOf(harvestId)).toBe(2);
+    expect(await amountOf(sproutId)).toBe(sproutBefore + 1);
+  });
 });
