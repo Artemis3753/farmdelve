@@ -92,7 +92,7 @@ body  none
 > fetched once and cached.
 >
 > `monsters` carries **tier-1 values only**. The client multiplies by
-> `1.08^(tier-1)` itself — scaling here would need the tier, and the answer
+> tier scale itself (8% per tier up to tier 4, 12% from tier 5) — scaling here would need the tier, and the answer
 > would stop being the same for everyone. `isBoss` marks the one monster no
 > pack holds. `autoAttackSeconds` is not divided
 > by `TIME_SCALE`, for the same reason `timeLimitSeconds` is not: the dungeon

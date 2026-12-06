@@ -45,12 +45,15 @@ more. A damage meter breaks the damage down by skill.
 
 The dungeon's door leads to a room with a door for each of ten tiers. Doors
 open up to two tiers above your best in-time clear. Monsters gain 8% health and
-damage per tier; from tier 5 they enrage at low health, and from tier 9 each
+damage per tier up to tier 4 and 12% from tier 5, so the early tiers can be
+cleared on skill alone and the later ones need upgraded gear. From tier 5 they
+enrage at low health, and from tier 9 each
 death also leaves a stacking damage-over-time on the player. A start is
 confirmed at the door, and after a three-second count behind a fence the server
 opens a run and a panel counts down the time limit (five to seven minutes by
 tier) and the kills. The last pack's death brings out a boss with a charge
-attack. Killing it reports the clear, and the server pays gold and crests that
+attack, and from tier 5 it also marks circles on the ground that go off after two
+seconds. Killing it reports the clear, and the server pays gold and crests that
 the smithy can spend. An overtime clear pays half the gold and no crests.
 
 A ladder in the room with the tier doors leads down to a training room (press
@@ -277,7 +280,7 @@ colors of the pack's sickle icon. The hero's legs were
 drawn the same way, in the colors of the hero's own sprite, and so were the straw
 hat, the scarf, the resting poses of the hero and the monsters, the dungeon's barn
 and the monsters' glowing eyes. The village on the main
-screen and its moving effects, the room with the tier doors, the fence, the smithy, the shelter, the greenhouse and its crops, and the item icons were drawn with Claude Code too, as were the training room's dummy and ladder. The monsters are brighter than in the pack.
+screen and its moving effects, the room with the tier doors, the fence, the smithy, the shelter, the greenhouse and its crops, and the item icons were drawn with Claude Code too, as were the training room's dummy and ladder and the boss's root circles. The monsters are brighter than in the pack.
 
 The skill effects are [pixelfx](https://github.com/patch-gg/pixelfx) by **Patch**
 and **Hugo Duprez**, under the [MIT License](client/src/pixelfx/LICENSE), copied

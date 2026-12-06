@@ -349,14 +349,18 @@ Last updated: 2026-11-26
   per 20 minutes), keeping the dungeon the main gold source. The values live
   in `dungeon_tier_template` next to the time limit, because the crest tier
   steps on the same bands. Half of an odd gold reward rounds down.
-- **Gold grows with the tier (2026-12-03):** `100 × 1.08^(tier − 1)`,
-  rounded — 100 at tier 1, 200 at tier 10. It rises at the same rate as the
-  monsters, so the reward keeps pace with the risk. Every tier still pays 5
-  crests of its band. The formula is baked into the table rather than
-  computed in code, because the server pays the reward and the server reads
-  the table. A running database got the new values from
-  `server/db/update-tiers-2026-12.sql`: the seed only runs on an empty data
-  volume.
+- **Gold grows with the tier (2026-12-03, bent 2026-12-06):** the reward is
+  `100 ×` the monster multiplier, rounded — 8% a tier for tiers 1–4, 12% from
+  tier 5: 100, 108, 117, 126, 141, 158, 177, 198, 222, 249. It rises at the
+  same rate as the monsters, so the reward keeps pace with the risk; the first
+  version kept 8% all the way (100 → 200) and was bent together with the
+  monster curve, because gear upgrades are what tiers 5+ demand and their
+  cost has to be payable. Every tier still pays 5 crests of its band. The
+  values are baked into the table rather than computed in code, because the
+  server pays the reward and the server reads the table. A running database
+  got the first values from `server/db/update-tiers-2026-12.sql` and the bent
+  ones from `server/db/update-balance-2026-12.sql`: the seed only runs on an
+  empty data volume.
 - **Overtime clears still count**, but pay **50% of the currency and no
   crests at all.** Crests are the deep-upgrade gate, so missing the timer
   costs progression rather than the run itself.
@@ -376,6 +380,30 @@ Last updated: 2026-11-26
   up; 8% was picked because it lands tier 10 at exactly double, matching
   what a +10 upgrade does to a player's stats. The two ceilings line up on
   purpose.
+- **The curve bends at tier 5 (2026-12-06, second balance pass).** Tiers 1–4
+  keep 8% per tier; from tier 5 it is 12% per tier, so tier 10 is
+  1.08³ × 1.12⁶ ≈ **2.49× tier 1**, not 2.0×. The author's aim: tiers 1–4 are
+  clearable on skill with no upgrades, and from tier 5 (where Raging starts)
+  gear is needed. With the old curve the model said a player on +0 gear
+  reaches about tier 6 on skill alone. The risk index below is monster health
+  × damage multiplier ÷ (player attack × effective health), with tier 1 on +0
+  gear as 1.00 and all five slots at the same level; it is a model, not a
+  measurement, and the 2.0 tolerance is a guess to be checked by playing
+  tiers 4 and 6 on +0.
+
+  | Tier | +0 | +4 | +8 |
+  |---|---|---|---|
+  | 1 | 1.00 | 0.49 | 0.29 |
+  | 4 | 1.59 | 0.78 | 0.45 |
+  | 6 | 2.50 | 1.22 | 0.71 |
+  | 8 | 3.93 | 1.93 | 1.12 |
+  | 10 | 6.18 | 3.03 | 1.77 |
+
+  So all five slots at +10 no longer cancel tier 10 out (the old design's
+  "two ceilings line up"): the last tiers need gear *and* play. WoW's keystone
+  rate also differs by range (Blizzard's Season 2 notes: 7% for 2–10, 10% from
+  11), which is the precedent for a rate that changes with the tier. Gold per
+  clear follows the same bend (see the gold bullet above).
 - **Armor does not scale with tier** (2026-09-15). Armor feeds a damage
   reduction, so multiplying it would compound with the health multiplier:
   a tier-1 monster with 100 health and 200 armor has 120 effective health,
@@ -1727,12 +1755,40 @@ boss, one mechanic.
 - **The charge.** It picks a direction toward the player (across or down),
   stands still for 2 seconds, then runs 8 tiles in a lane 3 wide and hits once
   for 300. The first wind-up starts 6 seconds after it appears, then every 10.
+- **Roots, from tier 5 (2026-12-06).** Three 3×3 circles are marked on the
+  ground for 2 seconds and then go off: one is on the tile the player stood on
+  when the wind-up started, the other two are within 4 tiles across and 3
+  down of it, picked from the run's seed (without a seed, tests put them three
+  tiles to either side). A player inside any circle takes **200 × the tier
+  scale once** (about 10% of 2000 health), however many circles cover them. The
+  first cast is 11 seconds after the boss appears and then every 12, so the
+  wind-ups never overlap the charge's (6–8, 16–18, 26–28 s against 11–13, 23–25,
+  35–37 s): the player never has two places to leave at once. The circles are
+  fixed when the wind-up starts, like the charge. It is the author's pick over
+  summoning rats (which would cross with Bursting at tier 9 and needs new
+  aggro rules) and a cross-shaped second charge (a variant, not a new
+  mechanic). The 2-second warning is deliberate: a WoW forum thread complains
+  that a final boss's ground circles go off almost at once and cause a lot of
+  deaths in high keys. Which tiers get it is `bossMechanicsFor(tier)`, shaped
+  like `affixesFor`. The screen paints the circles the same red as the charge
+  lane (`tile-roots`, drawn with the rules' own `inRoots`), so one red means
+  "leave". Two small pictures sit on top of the red: cracked ground while the
+  circle is marked, and a six-frame strip of roots shooting up when it goes
+  off (`client/public/art/roots/`, drawn by script with Claude Code). Each is
+  cut into the nine tiles of its circle, as the fence gate is, so it slides
+  with the grid; the burst frame is counted in game ticks, not milliseconds,
+  because a tile that changes circles while the camera walks would restart a
+  CSS animation.
 - The direction is fixed when the wind-up starts: one that kept turning could
   not be walked out of. Stepping aside or walking through to its back is safe,
   and Whirling Slash does not root the player, so a spin does not cost the dodge.
-- The numbers (2400 health, 250 armor, a 20 swing every 2 seconds) are
-  provisional. The 60-second budget times 100 DPS gives 6000 effective health,
-  halved like the other tier-1 monsters. Armor covers the rest.
+- The numbers (4800 health, 250 armor, a 20 swing every 2 seconds) are
+  provisional. The 60-second budget times 100 DPS gives 6000 effective health.
+  It was halved to 2400 health like the other tier-1 monsters, then **put back
+  to 4800 on 2026-12-06** (the author found it died too fast): trash was
+  halved so a run does not demand perfect chain-pulling, but the boss is the
+  last monster and has to last long enough for its mechanics to show. Armor
+  covers the rest.
 - The kill count stays 22/22. The boss is not in it and has its own bar.
 - Times recorded before the boss came from a run without it.
 
@@ -1761,6 +1817,18 @@ On screen:
   times do not change. The four drawing layers read one clock,
   `slowedNow` in `slowMotion.js`, or the bodies and the effects would drift
   apart. A defeat still shows its window at once.
+
+### Controls guide (2026-12-06)
+
+A `Controls` button in the top right corner of the tier room opens a window of
+short rows: `Move WASD / Arrows`, `Target Tab / Click`, `Skills 1 2 3 4 Q E`,
+`Interact E`, `Reset R (Training)`. It opens by itself the first time the
+player reaches the room and is remembered in the browser (`farmdelve.controlsSeen`
+in `localStorage`; with storage blocked it is remembered for the visit only). The
+tier room was chosen because it is the last place before a run, and the player
+has already walked there. Rows are labels, not sentences (the rules for each
+skill stay in the tooltips and this document). The rows are in `controls.js`
+and a test checks that the movement row matches the keys `moveKeys.js` accepts.
 
 ### Standing still (2026-12-02)
 
@@ -2631,7 +2699,8 @@ Table list is settled — see `data-model.md`. What is left:
   - **The Scythe talent tree.** Its thirteen talents stay designed in §1. Since 2026-12-02 a lectern
     in the tier-door room shows a "Coming soon" placeholder for it.
   - **The boss's second mechanic.** The boss was cut here too, and came back
-    with one mechanic on 2026-12-02.
+    with one mechanic on 2026-12-02. A second one, Roots, was added from tier 5
+    on 2026-12-06 (see The boss).
   - **Key rebinding.** It was added for fourteen bindings; four skills and
     movement do not need it yet.
 - **A commercial (Steam) release** (2026-11-22). The project is built to
