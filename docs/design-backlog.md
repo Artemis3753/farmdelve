@@ -1891,6 +1891,31 @@ rules or the server.
 - **Numbers were chosen while building, not tuned by play.** Every constant above is a guess to
   adjust on screen.
 
+### The rift effects (2026-12-06)
+
+- **Tilling now plays a cast effect and a lasting one**, so the orange hatching is no longer all there
+  is to see. When the rift turns on, the ground splits once at the tile the hero stood on (pixelfx
+  Quake, in field-soil browns with the orange of the hatching glowing inside); while it lasts, a ring
+  of gold runes turns on the 3×3 floor (Rune circle). Both are drawn at the rift's own tile, so they
+  stay put when the hero walks away. The sound is the existing `till`.
+- **Picked from a mockup board** (the same way as Market Price Rage). Cast: split ground, dirt clods
+  and a landing thump were shown. Lasting: the rune ring, a mud puddle and both together were shown.
+  Dirt clods throw dust over the hero's body and the thump is too faint to read; the puddle is a strip at
+  the hero's feet and does not mark the 3×3.
+- **State, not event.** `EffectLayer` takes a `rift` prop (`state.tilling` while it is on, `null`
+  when it is over, the run is lost or cleared) and starts both effects when `endTick` changes, the way
+  the rage aura follows the buff. Using the cast event would have put the quake and the ring on two
+  different sources for the same tile. `endTick` also seeds the quake, so each cast differs.
+- **Sizes:** the quake opens `reach` 40 in the original's units, which the usual 0.6 shrink turns into
+  about 3 tiles on screen; the ring is scaled to 0.4 so it is also about 3 tiles wide. At 0.6 the
+  ring would run about 4.5 tiles and reach the next ones.
+- **Reduced motion draws neither**, the hatching stays.
+- **Seen and left as is:** the gold sparkles of the ring cover much of the hero's body while the
+  rift is on, and when the rift is cut by the corridor's edge the glow spills onto the dark side of the
+  wall. Checked in headless Chrome at 1440×800 against the real dev server, with the player and run
+  requests faked: a cast mid-corridor and at the wall, 9 rift tiles, none after 15 s, none under
+  reduced motion. Not checked in Safari or Firefox.
+
 ### Skill effects (2026-12-01)
 
 - **pixelfx's own effects at 60% of their shape, with pixels the size of a monster's**
