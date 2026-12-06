@@ -823,6 +823,31 @@ FD1–FD4 are in `server/test/food.test.ts`, against the real test database. FD5
 
 The food picker, the Cook button and the question before a retry have no automated test.
 
+### Y. Hit feel — `knockback.js`, `shake.js`, `debris.js`, `hitStop.js`, `whiteFlash.js`, `skillEffects.js` (2026-12-06)
+
+One test file per module, beside it (`knockback.test.js`, `shake.test.js`, `debris.test.js`,
+`hitStop.test.js`, `whiteFlash.test.js`), plus four cases in `skillEffects.test.js` for the slam arc.
+The cases were written by the agents that built each effect, not listed to the author first. They are
+all pure functions, so they run in node; the table says what each file proves.
+
+| File | What it proves |
+|---|---|
+| `knockback.test.js` | The slide uses whole screen pixels, starts and ends at rest, goes out fast and comes back, goes farther on a crit, and points away from the hero (or where the hero faces when on the same tile) |
+| `shake.test.js` | Which events shake and how hard (crit, Overhead Slam, boss death; not bleed, not damage taken), the strongest of a batch wins, the offset is whole pixels, decays, is deterministic per seed, and `replaces` keeps a stronger running shake |
+| `debris.test.js` | Pieces are deterministic per seed, land on the far side from the hero, fly then lie still then fade, are drawn on whole device pixels, and dummy and boss make none |
+| `hitStop.test.js` | The clock stands still during a stop, catches up at 1.5 times, never runs backwards or ahead of real time, never lags more than 120 ms, folds stops that overlap, and sits correctly under slow motion |
+| `whiteFlash.test.js` | The arc is pure white for 0.06 s then its own colours, covers the same pixels either way, both copies advance together, and with reduced motion it skips the white |
+| `skillEffects.test.js` | Only the hero's Overhead Slam draws an arc, the arc is red, and the slam sparks wait for it |
+
+Mutation: only the reduced-motion case of `whiteFlash.test.js` was broken on purpose (the guard
+removed, the case failed, the guard put back). The other cases were not.
+
+Not covered: the reduced-motion guards in `useHitStops.js`, `useShake.js`, `SpriteLayer.jsx` and
+`EffectLayer.jsx` (they live inside React hooks and components, which have no test here), and whether
+the five look right. The author looked at knockback, shake, the crescent and hit stop in the browser
+on 2026-12-06 and raised no complaint. Debris was not looked at, and nobody turned reduced motion on
+in the browser.
+
 ## Movement rule change (2026-11-17)
 
 The author changed the rule from "the first step comes on the next tick" to "a key
