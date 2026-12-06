@@ -135,6 +135,15 @@ Last updated: 2026-11-26
 - The count resets at each band, but the crest tier rises, so the real cost
   keeps climbing. Higher crests only drop in deeper dungeons, which is what
   gates deep upgrading.
+- **Crests convert downward only, 1:1 (2026-12-06).** 1 Harvest Crest becomes
+  1 Sprout Crest, and 1 Sprout Crest becomes 1 Seed Crest, so a deep clear's
+  reward is never stuck with a band the player has already passed. This is how
+  WoW's crest trade-down works (1:1, while trading up costs about 3:1 there);
+  Fellowship has no equivalent that I could find. There is no upward
+  conversion, because it would let low tiers pay for the deep-upgrade gate.
+  It is two ordinary `recipe` rows, so it appears in the smithy's Craft window
+  and needs no new endpoint. Skipping a band takes two presses, which costs
+  nothing at 1:1.
 - Every upgrade also spends **one refined material** (5 Ironroot each).
   That is what keeps the farm attached to the headline feature — without
   it, Ironroot and its recipe have nowhere to go.
