@@ -65,6 +65,9 @@ const MAP_ART = {
 // 화면 양옆 밖에 더 그려 두는 칸 수. 걷는 동안 격자가 한 칸 남짓 밀려 있어서, 없으면 가장자리가 빈다.
 const VIEW_MARGIN = 2
 
+// 균열 범위(3×3)를 켠 직후 보여 주는 시간(틱). 1초 동안 서서히 옅어진다. 그 뒤로는 범위를 칠하지 않는다.
+const RIFT_FLASH_TICKS = TICKS_PER_SECOND
+
 // 키 → 스킬 id. 방향 키와 같은 이유로 event.code(Digit1)를 쓴다. 키 재설정은 이 표를 바꾸는
 // 방식으로 붙일 수 있다(칸 번호와 키를 하나로 묶지 않은 까닭이다). 칸 글자는 SkillBar.jsx의
 // SLOT_KEY_LABELS다 — 키를 바꾸면 그 표도 같이 바꿔야 한다.
@@ -486,6 +489,11 @@ function DungeonRun({ templates, run, tier, stats, foodId, heldStacks, waits, tr
   // 뿌리 폭발 예고도 같은 모양이다(0~1). 돌진과 같은 --charge 값을 쓰는 이유: 칸은 하나의 CSS 변수로 칠하고, 두 예고는
   // 시간이 겹치지 않게 짜여 있어서(rules.js ROOTS_FIRST_TICKS) 한 칸에 두 값이 필요한 순간이 없다.
   const rootsRatio = boss?.roots ? 1 - (boss.roots.releaseTick - state.tick) / ROOTS_WINDUP_TICKS : 0
+  // 균열의 범위 표시는 켠 직후 한 번만 보였다가 사라진다(2026-12-06 J 요청: 장판 대신 이펙트만 남기기). 사라지는 정도는
+  // 시계(ms)가 아니라 게임 틱으로 센다 — CSS 애니메이션이면 카메라가 움직일 때 칸이 재사용되며 처음부터 다시 시작한다.
+  // 안 켜졌으면 endTick이 0이라 경과 틱이 지속 시간보다 커서 0이 된다.
+  const riftElapsed = state.tick - (state.tilling.endTick - COOLDOWN_SKILLS.tilling.durationTicks)
+  const riftFade = Math.max(0, 1 - riftElapsed / RIFT_FLASH_TICKS)
 
   // 뿌리가 터지는 그림. 터지는 틱에 boss.roots가 null이 되어 원 위치가 사라지므로, 사라지는 순간 위치와 틱을 따로
   // 적어 둔다. 프레임을 시계(ms)가 아니라 게임 틱으로 세는 이유: 카메라가 움직이면 칸이 다른 원으로 바뀌어 CSS
@@ -571,11 +579,12 @@ function DungeonRun({ templates, run, tier, stats, foodId, heldStacks, waits, tr
       if (inside && state.channel && distanceBetween({ x, y }, state.player) <= MELEE_RANGE) {
         className += ' tile-spin'
       }
-      // Tilling의 균열(3×3). 피해가 10% 더 들어가는 자리라 "몬스터를 저 안으로 끌어와야 한다"가 한눈에
-      // 보여야 한다. 진짜 그림이 오기 전까지는 CSS 무늬로 대신한다. 어느 칸인지는 규칙서의 inRift가
-      // 정한다 — 피해 계산과 같은 함수라 칠해진 칸과 실제로 세지는 칸이 어긋나지 않는다. 복도 밖은 균열이
-      // 걸쳐도 칠하지 않는다(그 칸에는 아무것도 설 수 없다).
-      if (inside && inRift(state, { x, y })) className += ' tile-rift'
+      // Tilling의 균열(3×3). 피해가 10% 더 들어가는 자리라 켠 순간에는 범위가 보여야 한다. 하지만 계속 칠해 두면
+      // 이펙트를 가려서, 켠 뒤 1초만 보이고 옅어진다(riftFade). 어느 칸인지는 규칙서의 inRift가 정한다 —
+      // 피해 계산과 같은 함수라 칠해진 칸과 실제로 세지는 칸이 어긋나지 않는다. 복도 밖은 균열이 걸쳐도
+      // 칠하지 않는다(그 칸에는 아무것도 설 수 없다).
+      const inRiftFlash = inside && riftFade > 0 && inRift(state, { x, y })
+      if (inRiftFlash) className += ' tile-rift'
       // 보스의 돌진 예고. 균열처럼 규칙서의 함수로 칠해서 맞는 칸과 어긋나지 않는다.
       const inLane = inside && boss !== undefined && inChargeLane(boss, x, y)
       if (inLane) className += ' tile-charge'
@@ -603,9 +612,10 @@ function DungeonRun({ templates, run, tier, stats, foodId, heldStacks, waits, tr
           key={`${col},${y}`}
           className={className}
           style={
-            gate || inLane || inRootsCircle || burstCircle
+            gate || inLane || inRootsCircle || burstCircle || inRiftFlash
               ? {
                   '--gate-row': y,
+                  '--rift-fade': riftFade,
                   '--charge': inRootsCircle && !inLane ? rootsRatio : chargeRatio,
                   ...(artCircle && {
                     '--rx': x - artCircle.x + ROOTS_RADIUS,
