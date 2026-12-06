@@ -24,7 +24,7 @@ describe('effectsFor', () => {
   test('each ability picks its effect', () => {
     const name = (event) => run([event], { 1: at(6, 5) }).map((s) => s.effect)
     expect(name(damage({ ability: 'furiousThrust' }))).toEqual(['thrust'])
-    expect(name(damage({ ability: 'overheadSlam' }))).toEqual(['slam'])
+    expect(name(damage({ ability: 'overheadSlam' }))).toEqual(['slamArc', 'slam'])
     expect(name(damage({ ability: 'autoAttack' }))).toEqual(['hit'])
     expect(name(damage({ ability: 'brutalSwing' }))).toEqual(['hit'])
     expect(name(damage({ ability: 'whirlingSlash' }))).toEqual(['hit'])
@@ -82,8 +82,51 @@ describe('effectsFor', () => {
   })
 
   test('the slam lands on the target', () => {
-    const [spec] = run([damage({ ability: 'overheadSlam' })], { 1: at(6, 4) })
+    const spec = run([damage({ ability: 'overheadSlam' })], { 1: at(6, 4) }).find((s) => s.effect === 'slam')
     expect(drawnAt(spec, spec.options.height)).toEqual({ x: 104, y: 72 })
+  })
+
+  // 호가 먼저 그려지고, 맞은 자리의 터짐은 호가 대상을 지난 뒤에 나온다(Brutal Swing의 불꽃과 같은 관계).
+  test('slam sparks wait for the arc', () => {
+    const [arc, slam] = run([damage({ ability: 'overheadSlam' })], { 1: at(6, 5) })
+    expect(arc.effect).toBe('slamArc')
+    expect(arc.delay).toBe(0)
+    expect(slam.delay).toBeGreaterThan(arc.delay)
+  })
+
+  // 호의 중심은 주인공이고, 바깥 테두리가 대상 한가운데를 조금 지나야 호가 대상 칸 위에 걸린다. 대각선은 더 멀다.
+  test.each([
+    ['right', at(6, 5), [1, 0], 16],
+    ['left', at(4, 5), [-1, 0], 16],
+    ['up', at(5, 4), [0, -1], 16],
+    ['diagonal', at(6, 6), [Math.SQRT1_2, Math.SQRT1_2], 16 * Math.SQRT2],
+    ['two tiles away', at(7, 5), [1, 0], 32],
+  ])('the slam arc is centred on the hero and reaches the target (%s)', (_, target, [dx, dy], distance) => {
+    const [arc] = run([damage({ ability: 'overheadSlam' })], { 1: target })
+    expect(arc).toMatchObject({ effect: 'slamArc', body: 'player', x: 8, y: 8, options: { palette: expect.any(Array) } })
+    const side = arc.options.flip ? -1 : 1
+    expect(side * Math.cos(arc.options.angle)).toBeCloseTo(dx)
+    expect(side * Math.sin(arc.options.angle)).toBeCloseTo(dy)
+    expect(arc.options.radius * EFFECT_SCALE).toBeGreaterThan(distance)
+    expect(arc.options.radius * EFFECT_SCALE).toBeLessThan(distance + 8)
+  })
+
+  test('the slam arc is red and the swing arc is steel', () => {
+    const [arc] = run([damage({ ability: 'overheadSlam' })], { 1: at(6, 5) })
+    const [swing] = run([{ type: 'cast', source: 'player', ability: 'brutalSwing' }], {})
+    expect(arc.options.palette).not.toEqual(swing.options.palette)
+    expect(arc.options.palette[3]).toBe('#ff7a2a')
+  })
+
+  // 호는 Overhead Slam에만 붙는다. 다른 기술이나 몬스터의 공격에는 없다.
+  test('only the hero slam draws an arc', () => {
+    const names = (events) => run(events, { 1: at(6, 5) }).map((s) => s.effect)
+    expect(names([damage({ ability: 'furiousThrust' })])).not.toContain('slamArc')
+    expect(names([damage({ ability: 'overheadSlam', source: 1, target: 'player' })])).not.toContain('slamArc')
+  })
+
+  test('a slam on a body nobody has seen draws no arc', () => {
+    expect(run([damage({ ability: 'overheadSlam', target: 99 })], {})).toEqual([])
   })
 
   // 바닥이 가까우면 아래로 튄 불꽃이 튕겨 올라온다.

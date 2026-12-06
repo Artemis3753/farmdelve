@@ -22,8 +22,10 @@ import { FRAME_SIZE } from '../sprites.js'
 import { SLOW_MS } from '../slowMotion.js'
 import { HUD_HEIGHT, SKILL_ICONS, secondsLeft } from '../skills.js'
 import { mergeStack } from '../stacks.js'
+import { useHitStops } from '../useHitStops.js'
 import { useMotions } from '../useMotions.js'
 import { useScale } from '../useScale.js'
+import { useShake } from '../useShake.js'
 import './hall.css'
 import {
   createInitialState,
@@ -355,6 +357,8 @@ function DungeonRun({ templates, run, tier, stats, foodId, heldStacks, waits, tr
   // 클리어는 사건 목록에 없는 상태라 soundsFor가 모른다. 아래 저장 effect와 나눈 이유: 저장은 Retry로 다시
   // 돌지만 이 소리는 한 번만 나야 한다. 창이 뜨기 전에 화면을 떠나면 정리 함수가 소리를 취소한다.
   const slowFromRef = useRef(null)
+  // 무거운 한 방에 그림만 잠깐 멈추는 목록(hitStop.js). slowFromRef와 같은 길로 그림 레이어들에 넘긴다.
+  const stopsRef = useHitStops(state.events)
   useEffect(() => {
     if (!state.cleared) return
     slowFromRef.current = performance.now()
@@ -507,7 +511,12 @@ function DungeonRun({ templates, run, tier, stats, foodId, heldStacks, waits, tr
     leftColumns,
     step: tileSize,
     slowFromRef,
+    stopsRef,
   })
+
+  // 큰 타격에 복도 틀(칸·몸·이펙트)만 흔든다. 체력 막대·스킬 줄 같은 HUD는 이 틀 밖이라 움직이지 않는다.
+  const shakeFrameRef = useRef(null)
+  useShake({ events: state.events, monsters: state.monsters, scale, frameRef: shakeFrameRef, slowFromRef })
 
   // 격자의 칸을 위에서 아래로, 왼쪽에서 오른쪽으로 만든다.
   // col은 격자에서의 칸 번호(0부터), x는 복도에서의 칸 번호다. 둘을 섞지 말 것.
@@ -598,6 +607,7 @@ function DungeonRun({ templates, run, tier, stats, foodId, heldStacks, waits, tr
         <LightLayer
           motionsRef={motionsRef}
           slowFromRef={slowFromRef}
+          stopsRef={stopsRef}
           width={stageWidth}
           height={stageHeight}
           mapTop={mapTop}
@@ -605,7 +615,7 @@ function DungeonRun({ templates, run, tier, stats, foodId, heldStacks, waits, tr
           scale={scale}
         />
 
-        <section className="corridor-frame" style={{ top: mapTop, height: mapHeight }}>
+        <section ref={shakeFrameRef} className="corridor-frame" style={{ top: mapTop, height: mapHeight }}>
           {/* 칸 수·칸 크기를 CSS에 적지 않고 여기서 넘긴다. 이 숫자들이 두 파일에 적히면
               한쪽만 고쳤을 때 줄이 어긋난다. 줄 높이도 칸 크기로 정해서, 아래 canvas와 높이가 맞는다. */}
           <div
@@ -629,6 +639,7 @@ function DungeonRun({ templates, run, tier, stats, foodId, heldStacks, waits, tr
             nameOf={nameOf}
             motionsRef={motionsRef}
             slowFromRef={slowFromRef}
+            stopsRef={stopsRef}
             width={stageWidth}
             heroLeft={heroLeft}
             tile={tileSize}
@@ -636,6 +647,8 @@ function DungeonRun({ templates, run, tier, stats, foodId, heldStacks, waits, tr
           {/* 복도 위에 겹친 이펙트 층. 사건과, 사건이 가리키는 칸을 찾는 데 필요한 것만 넘긴다. */}
           <EffectLayer
             events={state.events}
+            monsters={state.monsters}
+            nameOf={nameOf}
             player={state.player}
             channel={state.channel}
             tick={state.tick}
@@ -644,6 +657,7 @@ function DungeonRun({ templates, run, tier, stats, foodId, heldStacks, waits, tr
             bursting={state.bursting !== null && !state.defeated && !state.cleared}
             motionsRef={motionsRef}
             slowFromRef={slowFromRef}
+            stopsRef={stopsRef}
             width={stageWidth}
             heroLeft={heroLeft}
             tile={tileSize}

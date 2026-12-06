@@ -19,6 +19,13 @@ const SWING_SPARK_DELAY = 0.07
 // 출혈은 끝나지 않는 이펙트라 이만큼 흐른 뒤 멈춘다(초). 피해는 2초마다 오므로 다음 것과 겹치지 않는다.
 const BLEED_SECONDS = 0.6
 
+// Overhead Slam의 불꽃을 늦추는 시간(초). 호가 대상을 지나간 뒤에 터지게 한다 — 호가 시작도 전에 맞은 것처럼 보이지 않게.
+const SLAM_SPARK_DELAY = 0.03
+
+// Overhead Slam의 호가 대상 한가운데를 지나 더 나가는 거리(아트 픽셀). 호는 안쪽으로 두께를 가져서, 바깥 테두리가
+// 한가운데보다 조금 더 나가야 대상 칸 위에 호가 걸린다.
+const SLAM_ARC_OVERSHOOT = 4
+
 // 범위기의 반지름(아트 픽셀). 주인공 칸 한가운데에서 3칸 폭의 끝(24)을 살짝 넘는다.
 const AREA_RADIUS = 25
 
@@ -150,6 +157,18 @@ function effectFor(event, player, positionOf) {
     return at && spec('poof', { x: at.x + HALF, y: at.y + FRAME_SIZE - 1 })
   }
 
+  // 내려치기의 초승달 호. 피해 사건 바로 앞에 effectsFor가 끼워 넣는 사건이다(withSlamArcs).
+  // 주인공 몸을 따라다니고, 바깥 테두리가 대상 한가운데를 지난다.
+  if (event.type === 'slamArc') {
+    const at = positionOf(event.target)
+    const from = positionOf('player')
+    if (!at || !from) return undefined
+    const blow = blowBetween(from, at, player.facing)
+    return spec('slamArc', { x: HALF, y: HALF }, {
+      ...turn(blow), radius: (Math.hypot(blow.dx, blow.dy) + SLAM_ARC_OVERSHOOT) / EFFECT_SCALE, palette: RAGE,
+    }, { body: 'player' })
+  }
+
   if (event.type !== 'damage') return undefined
   const at = positionOf(event.target)
   if (!at) return undefined
@@ -169,10 +188,20 @@ function effectFor(event, player, positionOf) {
       ...turned, reach: Math.max(0, reach), palette: STEEL,
     })
   }
-  if (event.ability === 'overheadSlam') return burst('slam', at, blow, SLAM_HEIGHT, { palette: RAGE })
+  if (event.ability === 'overheadSlam') return burst('slam', at, blow, SLAM_HEIGHT, { palette: RAGE }, { delay: SLAM_SPARK_DELAY })
 
   const delay = event.ability === 'brutalSwing' ? SWING_SPARK_DELAY : 0
   return burst('hit', at, blow, HIT_HEIGHT, { seed: event.seq }, { delay })
+}
+
+// Overhead Slam의 피해 사건마다 그 앞에 호를 그리라는 사건을 하나 끼운다. 사건 하나가 이펙트 둘(호와 맞은 자리의
+// 터짐)을 내야 하는데, effectFor는 사건 하나에 이펙트 하나만 돌려주기 때문이다.
+function withSlamArcs(events) {
+  return events.flatMap((event) =>
+    event.type === 'damage' && event.ability === 'overheadSlam' && event.source === 'player'
+      ? [{ ...event, type: 'slamArc' }, event]
+      : [event],
+  )
 }
 
 // 사건 목록 → 그릴 이펙트 목록. positionOf(id)는 그려진 몸의 왼쪽 위(아트 픽셀)이고, 모르는 몸이면 undefined다.
@@ -187,7 +216,7 @@ export function effectsFor(events, player, positionOf) {
   const seen = new Set()
   const sounded = new Set()
   const specs = []
-  for (const event of events) {
+  for (const event of withSlamArcs(events)) {
     let made = effectFor(event, player, positionOf)
     if (!made) continue
     // 자리가 소수(미끄러지는 중)일 수 있어서 가까운 칸으로 묶는다.

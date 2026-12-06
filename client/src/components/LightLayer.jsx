@@ -12,7 +12,7 @@ import { useEffect, useRef } from 'react'
 import { CORRIDOR_HEIGHT } from '../combat/rules.js'
 import { darknessAt } from '../light.js'
 import { slideAt } from '../motion.js'
-import { slowedNow } from '../slowMotion.js'
+import { visualNow } from '../hitStop.js'
 import { FRAME_SIZE } from '../sprites.js'
 
 // 어둠의 색과 가장 짙은 곳의 불투명도.
@@ -44,7 +44,7 @@ function paintDarkness(ctx, width, height, cx, cy) {
   ctx.putImageData(image, 0, 0)
 }
 
-function LightLayer({ motionsRef, slowFromRef, width, height, mapTop, heroLeft, scale }) {
+function LightLayer({ motionsRef, slowFromRef, stopsRef, width, height, mapTop, heroLeft, scale }) {
   const canvasRef = useRef(null)
   const artWidth = Math.ceil(width / scale)
   const artHeight = Math.ceil(height / scale)
@@ -62,7 +62,7 @@ function LightLayer({ motionsRef, slowFromRef, width, height, mapTop, heroLeft, 
 
     let shownY = null
     function place(realNow) {
-      const now = slowedNow(realNow, slowFromRef.current)
+      const now = visualNow(realNow, slowFromRef.current, stopsRef.current)
       const { y } = slideAt(motionsRef.current.get('player').tile, now)
       const centerY = Math.round((mapTop + y) / scale) + FRAME_SIZE / 2
       if (centerY === shownY) return
@@ -78,7 +78,7 @@ function LightLayer({ motionsRef, slowFromRef, width, height, mapTop, heroLeft, 
       frameId = requestAnimationFrame(loop)
     })
     return () => cancelAnimationFrame(frameId)
-  }, [motionsRef, slowFromRef, artWidth, artHeight, mapTop, heroLeft, scale])
+  }, [motionsRef, slowFromRef, stopsRef, artWidth, artHeight, mapTop, heroLeft, scale])
 
   return (
     <canvas
