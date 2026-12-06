@@ -163,6 +163,14 @@ file run once after `git pull`, for example:
 docker compose exec -T db psql -U farmdelve -d farmdelve < server/db/update-tiers-2026-12.sql
 ```
 
+The second balance pass (2026-12-06) ships one such file. Run it after the
+three deploy commands above; it prints `UPDATE 1` (Rootmaw health 4800) and
+`UPDATE 6` (gold for tiers 5-10), and running it twice changes nothing:
+
+```bash
+docker compose exec -T db psql -U farmdelve -d farmdelve < server/db/update-balance-2026-12.sql
+```
+
 ## Taking it down
 
 Not run yet. In this order:
