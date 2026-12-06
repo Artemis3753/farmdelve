@@ -4,6 +4,14 @@ import { mergeStack } from '../stacks.js'
 import { foodBonusText } from '../stats.js'
 import ItemIcon from './ItemIcon.jsx'
 
+// 문장 전환 줄의 색(2026-12-06 J). 재료와 결과물 이름을 각자 문장 그림의 금속색으로 칠해서, 다른 정제 줄과 갈리고
+// 어느 단계에서 어느 단계로 가는지 색으로도 읽힌다. 문장 그림이 금(Harvest)·은(Sprout)·동(Seed)이라 같은 색을 쓴다.
+const CREST_COLORS = {
+  'Harvest Crest': 'crest-harvest',
+  'Sprout Crest': 'crest-sprout',
+  'Seed Crest': 'crest-seed',
+}
+
 // 제작 창. 대장간(정제)과 거처(요리)가 같이 쓰고, 어느 레시피를 보여 줄지는 부르는 쪽이 recipes로 정한다.
 // 레시피를 DB에 더하면 여기는 그림(ItemIcon의 표)만 더하면 된다.
 //
@@ -70,14 +78,14 @@ function CraftPanel({ title, recipes, templates, player, onPlayerChange, onClose
           return (
             <li key={recipe.recipeId} className="craft-recipe">
               <ItemIcon of={ingredient} className="craft-icon" />
-              <span>{ingredient}</span>
+              <span className={CREST_COLORS[ingredient]}>{ingredient}</span>
               {/* 보유/필요. 대장간의 재료 칸과 같은 표기다. */}
               <span className={short ? 'craft-short' : undefined}>
                 {held}/{recipe.ingredientAmount}
               </span>
               <span>→</span>
               <ItemIcon of={crafted} className="craft-icon" />
-              <span className={color}>{crafted}</span>
+              <span className={color ?? CREST_COLORS[crafted]}>{crafted}</span>
               {/* 정제 줄에는 적을 효과가 없지만, 격자의 열을 지키려고 칸은 남긴다. */}
               <span className={color}>{food && foodBonusText(food)}</span>
               <span className="craft-owned">×{heldOf(recipe.craftedStackTemplateId)}</span>

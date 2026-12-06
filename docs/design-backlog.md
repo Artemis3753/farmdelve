@@ -143,7 +143,9 @@ Last updated: 2026-11-26
   conversion, because it would let low tiers pay for the deep-upgrade gate.
   It is two ordinary `recipe` rows, so it appears in the smithy's Craft window
   and needs no new endpoint. Skipping a band takes two presses, which costs
-  nothing at 1:1.
+  nothing at 1:1. In the Craft window the crest names are painted in the
+  metal of their icon (gold, silver, copper) so these rows stand apart from the
+  plain refining rows and show which band goes to which.
 - Every upgrade also spends **one refined material** (5 Ironroot each).
   That is what keeps the farm attached to the headline feature — without
   it, Ironroot and its recipe have nowhere to go.

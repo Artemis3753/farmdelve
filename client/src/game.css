@@ -1170,6 +1170,12 @@
 .food-attackPower { color: #ff9a4a; }
 
 /* 결과 글자가 없을 때도 한 줄을 비워 두어, 누른 뒤에 버튼이 밀리지 않게 한다. */
+/* 문장 전환 줄의 이름 색. 문장 그림의 금·은·동이다(CraftPanel의 CREST_COLORS). 구리색은 공격력 음식의 주황과 가깝지만
+   음식 줄은 능력치 글자가 같이 붙어서 줄째로 갈린다. */
+.crest-harvest { color: #ffd24a; }
+.crest-sprout { color: #a6e3e0; }
+.crest-seed { color: #d9824a; }
+
 .craft-message {
   min-height: 1em;
   margin: 0;
