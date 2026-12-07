@@ -8,6 +8,10 @@ const CAST_SOUNDS = {
   brutalSwing: 'swing',
   marketPriceRage: 'rage',
   tilling: 'till',
+  // 보스의 예고가 시작될 때. 붉은 칸에 더하는 신호이고 패턴마다 달라서, 화면을 안 보고도 무엇이 오는지 안다
+  // (J 결정, 2026-12-07).
+  charge: 'chargeWarn',
+  roots: 'rootsWarn',
 }
 
 // 몬스터를 맞힌 소리. 여기 없는 것은 조용하다: 출혈은 몬스터마다 2초에 한 번이라 쉴 새 없이 울리고,
@@ -28,12 +32,20 @@ function soundFor(event) {
   if (event.type === 'death') return event.target === 'player' ? 'lose' : 'die'
   // 파열 틱은 맞는 소리 대신 제 소리 하나만 낸다 — 몬스터에게 맞은 것과 귀로 구분된다(J 결정, 2026-12-04).
   if (event.type === 'damage' && event.ability === 'bursting') return 'burstTick'
-  if (event.type === 'damage') return event.target === 'player' ? 'hurt' : HIT_SOUNDS[event.ability]
+  if (event.type === 'damage') return event.target === 'player' ? 'hurt' : hitSounds(event)
   return undefined
+}
+
+// 치명타는 맞는 소리를 바꾸지 않고 그 위에 하나를 얹는다 — 바꾸면 찌르기와 강타의 치명타가 똑같이 들린다.
+// 맞는 소리가 있는 타격에만 얹으므로 출혈과 회전의 치명타는 조용하다(J 결정, 2026-12-07).
+function hitSounds(event) {
+  const hit = HIT_SOUNDS[event.ability]
+  return hit && event.crit ? [hit, 'crit'] : hit
 }
 
 // 같은 소리는 하나만 남긴다(J 결정, 2026-12-01). 같은 파형이 같은 순간에 여럿 겹치면 다른 소리가 되지 않고
 // 음량만 커진다 — 다섯이 겹치면 다섯 배다. Set은 넣은 순서를 지킨다.
 export function soundsFor(events) {
-  return [...new Set(events.map(soundFor).filter(Boolean))]
+  // 치명타는 한 사건에서 소리가 둘이라 flatMap으로 한 겹 편다.
+  return [...new Set(events.flatMap(soundFor).filter(Boolean))]
 }

@@ -1,4 +1,4 @@
-// 사건을 소리 이름으로 바꾸는 계산의 테스트(S1~S16). 실제 재생(audio.js)은 여기서 보지 않는다.
+// 사건을 소리 이름으로 바꾸는 계산의 테스트(S1~S20).실제 재생(audio.js)은 여기서 보지 않는다.
 
 import { describe, expect, test } from 'vitest'
 import { soundsFor } from './sounds.js'
@@ -78,5 +78,27 @@ describe('soundsFor', () => {
   // 처치 소리는 구슬이 닿을 때 이펙트가 낸다(skillEffects의 sound).
   test('S16: the burst event itself is silent', () => {
     expect(soundsFor([{ type: 'burst', source: 1, target: 'player' }])).toEqual([])
+  })
+
+  test('S17: a critical hit keeps the hit sound and adds the crit on top', () => {
+    expect(soundsFor([damage({ crit: true })])).toEqual(['auto', 'crit'])
+    expect(soundsFor([damage({ ability: 'furiousThrust', crit: true })])).toEqual(['thrust', 'crit'])
+    expect(soundsFor([damage({ ability: 'overheadSlam', crit: true })])).toEqual(['slam', 'crit'])
+  })
+
+  test('S18: bleed and whirling slash crits stay silent', () => {
+    expect(soundsFor([damage({ ability: 'bleed', crit: true })])).toEqual([])
+    expect(soundsFor([damage({ ability: 'whirlingSlash', crit: true })])).toEqual([])
+  })
+
+  test('S19: two crits in one swing play one crit', () => {
+    const hits = [1, 2, 3].map((target) => damage({ target, ability: 'brutalSwing', crit: target !== 2 }))
+    expect(soundsFor([cast('brutalSwing'), ...hits])).toEqual(['swing', 'auto', 'crit'])
+  })
+
+  test('S20: each boss wind-up has its own warning', () => {
+    const wind = (ability) => ({ type: 'cast', source: 9, ability })
+    expect(soundsFor([wind('charge')])).toEqual(['chargeWarn'])
+    expect(soundsFor([wind('roots')])).toEqual(['rootsWarn'])
   })
 })
