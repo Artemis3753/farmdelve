@@ -6,6 +6,7 @@
 
 import { bodyOffset, HERO_RISE } from '../sprites.js'
 import { bleedRatio } from '../skills.js'
+import { t } from '../i18n.js'
 
 // 막대 줄 사이의 틈(px). 대상 테두리가 들어갈 자리다.
 const BAR_GAP = 2
@@ -65,7 +66,7 @@ function MonsterStack({ monsters, templateOf, targetId, tick, withPlayer, scale,
       <div className="monster-bodies">
         <span
           data-body={boss.id}
-          title={templateOf(boss).name}
+          title={t(templateOf(boss).name)}
           className={boss.id === targetId ? 'monster-body monster-body-boss tile-target' : 'monster-body monster-body-boss'}
           style={{ '--body-tiles': boss.reach * 2 + 1 }}
           onClick={(event) => select(event, boss)}
@@ -81,7 +82,7 @@ function MonsterStack({ monsters, templateOf, targetId, tick, withPlayer, scale,
           <span
             key={m.id}
             data-body={m.id}
-            title={templateOf(m).name}
+            title={t(templateOf(m).name)}
             className={stacked ? 'monster-body monster-body-crowded' : 'monster-body'}
             style={{ left: `${bodyOffset(i, monsters.length, scale)}px` }}
             onClick={(event) => select(event, m)}
@@ -105,7 +106,7 @@ function MonsterStack({ monsters, templateOf, targetId, tick, withPlayer, scale,
             max={m.maxHp}
             className={className}
             style={{ top: `${firstBar + lowered - i * barStep}px` }}
-            title={templateOf(m).name}
+            title={t(templateOf(m).name)}
             onClick={(event) => select(event, m)}
           >
             {/* 출혈 남은 시간은 출혈이 걸린 모두에게 줄로 보여 준다(2026-12-06 J). Whirling Slash가 범위 안 전원에게 걸어서

@@ -1,5 +1,6 @@
 import { TICKS_PER_SECOND } from '../combat/rules.js'
 import { SKILL_LABELS } from '../skills.js'
+import { t } from '../i18n.js'
 
 // 184 → "184", 34567 → "34.6k". 막대 줄이 좁아서 천 단위부터 줄인다(레퍼런스의 Details!와 같은 꼴).
 function shortNumber(value) {
@@ -22,12 +23,12 @@ function DamageMeter({ meter }) {
     <div className="damage-meter">
       <div className="damage-meter-head">
         <span>DPS {shortNumber(dps)}</span>
-        <span>Total {shortNumber(meter.total)}</span>
+        <span>{t('Total')} {shortNumber(meter.total)}</span>
       </div>
       {rows.map(([skill, amount]) => (
         <div key={skill} className="damage-meter-row">
           <div className="damage-meter-fill" style={{ width: `${(amount / top) * 100}%` }} />
-          <span>{SKILL_LABELS[skill] ?? skill}</span>
+          <span>{t(SKILL_LABELS[skill] ?? skill)}</span>
           <span>{shortNumber(amount)}</span>
         </div>
       ))}

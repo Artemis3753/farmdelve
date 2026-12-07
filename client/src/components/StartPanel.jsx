@@ -2,6 +2,7 @@ import { useState } from 'react'
 import FoodPicker from './FoodPicker.jsx'
 import Icon from './Icon.jsx'
 import { affixesFor } from '../combat/rules.js'
+import { t } from '../i18n.js'
 
 // 어픽스 id → 시작 창에 띄울 이름. 규칙(rules.js)은 id만 다루고 화면 글자는 여기 둔다 — SKILL_LABELS와 같은 나눔이다.
 const AFFIX_LABELS = { raging: 'Raging', bursting: 'Bursting' }
@@ -21,7 +22,7 @@ function StartPanel({ tier, templates, heldStacks, lastFoodId, onStart, onCancel
   const crest = stacks.find((s) => s.stackTemplateId === tier.rewardCrestStackTemplateId)
   return (
     <section className="run-result">
-      <h2 className="run-result-title">Tier {tier.tier}</h2>
+      <h2 className="run-result-title">{t('Tier {n}', { n: tier.tier })}</h2>
       <div className="run-result-row">
         <span>{formatLimit(tier.timeLimitSeconds)}</span>
         <span>🪙 {tier.rewardGold}</span>
@@ -32,14 +33,14 @@ function StartPanel({ tier, templates, heldStacks, lastFoodId, onStart, onCancel
       {/* 어픽스가 없는 1–4단에는 줄째로 없다. 규칙 설명은 넣지 않는다 — 이름만(CLAUDE.md UI text). */}
       {affixesFor(tier.tier).length > 0 && (
         <div className="run-result-row">
-          {affixesFor(tier.tier).map((affix) => <span key={affix}>{AFFIX_LABELS[affix]}</span>)}
+          {affixesFor(tier.tier).map((affix) => <span key={affix}>{t(AFFIX_LABELS[affix])}</span>)}
         </div>
       )}
       <FoodPicker templates={templates} heldStacks={heldStacks} value={foodId} onChange={setFoodId} />
       <div className="run-result-row">
         {/* 손이 걷는 키에 있으므로 Enter로 바로 시작할 수 있게 초점을 준다. */}
-        <button type="button" className="hud-button" onClick={() => onStart(foodId)} autoFocus>Start</button>
-        <button type="button" className="hud-button" onClick={onCancel}>Cancel</button>
+        <button type="button" className="hud-button" onClick={() => onStart(foodId)} autoFocus>{t('Start')}</button>
+        <button type="button" className="hud-button" onClick={onCancel}>{t('Cancel')}</button>
       </div>
     </section>
   )

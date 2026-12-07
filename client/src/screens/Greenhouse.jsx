@@ -9,6 +9,7 @@ import { useScale } from '../useScale.js'
 // 밭 옆의 주인공은 홈 화면의 .avatar를 그대로 쓴다(거처와 같은 이유 — 그림자·숨쉬기 박자가 같아야 한다).
 import './home.css'
 import './greenhouse.css'
+import { t } from '../i18n.js'
 
 // 온실. 심고 거두는 일이 전부 여기서 일어난다 — 메인 화면에 보이는 밭은
 // 들어오는 문이고, 실제 작업대는 이 화면이다(백로그 2026-08-26에 갈라짐).
@@ -162,7 +163,7 @@ function Greenhouse({ templates, player, onPlayerChange, onLeave }) {
       // catch로 가지 않는다 — 상태 코드는 res.ok로 직접 봐야 한다.
       if (!res.ok) {
         playSound('reject')
-        setMessage({ text: `Rejected: ${data.reason}` })
+        setMessage({ text: t('Rejected: {reason}', { reason: data.reason }) })
         return
       }
 
@@ -187,7 +188,7 @@ function Greenhouse({ templates, player, onPlayerChange, onLeave }) {
       playSound('plant')
     } catch (err) {
       playSound('reject')
-      setMessage({ text: `Request failed: ${err.message}` })
+      setMessage({ text: t('Request failed: {message}', { message: err.message }) })
     }
   }
 
@@ -209,7 +210,7 @@ function Greenhouse({ templates, player, onPlayerChange, onLeave }) {
       // 서버의 거절 경로가 실제로 도는 것을 눈으로 보게 된다.
       if (!res.ok) {
         playSound('reject')
-        setMessage({ text: `Rejected: ${data.reason}` })
+        setMessage({ text: t('Rejected: {reason}', { reason: data.reason }) })
         return
       }
 
@@ -275,7 +276,7 @@ function Greenhouse({ templates, player, onPlayerChange, onLeave }) {
       playSound(data.gained.seeds >= 3 ? 'jackpot' : 'harvest')
     } catch (err) {
       playSound('reject')
-      setMessage({ text: `Request failed: ${err.message}` })
+      setMessage({ text: t('Request failed: {message}', { message: err.message }) })
     }
   }
 
@@ -346,7 +347,7 @@ function Greenhouse({ templates, player, onPlayerChange, onLeave }) {
                   // 누를 수 있게 해놓고 거절하는 것보다 못 누르게 하는 편이 낫다.
                   disabled={selectedCropId === null}
                   onClick={() => handlePlant(plot.plotNumber)}
-                  aria-label="Plant"
+                  aria-label={t('Plant')}
                 >
                   {burst && <Stars count={starCount} at={harvestCount} />}
                 </button>
@@ -370,7 +371,7 @@ function Greenhouse({ templates, player, onPlayerChange, onLeave }) {
                 className="greenhouse-plot"
                 style={place(x, y, 27, 16)}
                 onClick={() => handleHarvest(plot.plotNumber)}
-                aria-label={cropName}
+                aria-label={t(cropName)}
               >
                 {/* Crops.png는 줄 = 작물, 칸 = 단계. 칸 하나가 흙과 같은 27×16이라 어긋남 없이 그대로 덮는다.
                     심기 띠가 도는 동안은 숨긴다 — 띠가 말뚝이 솟는 장면이라 단계 0 그림과 겹치면 안 된다. 띠의
@@ -491,17 +492,17 @@ function Greenhouse({ templates, player, onPlayerChange, onLeave }) {
                 {/* 아이콘은 씨앗 쪽 그대로다. 봉지 그림이 "이건 심는 것"을
                     말하는 자리라, 글자에서 뺀 정보를 여기가 대신 든다. */}
                 <ItemIcon of={seed.name} className={held === 0 ? 'greenhouse-dim' : undefined} style={place(4, 13, 16, 16)} />
-                <span className="greenhouse-card-name" style={place(5, 4, 58, 9)}>{cropStack.name}</span>
+                <span className="greenhouse-card-name" style={place(5, 4, 58, 9)}>{t(cropStack.name)}</span>
                 <span className="greenhouse-card-count" style={place(36, 19, 27, 9)}>×{held}</span>
               </button>
             )
           })}
 
           <button type="button" className="greenhouse-leave" style={place(301, 13, 40, 18)} onClick={onLeave}>
-            Leave
+            {t('Leave')}
           </button>
 
-          <h1 className="greenhouse-sign" style={place(22, 16, 64, 9)}>Greenhouse</h1>
+          <h1 className="greenhouse-sign" style={place(22, 16, 64, 9)}>{t('Greenhouse')}</h1>
           {/* 골드는 재료가 아니라 player의 컬럼 하나다. 동전 그림은 방에 구워져 있고 숫자만 얹는다. */}
           <span className="greenhouse-sign" style={place(245, 16, 25, 9)}>{player.gold}</span>
         </div>

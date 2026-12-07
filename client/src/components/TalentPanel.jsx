@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { t } from '../i18n.js'
 
 // 낫 특성 트리의 다섯 단과 단마다 고를 수 있는 특성 수(docs/spec-note.txt). 한 단에 하나씩, 단마다 2포인트라
 // 열 포인트로 다섯 단이 다 찬다. 특성 13개의 이름은 아직 없어서(백로그 Open) 칸은 비워 둔다.
@@ -24,11 +25,11 @@ function TalentPanel({ onClose }) {
 
   return (
     <section className="run-result talent-panel">
-      <h2 className="run-result-title">Talents</h2>
+      <h2 className="run-result-title">{t('Talents')}</h2>
       <ol className="talent-tiers">
         {TALENT_TIERS.map(({ name, count }) => (
           <li key={name} className="talent-tier">
-            <span>{name}</span>
+            <span>{t(name)}</span>
             <span className="talent-cells">
               {Array.from({ length: count }, (_, i) => (
                 <span key={i} className="talent-cell" />
@@ -37,9 +38,9 @@ function TalentPanel({ onClose }) {
           </li>
         ))}
       </ol>
-      <p className="talent-soon">Coming soon</p>
+      <p className="talent-soon">{t('Coming soon')}</p>
       {/* 열자마자 Enter로도 닫을 수 있게 초점을 준다(던전 시작 확인 창의 Start와 같다). */}
-      <button type="button" className="hud-button" onClick={onClose} autoFocus>Close</button>
+      <button type="button" className="hud-button" onClick={onClose} autoFocus>{t('Close')}</button>
     </section>
   )
 }

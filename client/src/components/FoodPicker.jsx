@@ -1,4 +1,5 @@
 import { foodBonusText } from '../stats.js'
+import { t } from '../i18n.js'
 import ItemIcon from './ItemIcon.jsx'
 
 // 이번 런에 먹을 음식을 하나 고르는 줄. 던전 시작 창과 다시 도전하는 창이 같이 쓴다. 고른 값은 부모가 들고 있고
@@ -12,7 +13,7 @@ function FoodPicker({ templates, heldStacks, value, onChange }) {
   return (
     <div className="food-picker">
       <button type="button" className="hud-button food-choice" aria-pressed={value === null} onClick={() => onChange(null)}>
-        No food
+        {t('No food')}
       </button>
       {templates.foods.map((food) => {
         const id = food.stackTemplateId
@@ -26,7 +27,7 @@ function FoodPicker({ templates, heldStacks, value, onChange }) {
             onClick={() => onChange(id)}
           >
             <ItemIcon of={nameOf(id)} className="craft-icon" />
-            <span>{nameOf(id)}</span>
+            <span>{t(nameOf(id))}</span>
             <span className={`food-${food.stat}`}>{foodBonusText(food)}</span>
             <span>×{heldOf(id)}</span>
           </button>

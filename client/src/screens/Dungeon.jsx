@@ -48,6 +48,7 @@ import {
 } from '../combat/rules.js'
 import { EMPTY_METER, meteredReducer } from '../meter.js'
 import { DUMMY_TEMPLATE, createTrainingState } from '../training.js'
+import { t } from '../i18n.js'
 
 // 언제나 보여야 하는 가로 칸 수. 플레이어가 가운데 서고 앞뒤로 8칸(몬스터 원거리 사거리)이 보인다(백로그
 // Dungeon space). 창이 넓으면 이보다 더 보인다.
@@ -412,7 +413,7 @@ function DungeonRun({ templates, run, tier, stats, foodId, heldStacks, waits, tr
         }
 
         if (!res.ok) {
-          setCompleteError({ message: `Rejected: ${data.reason}`, canRetry: res.status >= 500 })
+          setCompleteError({ message: t('Rejected: {reason}', { reason: data.reason }), canRetry: res.status >= 500 })
           return
         }
 
@@ -432,7 +433,7 @@ function DungeonRun({ templates, run, tier, stats, foodId, heldStacks, waits, tr
         setClearResult(data)
       } catch (err) {
         // 응답이 아예 없거나, JSON이 아닌 것이 온 경우(서버가 죽었을 때 프록시가 주는 HTML 에러 화면).
-        setCompleteError({ message: `Request failed: ${err.message}`, canRetry: true })
+        setCompleteError({ message: t('Request failed: {message}', { message: err.message }), canRetry: true })
       }
     }
 
@@ -731,7 +732,7 @@ function DungeonRun({ templates, run, tier, stats, foodId, heldStacks, waits, tr
             <HudBar
               className="hud-bar-enemy"
               ratio={boss.hp / boss.maxHp}
-              left={nameOf(boss)}
+              left={t(nameOf(boss))}
               right={percent(boss.hp / boss.maxHp)}
             />
           </section>
@@ -742,19 +743,19 @@ function DungeonRun({ templates, run, tier, stats, foodId, heldStacks, waits, tr
           {training ? (
             <>
               <div className="run-panel-sub">
-                <span>Training</span>
+                <span>{t('Training')}</span>
               </div>
               <button type="button" className="hud-button leave-button" onClick={() => dispatch({ type: 'reset' })}>
                 <kbd className="main-key">R</kbd>
-                Reset
+                {t('Reset')}
               </button>
-              <button type="button" className="hud-button leave-button" onClick={onBack}>Leave</button>
+              <button type="button" className="hud-button leave-button" onClick={onBack}>{t('Leave')}</button>
             </>
           ) : (
             <>
               <div className="run-panel-sub">
-                <span>Tier {tier.tier}</span>
-                <span>Dungeon</span>
+                <span>{t('Tier {n}', { n: tier.tier })}</span>
+                <span>{t('Dungeon')}</span>
               </div>
               <div className="run-panel-clock">
                 <strong className={remainingSeconds < 0 ? 'run-panel-time overtime' : 'run-panel-time'}>
@@ -780,12 +781,12 @@ function DungeonRun({ templates, run, tier, stats, foodId, heldStacks, waits, tr
                   onClick={onBack}
                   disabled={secondsToStart <= 0}
                 >
-                  Leave
+                  {t('Leave')}
                 </button>
               )}
               {/* 클리어하면 결과창의 Leave가 같은 일을 하므로 숨긴다. */}
               {state.gateOpen && !state.cleared && (
-                <button type="button" className="hud-button leave-button" onClick={onLeave}>Abandon run</button>
+                <button type="button" className="hud-button leave-button" onClick={onLeave}>{t('Abandon run')}</button>
               )}
             </>
           )}
@@ -850,14 +851,14 @@ function DungeonRun({ templates, run, tier, stats, foodId, heldStacks, waits, tr
             <section className="run-result">
               {choosingFood && (
                 <>
-                  <h2 className="run-result-title">Change food?</h2>
+                  <h2 className="run-result-title">{t('Change food?')}</h2>
                   <FoodPicker templates={templates} heldStacks={heldStacks} value={nextFoodId} onChange={setNextFoodId} />
                   <div className="run-result-row">
                     <button type="button" className="hud-button" onClick={() => retryWith(nextFoodId)} disabled={starting} autoFocus>
-                      Start
+                      {t('Start')}
                     </button>
                     <button type="button" className="hud-button" onClick={() => setChoosingFood(false)} disabled={starting}>
-                      Back
+                      {t('Back')}
                     </button>
                   </div>
                 </>
@@ -867,10 +868,10 @@ function DungeonRun({ templates, run, tier, stats, foodId, heldStacks, waits, tr
                   한 단 내려가려는 경우를 위해 실패 창에도 둔다(J 결정, 2026-12-03). 마을을 돌아 다시 걸어오지 않게. */}
               {!choosingFood && state.defeated && (
                 <>
-                  <h2 className="run-result-title overtime">Defeated</h2>
+                  <h2 className="run-result-title overtime">{t('Defeated')}</h2>
                   <div className="run-result-row">
-                    <button type="button" className="hud-button" onClick={handleAgain} disabled={starting}>Try again</button>
-                    <button type="button" className="hud-button" onClick={onBack}>Tiers</button>
+                    <button type="button" className="hud-button" onClick={handleAgain} disabled={starting}>{t('Try again')}</button>
+                    <button type="button" className="hud-button" onClick={onBack}>{t('Tiers')}</button>
                   </div>
                 </>
               )}
@@ -879,34 +880,34 @@ function DungeonRun({ templates, run, tier, stats, foodId, heldStacks, waits, tr
                   (실패 이유는 아래 줄이 보여 준다). */}
               {!choosingFood && state.cleared && (
                 <>
-                  <h2 className="run-result-title">Cleared</h2>
+                  <h2 className="run-result-title">{t('Cleared')}</h2>
                   <div className="run-result-row">
-                    {clearResult?.overtime && <span className="overtime">Overtime</span>}
+                    {clearResult?.overtime && <span className="overtime">{t('Overtime')}</span>}
                     {clearResult && <span>🪙 +{clearResult.gained.gold}</span>}
                     {crestName && (
                       <span>
                         <Icon of={crestName} className="stack-icon" /> +{clearResult.gained.crests}
                       </span>
                     )}
-                    {alreadySaved && <span>Saved</span>}
+                    {alreadySaved && <span>{t('Saved')}</span>}
                   </div>
                   {/* 클리어를 서버에 알리지 못했을 때만 보인다. 보상은 서버가 주므로 받지 못했다는 뜻이다. */}
                   {completeError && <p className="overtime">{completeError.message}</p>}
                   <div className="run-result-row">
-                    {canRetrySave && <button type="button" className="hud-button" onClick={handleRetrySave}>Retry</button>}
+                    {canRetrySave && <button type="button" className="hud-button" onClick={handleRetrySave}>{t('Retry')}</button>}
                     <button
                       type="button"
                       className="hud-button"
                       onClick={handleAgain}
                       disabled={starting || clearPending || canRetrySave}
                     >
-                      Run again
+                      {t('Run again')}
                     </button>
                     {/* 단수 방으로. 시작 전 Leave와 같은 onBack이다 — 단수 방은 방금 깬 단의 문 앞에 세우고, 클리어
                         응답이 openTiers를 이미 고쳐 놓았으므로 새로 열린 문도 보인다. 응답 전에는 Leave와 같은 이유로
                         막는다 — 보상이 적히기 전에 화면을 떠나면 안 된다. */}
-                    <button type="button" className="hud-button" onClick={onBack} disabled={clearPending}>Tiers</button>
-                    <button type="button" className="hud-button" onClick={onLeave} disabled={clearPending}>Leave</button>
+                    <button type="button" className="hud-button" onClick={onBack} disabled={clearPending}>{t('Tiers')}</button>
+                    <button type="button" className="hud-button" onClick={onLeave} disabled={clearPending}>{t('Leave')}</button>
                   </div>
                 </>
               )}
@@ -916,7 +917,7 @@ function DungeonRun({ templates, run, tier, stats, foodId, heldStacks, waits, tr
                   저장한 이름은 App의 player에도 넣어 둔다 — 다음 클리어 때 칸이 그 이름으로 채워져 있게. */}
               {!choosingFood && clearSaved && (
                 <Leaderboard
-                  title="Leaderboard"
+                  title={t('Leaderboard')}
                   nickname={nickname}
                   onNicknameSaved={(saved) => onPlayerChange((prev) => ({ ...prev, nickname: saved }))}
                 />

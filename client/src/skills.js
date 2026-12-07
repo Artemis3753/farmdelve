@@ -2,6 +2,7 @@
 // 아래 띠(SkillBar·Dungeon·DungeonHall)가 함께 쓴다. 규칙서(combat/rules.js)는 화면을 모르게 두려고 따로
 // 뺐다(2026-12-03 J 결정).
 import { RAGE_PER_POINT, TICKS_PER_SECOND, skillNumbers } from './combat/rules.js'
+import { t } from './i18n.js'
 
 // 아래 띠(분노·체력·스킬·버프·대상)의 높이(px). 아이콘이 고정 크기라 배율과 상관없다. 시안 C의 120px이다 —
 // 58px였을 때보다 배율이 한 단계 낮아지는 창 높이가 생긴다(J가 알고 고름, 2026-12-03). 단수 방도 같은 띠를
@@ -58,7 +59,7 @@ export function bleedRatio(tick, endTick) {
 }
 
 // 틱 → "0.7s", 분노 단위 → "0.5", 배율 → "20%". 규칙서는 단위를 그대로 두므로 글자로 바꾸는 일은 여기서 한다.
-const seconds = (ticks) => `${ticks / TICKS_PER_SECOND}s`
+const seconds = (ticks) => t('{n}s', { n: ticks / TICKS_PER_SECOND })
 const points = (rage) => `${rage / RAGE_PER_POINT}`
 const percent = (multiplier) => `${Math.round((multiplier - 1) * 100)}%`
 
@@ -70,39 +71,39 @@ export function tooltipLines(skill, attackPower) {
   const n = skillNumbers(attackPower)[skill]
   switch (skill) {
     case 'furiousThrust':
-      return [[`Rage +${points(n.rageGain)}`], [`Damage ${n.damage}`]]
+      return [[t('Rage +{n}', { n: points(n.rageGain) })], [t('Damage {n}', { n: n.damage })]]
     case 'brutalSwing':
       return [
-        [`Rage +${points(n.rageGain)} / target`],
-        [`Damage ${n.damage} / target`, `${n.width}×${n.depth}`],
-        [`Max targets ${n.maxTargets}`],
+        [t('Rage +{n} / target', { n: points(n.rageGain) })],
+        [t('Damage {n} / target', { n: n.damage }), `${n.width}×${n.depth}`],
+        [t('Max targets {n}', { n: n.maxTargets })],
       ]
     case 'overheadSlam':
       // 포인트별 한 줄(2026-12-03 J). 몇 점에서 얼마인지 계산 없이 읽힌다.
       return [
-        [`Rage ${n.minPoints}–${n.maxPoints}`],
-        ...n.damageByPoints.map((damage, i) => [`${i + 1}  Damage ${damage}`]),
+        [t('Rage {min}–{max}', { min: n.minPoints, max: n.maxPoints })],
+        ...n.damageByPoints.map((damage, i) => [t('{points}  Damage {n}', { points: i + 1, n: damage })]),
       ]
     case 'whirlingSlash':
       return [
-        [`Rage ${n.minPoints}–${n.maxPoints}`, `${seconds(n.tickTicks)} / Rage`],
+        [t('Rage {min}–{max}', { min: n.minPoints, max: n.maxPoints }), t('{time} / Rage', { time: seconds(n.tickTicks) })],
         // 포인트 하나가 채널 한 바퀴다. 오른쪽은 1~5포인트를 다 썼을 때의 회전 피해 합(적 한 명당)이다. 출혈도
         // 범위 안 모든 적에게 걸리지만(2026-12-06 J) 합에 넣지 않고 아래 두 줄에 따로 둔다 — 틱 피해가 포인트에 따라
         // 달라져서 한 숫자로 못 줄이고, 지속시간도 따로 늘기 때문이다.
-        [`Damage ${n.tickDamage} / spin`, `${n.tickDamage * n.minPoints}–${n.tickDamage * n.maxPoints}`],
-        [`Bleed ${n.bleedDamage} +${n.bleedDamagePerPoint} / Rage`, `${seconds(n.bleedIntervalTicks)} tick`],
-        [`Duration ${seconds(n.bleedBaseTicks)} +${seconds(n.bleedTicksPerPoint)} / Rage`],
-        [`Heal ${n.heal}`],
+        [t('Damage {n} / spin', { n: n.tickDamage }), `${n.tickDamage * n.minPoints}–${n.tickDamage * n.maxPoints}`],
+        [t('Bleed {n} +{per} / Rage', { n: n.bleedDamage, per: n.bleedDamagePerPoint }), t('{time} tick', { time: seconds(n.bleedIntervalTicks) })],
+        [t('Duration {base} +{per} / Rage', { base: seconds(n.bleedBaseTicks), per: seconds(n.bleedTicksPerPoint) })],
+        [t('Heal {n}', { n: n.heal })],
       ]
     case 'marketPriceRage':
       return [
-        [`Cooldown ${seconds(n.cooldownTicks)}`, `Duration ${seconds(n.durationTicks)}`],
-        [`Damage +${percent(n.multiplier)}`],
+        [t('Cooldown {time}', { time: seconds(n.cooldownTicks) }), t('Duration {time}', { time: seconds(n.durationTicks) })],
+        [t('Damage +{n}', { n: percent(n.multiplier) })],
       ]
     case 'tilling':
       return [
-        [`Cooldown ${seconds(n.cooldownTicks)}`, `Duration ${seconds(n.durationTicks)}`],
-        [`Damage taken +${percent(n.multiplier)}`, `${n.size}×${n.size}`],
+        [t('Cooldown {time}', { time: seconds(n.cooldownTicks) }), t('Duration {time}', { time: seconds(n.durationTicks) })],
+        [t('Damage taken +{n}', { n: percent(n.multiplier) }), `${n.size}×${n.size}`],
       ]
     default:
       return []

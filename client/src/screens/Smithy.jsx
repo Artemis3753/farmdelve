@@ -8,6 +8,7 @@ import SMITHY_EFFECTS from '../smithyEffects.json'
 import { useScale } from '../useScale.js'
 import { upgradedStat } from '../stats.js'
 import './smithy.css'
+import { t } from '../i18n.js'
 
 const SLOTS = ['weapon', 'head', 'chest', 'legs', 'feet']
 
@@ -101,7 +102,7 @@ function Smithy({ templates, player, onPlayerChange, onLeave }) {
       // catch로 가지 않는다 — 상태 코드는 res.ok로 직접 봐야 한다.
       if (!res.ok) {
         playSound('reject')
-        setMessage(`Rejected: ${data.reason}`)
+        setMessage(t('Rejected: {reason}', { reason: data.reason }))
         return
       }
 
@@ -125,11 +126,11 @@ function Smithy({ templates, player, onPlayerChange, onLeave }) {
       playSound(data.upgraded ? 'upOk' : 'upFail')
       setOutcome((prev) => ({ count: prev.count + 1, upgraded: data.upgraded }))
       setMessage(
-        data.upgraded ? 'Upgrade succeeded' : 'Upgrade failed',
+        t(data.upgraded ? 'Upgrade succeeded' : 'Upgrade failed'),
       )
     } catch (err) {
       playSound('reject')
-      setMessage(`Request failed: ${err.message}`)
+      setMessage(t('Request failed: {message}', { message: err.message }))
     } finally {
       setBusy(false)
     }
@@ -186,16 +187,16 @@ function Smithy({ templates, player, onPlayerChange, onLeave }) {
             {/* 불씨는 불 위, 표찰보다 아래. 좌표가 창 기준이라 smithy-room의 (0,0)에 놓는다. */}
             <LoopEffects effects={SMITHY_EFFECTS} folder="smithy" left={0} top={0} scale={scale} />
 
-            <h1 className="smithy-sign" style={place(14, 13, 64, 15)}>Smithy</h1>
+            <h1 className="smithy-sign" style={place(14, 13, 64, 15)}>{t('Smithy')}</h1>
             {/* 동전 바로 옆은 판자가 밝아 글자가 묻히므로 269부터 쓴다. 강화에 골드 비용을 붙이기로 이미 정해 뒀다(백로그 2026-09-03). 그때
                 이 자리가 "얼마 남았나"를 보는 곳이 된다. */}
             <span className="smithy-sign smithy-gold" style={place(269, 13, 27, 15)}>{player.gold}</span>
             {/* left는 간판의 가운데다. 폭은 글자가 정한다. */}
             <button type="button" className="sign smithy-craft" style={{ left: 180 * scale, top: 13 * scale }} onClick={() => setCraftOpen(true)}>
-              <SignFace icon="hammer">Craft</SignFace>
+              <SignFace icon="hammer">{t('Craft')}</SignFace>
             </button>
             <button type="button" className="smithy-leave" style={place(306, 13, 40, 18)} onClick={onLeave}>
-              Leave
+              {t('Leave')}
             </button>
 
             {SLOTS.map((slot, i) => {
@@ -214,7 +215,7 @@ function Smithy({ templates, player, onPlayerChange, onLeave }) {
                     <span className="smithy-tag-level" style={place(3, 12, 18, 9)}>+{g.upgradeLevel}</span>
                   )}
                   {/* 이름을 단어마다 한 줄로 쓰는 것은 표찰이 한 줄을 다 못 담아서다. */}
-                  <span className="smithy-words" style={place(23, 3, 37, 17)}>{g ? templateOf(g).name : '—'}</span>
+                  <span className="smithy-words" style={place(23, 3, 37, 17)}>{g ? t(templateOf(g).name) : '—'}</span>
                 </button>
               )
             })}
@@ -245,12 +246,12 @@ function Smithy({ templates, player, onPlayerChange, onLeave }) {
             )}
 
             <span className="smithy-paper" style={place(118, 157, 124, 11)}>
-              {gearTemplate ? gearTemplate.name : 'Empty'}
+              {t(gearTemplate ? gearTemplate.name : 'Empty')}
             </span>
             <span className="smithy-paper smithy-stats" style={place(126, 169, 108, 11)} role="status">
               {message ??
                 (gearTemplate &&
-                  statsOf(gearTemplate, gear.upgradeLevel).map(([name, value]) => <span key={name}>{name} {value}</span>))}
+                  statsOf(gearTemplate, gear.upgradeLevel).map(([name, value]) => <span key={name}>{t(name)} {value}</span>))}
             </span>
 
             {needed.map((m, i) => {
@@ -260,7 +261,7 @@ function Smithy({ templates, player, onPlayerChange, onLeave }) {
               return (
                 <div key={m.id}>
                   <ItemIcon of={stack.name} className="smithy-icon" style={place(21, y + 8, 16, 16)} />
-                  <span className="smithy-words" style={place(43, y + 3, 52, 16)}>{stack.name}</span>
+                  <span className="smithy-words" style={place(43, y + 3, 52, 16)}>{t(stack.name)}</span>
                   {/* 보유/필요. 모자라면 붉다. */}
                   <span className={`smithy-paper${held < m.need ? ' smithy-short' : ''}`} style={place(43, y + 19, 52, 10)}>
                     {held}/{m.need}
@@ -276,7 +277,7 @@ function Smithy({ templates, player, onPlayerChange, onLeave }) {
               />
             )}
             <span className="smithy-meter-text" style={place(272, 119, METER_WIDTH, 8)}>
-              {cost ? `${cost.successRate}%` : gear && 'Max'}
+              {cost ? `${cost.successRate}%` : gear && t('Max')}
             </span>
 
             <button
@@ -286,7 +287,7 @@ function Smithy({ templates, player, onPlayerChange, onLeave }) {
               onClick={handleUpgrade}
               disabled={busy || short || !cost || !gear}
             >
-              Upgrade
+              {t('Upgrade')}
             </button>
             {/* 결과가 오면 버튼이 회색에서 돌아오므로 그때 반짝인다. 성공·실패 모두. 버튼(80×24)보다 3px씩 넓다. */}
             {outcome.count > 0 && <div key={outcome.count} className="smithy-glint" style={place(261, 145, 86, 31)} />}
@@ -298,7 +299,7 @@ function Smithy({ templates, player, onPlayerChange, onLeave }) {
       {craftOpen && (
         <div className="run-result-place craft-place">
           <CraftPanel
-            title="Craft"
+            title={t('Craft')}
             // 요리(결과물이 음식인 레시피)는 거처에서 한다.
             recipes={templates.recipes.filter((r) => !templates.foods.some((f) => f.stackTemplateId === r.craftedStackTemplateId))}
             templates={templates}
