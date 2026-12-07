@@ -2017,6 +2017,32 @@ rules or the server.
 - **Numbers were chosen while building, not tuned by play.** Every constant above is a guess to
   adjust on screen.
 
+### Warning rule, crit and boss sounds (2026-12-07)
+
+**The rule for any new threat** (a boss pattern, an elite ability, an affix):
+
+1. Damage that can be avoided shows a visible signal before it lands.
+2. The player can answer it with what they already have.
+3. A sound is added on top of the picture and is never the only signal.
+
+Unavoidable damage needs no wind-up, so the ranged volley under *Trash mechanics* stays as designed.
+Not adopted: naming a new boss pattern in the start window. The window lists affixes, and Roots,
+which starts at tier 5, is learned by meeting it.
+
+Why: the trigger was a video analysis of Sanabi, where an enemy that broke the player's usual answer,
+under a time limit, was received badly. WoW also ships boss warning sounds with the game since
+Midnight.
+
+- **Crit sound** (`Hit8`): plays on top of the hit sound, so a critical Furious Thrust and a critical
+  Overhead Slam still sound different. Only hits that have a sound get it (auto attack, Brutal Swing,
+  Furious Thrust, Overhead Slam). Bleed and Whirling Slash crits stay silent, which keeps the sound
+  rare. Several crits in one tick play it once.
+- **Boss warnings**: one sound per pattern, at the start of the 2-second wind-up (`Alert` for the
+  charge, `Magic1` for Roots). One shared sound was the alternative; separate ones tell the two apart
+  without looking.
+- **Overhead Slam keeps `Impact`**, picked again over five heavier sounds.
+- All three new files come from the same pack, picked by ear on a local mockup board.
+
 ### The rift effects (2026-12-06)
 
 - **Tilling now plays a cast effect and a lasting one**, so the orange hatching is no longer all there

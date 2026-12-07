@@ -781,6 +781,13 @@ two monsters that turned. Screenshots showed the mark over the enraged rat, the 
 hero, and the flames around the hero. No console errors. Not checked: many orbs at once, a high-density
 display, and the aura stopping on defeat or a clear (the code passes `false` for both).
 
+**Crit and boss warning sounds (2026-12-07).** In `sounds.test.js`, S17–S20: a crit adds `crit` on
+top of the hit sound; bleed and Whirling Slash crits stay silent; several crits in one swing play one
+`crit`; the charge and Roots wind-ups play different warnings. Three deliberate breakages (dropping
+the "hit has a sound" guard, replacing the hit sound instead of layering, one warning for both
+patterns) were each caught. No test covers the name-to-file table in `audio.js`; the author heard
+the crit and warning sounds in the game on the local dev server and accepted them.
+
 ### V. Training room — `createTrainingState`, `meteredReducer`, `stepInHall` (2026-12-05)
 
 | # | Case | Why |
