@@ -1,3 +1,5 @@
+import { t } from './i18n.js'
+
 // 장착한 장비 → 전투 능력치(2026-12-03 J 결정). hall.js처럼 React도 화면도 모르는 순수 함수다. 대장간(표시)과
 // 던전(전투)이 같은 함수를 부른다 — 두 곳이 따로 계산하면 화면에 적힌 숫자와 실제로 싸우는 숫자가 어긋날 수 있다.
 //
@@ -53,5 +55,5 @@ const STAT_LABELS = { maxHp: 'HP', attackPower: 'Attack', crit: 'Crit' }
 
 // 화면에 적는 짧은 글. 'HP +10%'
 export function foodBonusText(food) {
-  return `${STAT_LABELS[food.stat]} +${food.bonusPercent}%`
+  return `${t(STAT_LABELS[food.stat])} +${food.bonusPercent}%`
 }

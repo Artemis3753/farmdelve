@@ -30,6 +30,7 @@ import { FRAME_SIZE } from '../sprites.js'
 import { useScale } from '../useScale.js'
 import { STEP_MS, useWalk } from '../useWalk.js'
 import './hall.css'
+import { t } from '../i18n.js'
 
 // 단수 방. 문마다 단수 하나이고, 열린 문에 걸어 들어가면 시작을 확인한다. 여기서는 서버에 런이 없다 — 시간은
 // 복도의 카운트다운이 끝나고서야 흐른다.
@@ -171,7 +172,7 @@ function DungeonHall({ templates, openTiers, attackPower, heldStacks, lastFoodId
               fontSize: 12 * Math.max(2, Math.floor(scale / 2)),
             }}
           >
-            <SignFace icon="sword" showKey={onLadder}>Training</SignFace>
+            <SignFace icon="sword" showKey={onLadder}>{t('Training')}</SignFace>
           </span>
           {/* 받침대는 발을 칸 바닥에 맞추고 위로 솟는다(주인공과 같다). 앞줄에 있는 것이 앞에 보여야 하므로, 몸이
               받침대 뒤 칸(위)에 서면 받침대를 몸(.avatar, z-index 1) 위로 올린다. 그 밖에는 몸 아래에 깔린다 — 아래
@@ -194,7 +195,7 @@ function DungeonHall({ templates, openTiers, attackPower, heldStacks, lastFoodId
               fontSize: 12 * Math.max(2, Math.floor(scale / 2)),
             }}
           >
-            <SignFace icon="book" showKey={atStand && !talentsOpen}>Talents</SignFace>
+            <SignFace icon="book" showKey={atStand && !talentsOpen}>{t('Talents')}</SignFace>
           </span>
           <FootDust puffs={puffs} onDone={clearPuff} scale={scale} />
           <Avatar player={player} walking={walking} scale={scale} />
@@ -209,7 +210,7 @@ function DungeonHall({ templates, openTiers, attackPower, heldStacks, lastFoodId
 
         {/* 던전의 Abandon run과 같은 오른쪽 위 구석. 단수 방에는 그 버튼이 없어서 자리가 비어 있다. */}
         <button type="button" className="hud-button hall-controls-button" onClick={() => setControlsOpen(true)}>
-          Controls
+          {t('Controls')}
         </button>
 
         {controlsOpen && (

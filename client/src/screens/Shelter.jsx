@@ -7,6 +7,7 @@ import { useScale } from '../useScale.js'
 // 러그 위의 주인공은 홈 화면의 .avatar를 그대로 쓴다(그림자·숨쉬기 박자가 같아야 해서).
 import './home.css'
 import './shelter.css'
+import { t } from '../i18n.js'
 
 // 좌표는 전부 시안의 360×200 창을 기준으로 한 아트 px이다. 방 그림(art/shelter/Room.png)은 그보다 크고, margin은
 // 창의 왼쪽·위로 나간 폭이다.
@@ -53,8 +54,8 @@ function Shelter({ templates, player, onPlayerChange, onLeave }) {
     templates.gear.find((t) => t.gearTemplateId === gear.gearTemplateId)
 
   const label = (gear) => {
-    const t = templateOf(gear)
-    return `${t.name}${gear.upgradeLevel > 0 ? ` +${gear.upgradeLevel}` : ''}`
+    const template = templateOf(gear)
+    return `${t(template.name)}${gear.upgradeLevel > 0 ? ` +${gear.upgradeLevel}` : ''}`
   }
 
   const gearIn = (slot) => player.gear.find((g) => g.gearInstanceId === player.equipped[slot])
@@ -87,7 +88,7 @@ function Shelter({ templates, player, onPlayerChange, onLeave }) {
 
       if (!res.ok) {
         playSound('reject')
-        setMessage(`Rejected: ${data.reason}`)
+        setMessage(t('Rejected: {reason}', { reason: data.reason }))
         return
       }
 
@@ -105,7 +106,7 @@ function Shelter({ templates, player, onPlayerChange, onLeave }) {
       playSound('equip')
     } catch (err) {
       playSound('reject')
-      setMessage(`Request failed: ${err.message}`)
+      setMessage(t('Request failed: {message}', { message: err.message }))
     }
   }
 
@@ -197,7 +198,7 @@ function Shelter({ templates, player, onPlayerChange, onLeave }) {
               const amount = player.stacks.find((s) => s.stackTemplateId === stack?.stackTemplateId)?.amount ?? 0
               const [x, y] = materialCell(i)
               return (
-                <div key={name} className="shelter-material" style={place(x, y, 18, 23)} title={name}>
+                <div key={name} className="shelter-material" style={place(x, y, 18, 23)} title={t(name)}>
                   <ItemIcon of={name} className={amount > 0 ? undefined : 'shelter-dim'} style={place(1, 0, 16, 16)} />
                   <span className={`shelter-count${amount > 0 ? '' : ' shelter-zero'}`} style={place(1, 15, 16, 7)}>
                     {amount}
@@ -224,18 +225,18 @@ function Shelter({ templates, player, onPlayerChange, onLeave }) {
             )}
 
             <button type="button" className="shelter-leave" style={place(67, 172, 40, 18)} onClick={onLeave}>
-              Leave
+              {t('Leave')}
             </button>
 
             {/* Shelter 간판과 창 사이의 빈 벽. left는 간판의 가운데다. */}
             <button type="button" className="sign shelter-cook" style={{ left: 113 * scale, top: 12 * scale }} onClick={() => setCooking(true)}>
-              <SignFace icon="pot">Cook</SignFace>
+              <SignFace icon="pot">{t('Cook')}</SignFace>
             </button>
 
-            <h1 className="shelter-sign" style={place(18, 13, 64, 15)}>Shelter</h1>
+            <h1 className="shelter-sign" style={place(18, 13, 64, 15)}>{t('Shelter')}</h1>
             <span className="shelter-sign" style={place(315, 13, 26, 15)}>{player.gold}</span>
-            <span className="shelter-label" style={place(225, 29, 39, 8)}>Materials</span>
-            <span className="shelter-label" style={place(174, 178, 40, 9)}>Bag</span>
+            <span className="shelter-label" style={place(225, 29, 39, 8)}>{t('Materials')}</span>
+            <span className="shelter-label" style={place(174, 178, 40, 9)}>{t('Bag')}</span>
           </div>
         </div>
       </div>
@@ -244,7 +245,7 @@ function Shelter({ templates, player, onPlayerChange, onLeave }) {
       {cooking && (
         <div className="run-result-place craft-place">
           <CraftPanel
-            title="Cook"
+            title={t('Cook')}
             recipes={templates.recipes.filter((r) => templates.foods.some((f) => f.stackTemplateId === r.craftedStackTemplateId))}
             templates={templates}
             player={player}

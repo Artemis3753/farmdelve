@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { isMuted, setMuted } from '../audio.js'
+import { t } from '../i18n.js'
 
 // 모든 화면의 같은 자리(왼쪽 아래)에 있다. 화면이 바뀌어도 그대로라 App이 아니라 main.jsx가 그린다.
 function MuteButton() {
@@ -14,7 +15,7 @@ function MuteButton() {
   }
 
   return (
-    <button type="button" className="mute-button" aria-label="Sound" aria-pressed={!off} onClick={handleClick}>
+    <button type="button" className="mute-button" aria-label={t('Sound')} aria-pressed={!off} onClick={handleClick}>
       <svg viewBox="0 0 12 12" shapeRendering="crispEdges" aria-hidden="true">
         <path d="M1 4h2v4H1zM3 3h1v6H3zM4 2h1v8H4zM5 1h1v10H5z" />
         {off

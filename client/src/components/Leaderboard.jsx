@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { t } from '../i18n.js'
 
 // 최고 단수 순위(2026-11-27 1단 최단 클리어로 시작, 2026-12-03 높은 단수가 위). 메인 화면과 클리어 화면 두 곳에
 // 같은 컴포넌트를 둔다. 줄마다 그 사람의 최고 단수와 그 단수의 가장 빠른 시간이다.
@@ -48,13 +49,13 @@ function Leaderboard({ title, nickname, onNicknameSaved }) {
         const data = await res.json()
         if (ignore) return
         if (!res.ok) {
-          setLoadError(`Rejected: ${data.reason}`)
+          setLoadError(t('Rejected: {reason}', { reason: data.reason }))
           return
         }
         setBoard(data)
         setLoadError(null)
       } catch (err) {
-        if (!ignore) setLoadError(`Request failed: ${err.message}`)
+        if (!ignore) setLoadError(t('Request failed: {message}', { message: err.message }))
       }
     }
 
@@ -74,7 +75,7 @@ function Leaderboard({ title, nickname, onNicknameSaved }) {
       {title && <h2>{title}</h2>}
 
       {loadError && <p className="hint">{loadError}</p>}
-      {board && board.top.length === 0 && <p className="hint">No clears yet</p>}
+      {board && board.top.length === 0 && <p className="hint">{t('No clears yet')}</p>}
 
       {board && board.top.length > 0 && (
         <ol className="leaderboard-list">
@@ -89,9 +90,9 @@ function Leaderboard({ title, nickname, onNicknameSaved }) {
                   먼저 사라진다. 이름만 줄어들게 해서 (You)는 언제나 보이게 한다 — 색만으로 '나'를 가리지 않는다. */}
               <span className="leaderboard-name">
                 <span className="leaderboard-name-text">{row.name}</span>
-                {row.isYou && <span className="leaderboard-you-tag">(You)</span>}
+                {row.isYou && <span className="leaderboard-you-tag">{t('(You)')}</span>}
               </span>
-              <span className="leaderboard-tier">T{row.bestTier}</span>
+              <span className="leaderboard-tier">{t('T{n}', { n: row.bestTier })}</span>
               <span className="leaderboard-time">{formatClearTime(row.seconds)}</span>
             </li>
           ))}
@@ -102,8 +103,8 @@ function Leaderboard({ title, nickname, onNicknameSaved }) {
         <ol className="leaderboard-list leaderboard-below">
           <li className="leaderboard-you">
             <span className="leaderboard-rank">#{board.you.rank}</span>
-            <span className="leaderboard-name">You</span>
-            <span className="leaderboard-tier">T{board.you.bestTier}</span>
+            <span className="leaderboard-name">{t('You')}</span>
+            <span className="leaderboard-tier">{t('T{n}', { n: board.you.bestTier })}</span>
             <span className="leaderboard-time">{formatClearTime(board.you.seconds)}</span>
           </li>
         </ol>
@@ -145,7 +146,7 @@ function NicknameForm({ nickname, onSaved }) {
       const data = await res.json()
 
       if (!res.ok) {
-        setError(NICKNAME_ERRORS[data.reason] ?? `Rejected: ${data.reason}`)
+        setError(NICKNAME_ERRORS[data.reason] ? t(NICKNAME_ERRORS[data.reason]) : t('Rejected: {reason}', { reason: data.reason }))
         return
       }
 
@@ -154,7 +155,7 @@ function NicknameForm({ nickname, onSaved }) {
       setDraft(data.nickname)
       onSaved(data.nickname)
     } catch (err) {
-      setError(`Request failed: ${err.message}`)
+      setError(t('Request failed: {message}', { message: err.message }))
     } finally {
       setSaving(false)
     }
@@ -167,11 +168,11 @@ function NicknameForm({ nickname, onSaved }) {
         value={draft}
         onChange={(event) => setDraft(event.target.value)}
         maxLength={16}
-        placeholder="Name"
-        aria-label="Name"
+        placeholder={t('Name')}
+        aria-label={t('Name')}
       />
       {/* 지금 이름과 같으면 보낼 것이 없다. 공백만 다른 경우는 서버에 맡긴다. */}
-      <button type="submit" disabled={saving || draft === (nickname ?? '')}>Save</button>
+      <button type="submit" disabled={saving || draft === (nickname ?? '')}>{t('Save')}</button>
       {error && <span className="overtime">{error}</span>}
     </form>
   )

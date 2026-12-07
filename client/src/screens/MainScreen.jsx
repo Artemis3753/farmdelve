@@ -19,6 +19,7 @@ import {
   VILLAGE_WIDTH,
 } from '../village.js'
 import './home.css'
+import { t } from '../i18n.js'
 
 // 메인 화면. 손그림의 18×10 격자를 걸어 다니고, 문 칸에 서면 그 건물로 들어간다. 마을 그림
 // (art/Village.png)은 배경 한 장이고 어디가 벽인지는 village.js의 표가 정한다.
@@ -144,7 +145,7 @@ function MainScreen({ lastDoor, onEnter }) {
               '--scale': labelSize / 12,
             }}
           >
-            <SignFace icon="trophy" showKey={canOpenBoard}>Leaderboard</SignFace>
+            <SignFace icon="trophy" showKey={canOpenBoard}>{t('Leaderboard')}</SignFace>
           </span>
 
           {boardOpen && (

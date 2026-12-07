@@ -10,6 +10,7 @@ import Dungeon from './screens/Dungeon.jsx'
 import DungeonHall from './screens/DungeonHall.jsx'
 import { applyFood, gearStats } from './stats.js'
 import { mergeStack } from './stacks.js'
+import { t } from './i18n.js'
 
 // 내 플레이어 상태를 받는다. 처음 온 방문자이거나 쿠키가 만료됐으면(서버가 30일
 // 안 온 게스트를 지운 경우) 서버가 401 guest_not_found로 답한다. 그때 게스트를 하나
@@ -112,8 +113,8 @@ function App() {
     playMusic(screen)
   }, [screen])
 
-  if (error) return <div className="screen"><p>Could not load: {error}</p></div>
-  if (!templates || !player) return <div className="screen"><p>Loading...</p></div>
+  if (error) return <div className="screen"><p>{t('Could not load: {error}', { error })}</p></div>
+  if (!templates || !player) return <div className="screen"><p>{t('Loading...')}</p></div>
 
   // 화면을 바꾸는 유일한 길. 구멍이 닫힌 뒤에 화면을 바꾸고, 새 화면에서 다시 연다.
   //
@@ -168,9 +169,9 @@ function App() {
         setPlayer((prev) => ({ ...prev, stacks: data.stacks.reduce(mergeStack, prev.stacks) }))
         return data
       }
-      setEnterError(`Rejected: ${data.reason}`)
+      setEnterError(t('Rejected: {reason}', { reason: data.reason }))
     } catch (err) {
-      setEnterError(`Request failed: ${err.message}`)
+      setEnterError(t('Request failed: {message}', { message: err.message }))
     }
 
     playSound('reject')

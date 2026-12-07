@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { playSound } from '../audio.js'
+import { t } from '../i18n.js'
 import { mergeStack } from '../stacks.js'
 import { foodBonusText } from '../stats.js'
 import ItemIcon from './ItemIcon.jsx'
@@ -42,7 +43,7 @@ function CraftPanel({ title, recipes, templates, player, onPlayerChange, onClose
 
       if (!res.ok) {
         playSound('reject')
-        setMessage(`Rejected: ${data.reason}`)
+        setMessage(t('Rejected: {reason}', { reason: data.reason }))
         return
       }
 
@@ -53,10 +54,10 @@ function CraftPanel({ title, recipes, templates, player, onPlayerChange, onClose
         stacks: data.stacks.reduce(mergeStack, prev.stacks),
       }))
       playSound('equip')
-      setMessage('Crafted')
+      setMessage(t('Crafted'))
     } catch (err) {
       playSound('reject')
-      setMessage(`Request failed: ${err.message}`)
+      setMessage(t('Request failed: {message}', { message: err.message }))
     } finally {
       setBusy(false)
     }
@@ -78,14 +79,14 @@ function CraftPanel({ title, recipes, templates, player, onPlayerChange, onClose
           return (
             <li key={recipe.recipeId} className="craft-recipe">
               <ItemIcon of={ingredient} className="craft-icon" />
-              <span className={CREST_COLORS[ingredient]}>{ingredient}</span>
+              <span className={CREST_COLORS[ingredient]}>{t(ingredient)}</span>
               {/* 보유/필요. 대장간의 재료 칸과 같은 표기다. */}
               <span className={short ? 'craft-short' : undefined}>
                 {held}/{recipe.ingredientAmount}
               </span>
               <span>→</span>
               <ItemIcon of={crafted} className="craft-icon" />
-              <span className={color ?? CREST_COLORS[crafted]}>{crafted}</span>
+              <span className={color ?? CREST_COLORS[crafted]}>{t(crafted)}</span>
               {/* 정제 줄에는 적을 효과가 없지만, 격자의 열을 지키려고 칸은 남긴다. */}
               <span className={color}>{food && foodBonusText(food)}</span>
               <span className="craft-owned">×{heldOf(recipe.craftedStackTemplateId)}</span>
@@ -95,14 +96,14 @@ function CraftPanel({ title, recipes, templates, player, onPlayerChange, onClose
                 onClick={() => handleCraft(recipe.recipeId)}
                 disabled={busy || short}
               >
-                Craft
+                {t('Craft')}
               </button>
             </li>
           )
         })}
       </ul>
       <p className="craft-message" role="status">{message}</p>
-      <button type="button" className="hud-button" onClick={onClose} autoFocus>Close</button>
+      <button type="button" className="hud-button" onClick={onClose} autoFocus>{t('Close')}</button>
     </section>
   )
 }
