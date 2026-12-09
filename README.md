@@ -16,6 +16,38 @@ for Korean on-screen text; the signs on the buildings stay in English.
 <img width="720" height="354" alt="2-upgrade" src="https://github.com/user-attachments/assets/1741f8ef-ba9d-4a4d-a6b8-3a1f67b03e86" />
 <img width="720" height="354" alt="3-boss" src="https://github.com/user-attachments/assets/5ab48f2d-e067-4040-8fd6-36dc939bd19c" />
 
+## 📸 Screenshots
+
+<table>
+  <tr>
+    <td align="center"><img src="docs/images/village.png" alt="The village, with the greenhouse, smithy, shelter and dungeon door" width="480"><br><sub>Village</sub></td>
+    <td align="center"><img src="docs/images/greenhouse.png" alt="The greenhouse with every plot ripe" width="480"><br><sub>Greenhouse</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/dungeon.png" alt="A tier 1 dungeon fight with the damage meter" width="480"><br><sub>Dungeon, tier 1</sub></td>
+    <td align="center"><img src="docs/images/smithy.png" alt="The smithy upgrade window" width="480"><br><sub>Smithy</sub></td>
+  </tr>
+</table>
+
+## 🧰 Tech at a glance
+
+- **Client** — React + Vite in plain JavaScript. Combat is a reducer with no
+  clock of its own, and critical hits roll from a seed held in its state, so
+  the same seed and inputs replay the same fight
+- **Server** — Express in TypeScript under `strict`. One service file per
+  feature, and none of them touches `req` or `res`
+- **Database** — PostgreSQL 17, 16 tables, no migration tool
+- **Live village** — a WebSocket on the same HTTP server; who is in the
+  village lives in memory
+- **Guests** — a cookie gives each browser its own save, and one IP address
+  can create five guests an hour
+- **CI** — GitHub Actions builds, lints, type-checks and tests every pull
+  request, and a ruleset on `main` accepts changes only once all jobs pass
+- **Deploy** — one EC2 instance behind CloudFront HTTPS, running the same
+  `compose.yaml` as local development with the image CI published to GHCR
+
+The details are under [Architecture](#-architecture).
+
 ## 🎬 Devlog #2 (December 2026)
 
 A minute and a half on what changed since #1: the four things it listed as
@@ -35,16 +67,25 @@ editing.
 
 https://github.com/user-attachments/assets/d5f36c69-26d4-486b-a2f6-7fe2a6e8eaa1
 
-## 🚧 Status
+## 🎮 Features
 
 Playable end to end, from the screen to the database:
 
 - **Farming** — plant a crop, wait for it to grow, harvest produce and gold
 - **Gear upgrading** — spend materials on a `+1` roll that can fail
+- **Crafting and cooking** — the smithy refines Ironroot into the upgrade
+  material, and the shelter turns the other crops into food for one dungeon run
+- **Dungeon** — real-time combat in the browser across ten tiers, with a timed
+  run the server opens and a boss at the end
+- **Leaderboard** — ranked by the highest tier cleared in time, then by the
+  fastest time at it
 - **Inventory and equipping**
 - **Guest players** — every browser gets its own save without signing up
 - **Shared village** — other players on the main screen are shown live, with
   their names
+
+<details>
+<summary>The rules in detail</summary>
 
 The smithy's Craft window refines Ironroot into the upgrade material. The
 shelter's Cook window turns the other three crops into food that boosts max
@@ -83,6 +124,8 @@ the server.
 A leaderboard on the main screen and the clear screen ranks players by their
 highest tier cleared in time, then by the fastest time at it. A nickname can be
 set on the clear screen.
+
+</details>
 
 ## 🏃 Running it locally
 
@@ -132,6 +175,32 @@ npm run dev
 ```
 
 Then open http://localhost:5173.
+
+### Tests
+
+```bash
+cd client
+npm run lint
+npm test
+
+cd server
+npm run typecheck
+npm test
+```
+
+The server tests run against a real PostgreSQL, not a mock, and use a
+separate database. `server/vitest.config.js` points them at
+`postgresql://localhost/farmdelve_test`, connecting as your OS user, and
+ignores `.env`, so a development database address cannot leak in. Create it
+once with the schema and seed:
+
+```bash
+createdb farmdelve_test
+psql -v ON_ERROR_STOP=1 farmdelve_test -f server/db/schema.sql -f server/db/seed.sql
+```
+
+Test files run one at a time because they share that database. CI runs both
+sets, after a build.
 
 ## 🧱 Architecture
 
