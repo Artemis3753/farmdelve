@@ -1,6 +1,7 @@
 # Deployment
 
-How the public demo at https://d3vo9j7lhnrych.cloudfront.net runs, how to
+How the public demo at https://farmdelve.fyi runs (it redirects to
+https://d3vo9j7lhnrych.cloudfront.net, see [Domain](#domain)), how to
 build it again from nothing, and how to take it down without leaving
 anything that bills.
 
@@ -29,9 +30,9 @@ GitHub Actions fd-image ──push──▶ GHCR ──pull──▶ EC2
 - **The server never builds.** A `t4g.micro` has 1 GiB of memory, so CI
   builds the arm64 image on an arm runner and the server only pulls it. The
   package on GHCR is public, so pulling needs no login.
-- **CloudFront provides HTTPS** on its own domain, so no domain name or
-  certificate had to be bought. The guest cookie is `Secure` in production
-  and would not be sent over plain HTTP.
+- **CloudFront provides HTTPS** on its own domain, so no certificate had to
+  be bought for it. The guest cookie is `Secure` in production and would not
+  be sent over plain HTTP.
 
 ## Settings
 
@@ -96,6 +97,41 @@ and none of its answers may be cached. The default behavior caches the
 built client, but Express sends `Cache-Control: public, max-age=0`, so
 CloudFront keeps a file only for the policy's one-second minimum. Measured:
 only a request repeated within that second comes back as a `Hit`.
+
+### Domain
+
+`farmdelve.fyi` is registered at Cloudflare Registrar (2026-12-09, paid
+through 2027-12-09) and does not point at AWS. Cloudflare answers for it and
+sends the visitor on to the CloudFront address.
+
+| Setting | Value |
+|---|---|
+| DNS | two proxied `A` records, `farmdelve.fyi` and `www`, both `192.0.2.1` |
+| Redirect rule | both hosts → `https://d3vo9j7lhnrych.cloudfront.net` plus the original path, query string kept, status **302** |
+
+`192.0.2.1` is a reserved documentation address. It is only there because a
+redirect rule runs on proxied records; no request ever reaches it. The status
+is 302 so that browsers do not cache the redirect for good.
+
+**Why a redirect and not a custom domain on CloudFront:** that needs a
+certificate from AWS Certificate Manager, and CloudFront only accepts one made
+in us-east-1. This account is on the AWS Free plan, and opening the ACM page
+for that region shows *Region United States (N. Virginia) unavailable ... To
+access other commercial AWS Regions, upgrade your plan first*. The upgrade
+cannot be undone, so it is not done.
+
+**Limit:** the address bar shows the `cloudfront.net` address after the
+redirect. Only the address people type or click is `farmdelve.fyi`.
+
+Checked on 2026-12-09 with `curl`, resolving the name by hand because the
+domain was minutes old: `https://farmdelve.fyi/` and
+`https://www.farmdelve.fyi/foo?x=1` answer `302` to the CloudFront address
+(path and query kept), and following it ends in `200`.
+
+To make the domain serve the app directly after an upgrade: request the
+certificate in us-east-1, add `farmdelve.fyi` as an alternate domain name on
+the distribution, point the DNS record at the distribution, then delete the
+redirect rule and the two placeholder records.
 
 ### Guest cleanup (cron)
 
@@ -183,16 +219,20 @@ docker compose exec -T db psql -U farmdelve -d farmdelve < server/db/update-cres
 
 Not run yet. In this order:
 
-1. **CloudFront** — disable the distribution, wait until it shows as
+1. **Cloudflare** — delete the redirect rule and the two `A` records, so the
+   domain does not send visitors to an address that no longer exists.
+2. **CloudFront** — disable the distribution, wait until it shows as
    deployed, then delete it. A distribution cannot be deleted while enabled.
-2. **EC2** — terminate the instance. Its 20 GB disk goes with it: the
+3. **EC2** — terminate the instance. Its 20 GB disk goes with it: the
    instance's Storage tab shows *Delete on termination* as `Yes`, checked
    2026-11-25. The guest saves on that disk go with it too.
-3. **Elastic IP** — release it. Terminating the instance only detaches it,
+4. **Elastic IP** — release it. Terminating the instance only detaches it,
    and a public IPv4 address is billed by the hour whether or not it is
    attached to anything.
-4. **Security group** — delete it; it cannot be deleted while an instance
+5. **Security group** — delete it; it cannot be deleted while an instance
    still uses it.
 
 Optional: the GHCR package and the billing budget cost nothing and can stay.
+The domain registration is separate from all of this and runs until its
+expiry date.
 Afterwards, check EC2 → Elastic IPs and EC2 → Volumes in Sydney are empty.
