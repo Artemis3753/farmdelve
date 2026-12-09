@@ -330,6 +330,9 @@ function, `create_player()`, that the seed uses for its development player.
   in the village affects a save.
 - **Only English profanity is filtered in nicknames.** Korean names are
   allowed, and a Korean swear word gets through.
+- **Most code comments outside the core files are in Korean.** The server
+  services, `schema.sql`, the combat rules and the `Dockerfile` are in
+  English; the rest was written while learning and not rewritten.
 
 ## 🎯 Planned
 

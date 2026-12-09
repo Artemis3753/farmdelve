@@ -26,3 +26,13 @@ the rules.
 
 **Why:** sentence-style instructions on screen are one of the clearest signs that a
 web game was written by an AI, and they go stale every time a rule changes.
+
+## Code comments
+
+Comments in the core files are in English: `server/services/*.ts`,
+`server/db/schema.sql`, `client/src/combat/rules.js` and the `Dockerfile`. Keep
+them short and say why, not what. Other files may still carry Korean comments;
+write new comments in a file in that file's language.
+
+**Why:** a reviewer opens these files first, and a file that mixes two languages
+reads as unfinished.
