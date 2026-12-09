@@ -12,11 +12,15 @@ own save without signing up, and crops grow ten times faster than their
 design times so a harvest comes within minutes. Add `?lang=ko` to the address
 for Korean on-screen text; the signs on the buildings stay in English.
 
-<img width="720" height="354" alt="1-harvest" src="https://github.com/user-attachments/assets/5a7719c7-7165-47e1-b80f-6904b697e060" />
-<img width="720" height="354" alt="2-upgrade" src="https://github.com/user-attachments/assets/1741f8ef-ba9d-4a4d-a6b8-3a1f67b03e86" />
-<img width="720" height="354" alt="3-boss" src="https://github.com/user-attachments/assets/5ab48f2d-e067-4040-8fd6-36dc939bd19c" />
-
 ## 📸 Screenshots
+
+<table>
+  <tr>
+    <td align="center"><img src="https://github.com/user-attachments/assets/5a7719c7-7165-47e1-b80f-6904b697e060" alt="Harvesting a crop" width="280"><br><sub>Harvest</sub></td>
+    <td align="center"><img src="https://github.com/user-attachments/assets/1741f8ef-ba9d-4a4d-a6b8-3a1f67b03e86" alt="Upgrading gear at the smithy" width="280"><br><sub>Upgrade</sub></td>
+    <td align="center"><img src="https://github.com/user-attachments/assets/5ab48f2d-e067-4040-8fd6-36dc939bd19c" alt="Fighting the boss" width="280"><br><sub>Boss</sub></td>
+  </tr>
+</table>
 
 <table>
   <tr>
