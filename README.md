@@ -9,7 +9,8 @@ around the village.
 
 **Play it:** https://d3vo9j7lhnrych.cloudfront.net — each browser gets its
 own save without signing up, and crops grow ten times faster than their
-design times so a harvest comes within minutes.
+design times so a harvest comes within minutes. Add `?lang=ko` to the address
+for Korean on-screen text; the signs on the buildings stay in English.
 
 <img width="720" height="354" alt="1-harvest" src="https://github.com/user-attachments/assets/5a7719c7-7165-47e1-b80f-6904b697e060" />
 <img width="720" height="354" alt="2-upgrade" src="https://github.com/user-attachments/assets/1741f8ef-ba9d-4a4d-a6b8-3a1f67b03e86" />
@@ -36,7 +37,7 @@ https://github.com/user-attachments/assets/d5f36c69-26d4-486b-a2f6-7fe2a6e8eaa1
 
 ## 🚧 Status
 
-In development. Working end to end, from the screen to the database:
+Playable end to end, from the screen to the database:
 
 - **Farming** — plant a crop, wait for it to grow, harvest produce and gold
 - **Gear upgrading** — spend materials on a `+1` roll that can fail
@@ -55,14 +56,17 @@ tile at a time, monster packs aggro and chase, both sides auto-attack, and
 four skills share a global cooldown: two build Rage, two spend it, and one of
 the spenders leaves a bleed. Two more are cooldowns off the global cooldown:
 one raises all damage, the other marks a patch of ground where enemies take
-more. A damage meter breaks the damage down by skill.
+more. A damage meter breaks the damage down by skill. Hits have some weight: a
+monster slides back when struck, and a critical hit shakes the corridor and
+freezes the picture for a moment.
 
 The dungeon's door leads to a room with a door for each of ten tiers. Doors
 open up to two tiers above your best in-time clear. Monsters gain 8% health and
 damage per tier up to tier 4 and 12% from tier 5, so the early tiers can be
-cleared on skill alone and the later ones need upgraded gear. From tier 5 they
-enrage at low health, and from tier 9 each
-death also leaves a stacking damage-over-time on the player. A start is
+cleared on skill alone and the later ones need upgraded gear. Two affixes,
+named after retired World of Warcraft Mythic+ ones, come in by band: from tier 5
+Raging makes a monster hit for double at low health, and from tier 9 Bursting
+leaves a stacking damage-over-time on the player each time a monster dies. A start is
 confirmed at the door, and after a three-second count behind a fence the server
 opens a run and a panel counts down the time limit (five to seven minutes by
 tier) and the kills. The last pack's death brings out a boss with a charge
