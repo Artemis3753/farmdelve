@@ -2882,6 +2882,11 @@ Table list is settled — see `data-model.md`. What is left:
   off `highest_tier_cleared`. It starts earning its place the day drops
   carry different base levels — and with no migrations, `gear_template` can
   take the column back for the cost of one line.
+- **English comments outside the core files** (2026-12-09). Only the files a
+  reviewer is most likely to open were rewritten (see §5). The rest stay in
+  Korean: most of the client, the server entry files and the SQL scripts
+  would cost several times as much again, and the reasoning in them is not
+  what an interviewer reads first. README Known limitations says so.
 
 ---
 
@@ -2963,14 +2968,15 @@ nine more tiers would mostly be numbers. Everything cut is listed in §4.
       JSX, and the cost of finding them all only grows with the screen
       count. Code comments are a separate question — see below.
 
-- [ ] **Code comments rewritten in English** — added 2026-09-07. Comments
-      are written in Korean while building, because they double as the
-      author's own notes on a first real pass through this stack. But the
-      reasoning they carry is the most valuable thing in this repository,
-      and the people it is written for cannot read Korean. Left to the end
-      rather than done as we go: the comments are still teaching material
-      while the code is being written, and the code is still moving.
+- [x] **Core code comments rewritten in English** — added 2026-09-07,
+      narrowed to 14 files and done 2026-12-09: `server/services/*.ts`,
+      `server/db/schema.sql`, `client/src/combat/rules.js` and the
+      `Dockerfile`. Comments were written in Korean while building, because
+      they double as the author's own notes on a first real pass through
+      this stack. But the reasoning they carry is the most valuable thing in
+      this repository, and the people it is written for cannot read Korean.
       **Not a translation.** What survives is why a choice was made, what
-      was rejected, and what constraint it leaves behind. Explanations of
-      what a language feature does come out — they were for the author, and
-      the reader already knows.
+      was rejected, and what constraint it leaves behind; history and
+      explanations of language features came out. Checked by comparing the
+      parsed code of each file before and after, so only comments changed.
+      The remaining files stay in Korean — see §4.

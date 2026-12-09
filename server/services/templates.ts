@@ -1,35 +1,23 @@
-// 밸런스 패치 때만 바뀌는 정적 데이터. 클라이언트가 앱을 열 때 한 번 받아
-// 들고 있으면, 그 뒤로는 서버가 id만 보내도 이름과 아이콘을 스스로 붙일 수 있다.
+// Static data that changes only on a balance patch. The client fetches it once
+// and holds it, so later responses carry only ids (e.g.
+// { stackTemplateId: 4, amount: 39 }) and the client attaches names and icons.
 //
-// 강화 응답이 { stackTemplateId: 4, amount: 39 }로 끝나는 이유가 이것이다 —
-// 같은 이름을 모든 응답에 반복해 싣지 않으려고 여기로 몰아뒀다.
-//
-// SQL의 snake_case를 JS의 camelCase로 바꾸는 일은 별칭이 한다. 행이 수십 개라
-// upgrade.js처럼 구조 분해로 하나씩 갈아끼우는 방식이 통하지 않는다.
+// snake_case to camelCase is done by column aliases; with this many columns,
+// destructuring one by one as upgrade.ts does would not scale.
 
 import pool from '../db/pool.js';
 import { TIME_SCALE } from '../config.js';
 
-// 반환 타입은 equip과 같은 이유로 적지 않는다(2026-11-22 결정).
-//
-// 이 함수는 행을 꺼내 쓰지 않고 그대로 넘기기만 해서, 제네릭이 없어도 이 파일
-// 안에서는 잡을 실수가 없다. 그래도 붙이는 이유: 제네릭이 없으면 반환값이 통째로
-// any라 이 값을 받는 쪽(index.js, 나중의 테스트)도 검사를 못 받는다. 다른
-// 서비스들과 "모든 쿼리에 모양을 적는다"는 규칙을 하나로 맞추는 것도 있다.
-//
-// 타입의 근거는 schema.sql이다. 숫자 열은 전부 INTEGER, 글자 열은 TEXT라
-// number와 string이고(is_boss만 boolean), INTERVAL 두 개는 아래에서 ::float8로 바꿔 받아 number다.
-// NULL을 허용하는 열이 하나도 없어서 | null도 없다.
+// Rows are only passed through, but the generics are kept so the return value is
+// not `any` for callers and every query declares its shape. Types follow
+// schema.sql: INTEGER → number, TEXT → string, the two INTERVALs → number via
+// ::float8, and no column is nullable.
 export async function getTemplates() {
-  // 아홉 쿼리는 서로의 결과를 쓰지 않으므로 기다릴 이유가 없다. Promise.all이
-  // 전부 한꺼번에 띄우고 마지막 하나가 끝날 때 배열로 돌려준다.
-  //
-  // 읽기뿐이라 pool.connect()가 아니라 pool.query()를 쓴다. 쿼리들이 서로 다른
-  // 연결로 나가도 상관없다 — 트랜잭션이 아니기 때문이다. 강화 쪽이 연결을 직접
-  // 빌렸던 건 BEGIN과 COMMIT이 같은 연결에 있어야 해서였다.
+  // The nine queries are independent, so Promise.all runs them together. They
+  // only read, so pool.query() is fine: there is no transaction to keep on one
+  // connection.
   const [stacks, gear, upgrades, crops, recipes, monsters, packs, tiers, foods] = await Promise.all([
-    // 별칭에 큰따옴표가 없으면 PostgreSQL이 식별자를 소문자로 눕혀서
-    // maxStack이 아니라 maxstack으로 나온다.
+    // The alias needs double quotes or PostgreSQL folds it to lowercase.
     pool.query<{ stackTemplateId: number; name: string; maxStack: number }>(
       `SELECT stack_template_id AS "stackTemplateId", name,
               max_stack AS "maxStack"
@@ -37,7 +25,7 @@ export async function getTemplates() {
         ORDER BY stack_template_id`,
     ),
 
-    // slot과 rarity를 목록 타입이 아니라 string으로 두는 건 equip과 같은 이유다.
+    // slot and rarity are string, not unions, for the same reason as in equip.
     pool.query<{
       gearTemplateId: number;
       name: string;
@@ -57,8 +45,8 @@ export async function getTemplates() {
         ORDER BY gear_template_id`,
     ),
 
-    // 비용표 열 행을 통째로 보낸다. 클라이언트가 "다음 단계는 얼마"를 그릴 때
-    // 서버에 다시 묻지 않게 하려는 것이고, 열 행이면 그래도 될 만큼 작다.
+    // The whole cost table (ten rows) goes out so the client need not ask again
+    // to draw "the next level costs this much".
     pool.query<{
       upgradeLevel: number;
       successRate: number;
@@ -77,13 +65,10 @@ export async function getTemplates() {
         ORDER BY upgrade_level`,
     ),
 
-    // growth_time은 INTERVAL이라 그대로 실으면 { minutes: 5 } 같은 객체가 나간다.
-    // 화면은 진행률을 계산해야 하므로 숫자가 낫고, EXTRACT(EPOCH FROM ...)이
-    // INTERVAL을 초로 편다.
-    //
-    // TIME_SCALE로 나눈 뒤의 값을 보낸다. 클라이언트가 배속이라는 개념을 몰라도
-    // 되고, 배속이 개발용 손잡이라는 사실이 서버 안에 남는다. 나눗셈이 두 곳에
-    // 생기지 않는 것도 이유다 — 성장 판정도 서버가 나눠서 한다.
+    // An INTERVAL would go out as an object like { minutes: 5 }, so it is sent as
+    // seconds. It is already divided by TIME_SCALE: the client need not know
+    // about the dev knob, and the division stays in one place (the server's
+    // growth check divides too).
     pool.query<{
       cropTemplateId: number;
       seedStackTemplateId: number;
@@ -97,9 +82,7 @@ export async function getTemplates() {
               crop_stack_template_id AS "cropStackTemplateId",
               crop_amount            AS "cropAmount",
               harvest_gold           AS "harvestGold",
-              -- ::float8 이 없으면 numeric이 되고, pg 드라이버는 numeric을
-              -- 정밀도 손실을 피하려고 문자열로 준다. 초 단위 몇백 자리 값에는
-              -- 그 걱정이 없으므로 JS 숫자로 받는 편이 화면에서 쓰기 좋다.
+              -- ::float8 because pg returns numeric as a string.
               EXTRACT(EPOCH FROM growth_time / $1)::float8 AS "growthSeconds"
          FROM crop_template
         ORDER BY crop_template_id`,
@@ -122,11 +105,10 @@ export async function getTemplates() {
         ORDER BY recipe_id`,
     ),
 
-    // 몬스터 정의는 티어1 값 그대로 보낸다. 티어 배율(1~4단 8%, 5단부터 12% — combat/rules.js tierScale)은 전투를 돌리는
-    // 클라이언트가 곱한다 — 여기서 곱하면 티어를 알아야 해서 "모두에게 같은 답"이
-    // 깨진다(2026-09-30).
-    //
-    // 공격 간격은 작물의 growthSeconds와 같은 이유로 초 단위 숫자로 편다.
+    // Tier 1 values. The client that runs the combat applies the tier multiplier
+    // (tierScale in combat/rules.js); applying it here would need the tier and
+    // break "the same answer for everyone". The attack interval is in seconds,
+    // like growthSeconds.
     pool.query<{
       monsterTemplateId: number;
       name: string;
@@ -144,8 +126,8 @@ export async function getTemplates() {
         ORDER BY monster_template_id`,
     ),
 
-    // 팩 구성은 표 모양 그대로 한 행씩 보낸다. 팩별로 묶는 일은 클라이언트가 한다 —
-    // 위의 다섯 목록도 전부 평평한 행이라, 이것만 중첩 객체로 보내면 규칙이 둘이 된다.
+    // Flat rows in the table's shape; grouping by pack is the client's job, like
+    // the other flat lists.
     pool.query<{
       dungeonTemplateId: number;
       packNumber: number;
@@ -160,8 +142,8 @@ export async function getTemplates() {
         ORDER BY dungeon_template_id, pack_number, monster_template_id`,
     ),
 
-    // 던전 시작 창이 런을 열기 전에 보여 주는 값. 제한 시간은 enter 응답에도 있지만, 그 요청을 보내는 순간 런이
-    // 시작되므로 미리 물어볼 수 없다.
+    // What the start window shows before a run opens. The time limit is also in
+    // the enter response, but that request starts the run.
     pool.query<{
       tier: number;
       timeLimitSeconds: number;
@@ -178,7 +160,7 @@ export async function getTemplates() {
         ORDER BY tier`,
     ),
 
-    // 음식이 무엇을 올리는지. 시작 창의 목록이 읽고, 능력치에 얹는 것도 클라이언트다(client/src/stats.js).
+    // What each food raises; the client applies it (client/src/stats.js).
     pool.query<{
       stackTemplateId: number;
       stat: string;
