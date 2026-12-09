@@ -7,7 +7,7 @@ refine them into upgrade materials, push your gear to `+1`, `+2`, … and take
 it into a timed dungeon run. You fight alone, and see other players walking
 around the village.
 
-**Play it:** https://d3vo9j7lhnrych.cloudfront.net — each browser gets its
+**Play it:** https://farmdelve.fyi — each browser gets its
 own save without signing up, and crops grow ten times faster than their
 design times so a harvest comes within minutes. Add `?lang=ko` to the address
 for Korean on-screen text; the signs on the buildings stay in English.
