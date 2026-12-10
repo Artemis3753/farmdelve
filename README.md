@@ -97,7 +97,7 @@ health, attack power or crit chance for one dungeon run. Upgraded gear raises
 the attack, health, armor and crit chance the hero fights with.
 
 The dungeon screen runs combat in the browser. Arrow keys or WASD move one
-tile at a time, monster packs aggro and chase, both sides auto-attack, and
+tile at a time, Esc opens the run menu, monster packs aggro and chase, both sides auto-attack, and
 four skills share a global cooldown: two build Rage, two spend it, and one of
 the spenders leaves a bleed. Two more are cooldowns off the global cooldown:
 one raises all damage, the other marks a patch of ground where enemies take

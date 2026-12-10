@@ -186,7 +186,7 @@ function App() {
     return data !== null
   }
 
-  // Try again과 Run again. run과 attempt는 반드시 한 번에 바꾼다 — 새 run이 깬 판의 화면에 먼저 끼워지면 그
+  // 결과창의 Try again과 Run again. run과 attempt는 반드시 한 번에 바꾼다 — 새 run이 깬 판의 화면에 먼저 끼워지면 그
   // 화면이 "깬 판"이라 새 런의 클리어를 서버에 알려 버린다.
   async function handleRetry(nextFoodId) {
     const data = await openRun(nextFoodId)
@@ -194,6 +194,14 @@ function App() {
     // 음식도 run·attempt와 같이 바꾼다. 새 판은 뜰 때 능력치를 한 번 읽는다.
     setFoodId(nextFoodId)
     setRun(data)
+    setAttempt((n) => n + 1)
+  }
+
+  // Esc 창의 Try again. 하던 런을 버리고 울타리 뒤에서 카운트다운부터 다시 한다. 서버의 런은 여기서 닫지 않는다 —
+  // 카운트다운이 끝나 새 런을 열 때 서버가 열려 있던 런을 failed로 닫는다.
+  function handleRestart(nextFoodId) {
+    setFoodId(nextFoodId)
+    setRun(null)
     setAttempt((n) => n + 1)
   }
 
@@ -299,6 +307,7 @@ function App() {
           onBack={() => go('hall')}
           onLeave={goHome}
           onRetry={handleRetry}
+          onRestart={handleRestart}
         />
       )
     }

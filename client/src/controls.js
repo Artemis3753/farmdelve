@@ -8,6 +8,7 @@ export const CONTROLS = [
   ['Target', 'Tab / Click'],
   ['Skills', '1 2 3 4 Q E'],
   ['Interact', 'E'],
+  ['Menu', 'Esc'],
   ['Reset', 'R (Training)'],
 ]
 

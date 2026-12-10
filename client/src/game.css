@@ -507,6 +507,11 @@
   font-size: 24px;
 }
 
+/* Esc 창은 버튼을 한 줄에 하나씩 같은 폭으로 세운다. */
+.run-menu .hud-button {
+  align-self: stretch;
+}
+
 .run-result .hud-button {
   font-size: 24px;
   padding: 4px 16px;
