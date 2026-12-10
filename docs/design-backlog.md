@@ -2648,6 +2648,20 @@ this lives in client memory, and only the shape had to be settled early.
   right answer.
 - Full list lives in `spec-note.txt`.
 
+### Seed jackpot (2026-12-10)
+
+A jackpot did not read as one: the harvest strip drew over the sparkles, and 3 seeds changed little
+besides the text color.
+
+- **The chance of 3 or more seeds went from 5% to 10%** (the author's choice). The second roll
+  is now 10%, so the odds are 72 / 18 / 8 / 2 for 1 to 4 seeds, 1.4 on average.
+- **The odds are shown beside the field.** The server computes them from the same rolls it
+  harvests with and sends them in `/api/templates`, so the sign cannot fall behind a change.
+- **2, 3 and 4 seeds each have a sound.** 2 seeds shows ×2 over the cell; 3 and 4 add a banner, a
+  flash and a short shake. Reduced motion keeps the banner and drops the movement.
+- The sparkles and ×n are drawn after the harvest strips, and the banner has its own state so the
+  next harvest does not cut it off.
+
 ---
 
 ## 2. Open questions

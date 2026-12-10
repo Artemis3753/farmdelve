@@ -100,6 +100,31 @@ export async function plantSeed(playerId: number, plotNumber: number, cropTempla
   }
 }
 
+// Independent rolls on top of one guaranteed seed. Exclusive branches could give
+// the same expected value but never 4, and 4 is the rare jackpot.
+const SEED_ROLLS = [
+  { chance: 0.2, bonus: 1 },
+  { chance: 0.1, bonus: 2 },
+];
+
+export function rollSeeds(random: () => number = Math.random): number {
+  return SEED_ROLLS.reduce((seeds, roll) => seeds + (random() < roll.chance ? roll.bonus : 0), 1);
+}
+
+// The odds shown on screen come from the same rolls, so they cannot drift apart.
+export function seedOdds(): { seeds: number; percent: number }[] {
+  let outcomes = [{ seeds: 1, chance: 1 }];
+  for (const roll of SEED_ROLLS) {
+    outcomes = outcomes.flatMap((o) => [
+      { seeds: o.seeds, chance: o.chance * (1 - roll.chance) },
+      { seeds: o.seeds + roll.bonus, chance: o.chance * roll.chance },
+    ]);
+  }
+  return outcomes
+    .sort((a, b) => a.seeds - b.seeds)
+    .map((o) => ({ seeds: o.seeds, percent: Math.round(o.chance * 100) }));
+}
+
 // Harvests one fully grown plot: produce and seeds go to the bag, gold goes up,
 // and the plot empties.
 //
@@ -183,11 +208,8 @@ export async function harvestCrop(playerId: number, plotNumber: number) {
       throw serviceError(409, 'not_ready');
     }
 
-    // The seed return is rolled on the server, like upgrade's dice. The two rolls
-    // are independent: 1 seed 76% / 2 19% / 3 4% / 4 1%, expected 1.3. Exclusive
-    // branches give the same expected value but never 4; this keeps the rare
-    // jackpot.
-    const seedGain = 1 + (Math.random() < 0.2 ? 1 : 0) + (Math.random() < 0.05 ? 2 : 0);
+    // The seed return is rolled on the server, like upgrade's dice.
+    const seedGain = rollSeeds();
 
     // Order does not matter: the player row is held and the stacks are separate
     // rows.

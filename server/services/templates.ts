@@ -7,6 +7,7 @@
 
 import pool from '../db/pool.js';
 import { TIME_SCALE } from '../config.js';
+import { seedOdds } from './farm.js';
 
 // Rows are only passed through, but the generics are kept so the return value is
 // not `any` for callers and every query declares its shape. Types follow
@@ -184,5 +185,6 @@ export async function getTemplates() {
     packs: packs.rows,
     tiers: tiers.rows,
     foods: foods.rows,
+    seedOdds: seedOdds(),
   };
 }

@@ -145,7 +145,7 @@
   animation: greenhouse-star-burst 0.85s ease-out forwards;
 }
 
-/* 씨앗 4개는 두 주사위가 다 터진 1%다. 더 멀리, 더 오래 간다. 거리가 keyframes 안에 들어 있어서 규칙이 아니라 이름을 갈아끼운다. */
+/* 씨앗 4개는 두 주사위가 다 터진 2%다. 더 멀리, 더 오래 간다. 거리가 keyframes 안에 들어 있어서 규칙이 아니라 이름을 갈아끼운다. */
 .greenhouse-room .greenhouse-stars-big .greenhouse-star {
   animation-name: greenhouse-star-burst-big;
   animation-duration: 1.25s;
@@ -248,3 +248,120 @@
   background-position-y: 100%;
   padding-bottom: calc(2px * var(--scale));
 }
+
+/* ── 씨앗 대박 ── */
+
+.greenhouse-burst { pointer-events: none; }
+.greenhouse-burst > .greenhouse-stars { position: absolute; }
+
+/* 칸 위로 솟는 ×n. 개수가 늘수록 크고 붉다. */
+.greenhouse-room .greenhouse-pop {
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  color: #fff3d6;
+  text-shadow: -2px 0 #4f2c30, 2px 0 #4f2c30, 0 -2px #4f2c30, 0 2px #4f2c30;
+  animation: greenhouse-pop-rise 0.9s ease-out forwards;
+}
+
+.greenhouse-room .greenhouse-pop-3 { color: #ffd24a; font-size: 1.6em; animation-duration: 1.3s; }
+.greenhouse-room .greenhouse-pop-4 { color: #ff7a45; font-size: 2.1em; animation-duration: 1.8s; }
+
+@keyframes greenhouse-pop-rise {
+  0% { transform: translateY(0) scale(0.4); opacity: 0; }
+  20% { transform: translateY(calc(-6px * var(--scale))) scale(1.3); opacity: 1; }
+  35% { transform: translateY(calc(-7px * var(--scale))) scale(1); }
+  80% { opacity: 1; }
+  100% { transform: translateY(calc(-14px * var(--scale))) scale(1); opacity: 0; }
+}
+
+.greenhouse-celebration {
+  /* 캐릭터(.avatar)보다 앞이어야 한다. */
+  z-index: 10;
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  animation: greenhouse-celebration 1.3s linear forwards;
+}
+
+.greenhouse-celebration-4 { animation-duration: 2s; }
+
+@keyframes greenhouse-celebration {
+  75% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+.greenhouse-flash {
+  position: absolute;
+  inset: 0;
+  background: #ffe9a8;
+  opacity: 0;
+  animation: greenhouse-flash 0.35s ease-out;
+}
+
+.greenhouse-celebration-4 .greenhouse-flash { animation: greenhouse-flash 0.35s ease-out 2; }
+
+@keyframes greenhouse-flash {
+  0% { opacity: 0.6; }
+  100% { opacity: 0; }
+}
+
+.greenhouse-banner {
+  position: relative;
+  margin: 0;
+  padding: 0.3em 0.9em;
+  white-space: nowrap;
+  font-size: 3em;
+  color: #ffd24a;
+  background: #4f2c30;
+  border: calc(2px * var(--scale)) solid #ffd24a;
+  box-shadow: 0 0 0 calc(2px * var(--scale)) #4f2c30;
+  animation: greenhouse-banner-in 0.35s cubic-bezier(0.2, 1.8, 0.4, 1);
+}
+
+.greenhouse-celebration-4 .greenhouse-banner {
+  font-size: 4.2em;
+  color: #fff3d6;
+  background: #b5351a;
+}
+
+@keyframes greenhouse-banner-in {
+  from { transform: scale(0.2); }
+  to { transform: scale(1); }
+}
+
+/* 움직임 줄이기: 배너와 ×n은 그대로 보이고, 번쩍임·튀어나옴·솟기만 뺀다. 별은 남긴다. */
+@media (prefers-reduced-motion: reduce) {
+  .greenhouse-flash { display: none; }
+  .greenhouse-banner { animation: none; }
+  .greenhouse-room .greenhouse-pop { animation-name: greenhouse-celebration; }
+}
+
+/* ── 확률표 ── */
+
+.greenhouse-room .greenhouse-odds {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-evenly;
+  margin: 0;
+  padding: 0 calc(3px * var(--scale));
+  box-sizing: border-box;
+  background: #f1dcae;
+  border: calc(2px * var(--scale)) solid #4f2c30;
+  font-size: 0.85em;
+}
+
+.greenhouse-odds > dt { position: static; text-align: center; }
+
+.greenhouse-room .greenhouse-odds > dd {
+  position: static;
+  display: flex;
+  justify-content: space-between;
+  margin: 0;
+}
+
+.greenhouse-odds > dd > span { position: static; }
+
+.greenhouse-odds-rare { color: #b5351a; }

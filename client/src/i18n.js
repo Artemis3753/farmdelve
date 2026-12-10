@@ -17,6 +17,8 @@ const KO = {
 
   // 아이템
   'Seed Crest': '씨앗 문장',
+  Seeds: '씨앗',
+  Jackpot: '대박',
   'Sprout Crest': '새싹 문장',
   'Harvest Crest': '수확 문장',
   'Refined Ironroot': '정제 무쇠뿌리',

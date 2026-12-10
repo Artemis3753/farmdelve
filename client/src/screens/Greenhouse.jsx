@@ -1,8 +1,10 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { playSound } from '../audio.js'
 import ItemIcon from '../components/ItemIcon.jsx'
 import LoopEffects from '../components/LoopEffects.jsx'
 import { cropStage } from '../crops.js'
+import { prefersReducedMotion } from '../reducedMotion.js'
+import { harvestSound } from '../sounds.js'
 import GREENHOUSE_EFFECTS from '../greenhouseEffects.json'
 import { mergeStack } from '../stacks.js'
 import { useScale } from '../useScale.js'
@@ -50,9 +52,9 @@ const PLOT_EFFECT_BOX = {
 // 처음에는 ⭐ 이모지였다. 픽셀 그림 위에서 매끈한 이모지가 튀어서, 다 자란 칸의 반짝이 그림을 같이 쓴다(J 결정 2026-12-02).
 function Stars({ count, at }) {
   return (
-    // 별이 열둘이면 씨앗이 4개 나온 1%다. 크기와 거리를 CSS가 알아야 해서
+    // 별이 열여덟이면 씨앗이 4개 나온 2%다. 크기와 거리를 CSS가 알아야 해서
     // 개수를 클래스로 한 번 더 옮긴다 — CSS는 count를 볼 수 없다.
-    <span className={`greenhouse-stars${count >= 12 ? ' greenhouse-stars-big' : ''}`} key={at}>
+    <span className={`greenhouse-stars${count >= 18 ? ' greenhouse-stars-big' : ''}`} key={at}>
       {Array.from({ length: count }, (_, i) => (
         // 별을 원 둘레에 고르게 나눠 세운다. CSS가 이 각도로 회전한 뒤 바깥으로
         // 밀어내므로, 별마다 x와 y를 따로 계산할 필요가 없다.
@@ -99,6 +101,18 @@ function Greenhouse({ templates, player, onPlayerChange, onLeave }) {
   // 보수적으로 막는다. 규칙이 틀렸다고 끄는 것보다, 애초에 순수한 값을 세는 쪽이
   // 낫다고 판단했다 (2026-09-07).
   const [harvestCount, setHarvestCount] = useState(0)
+
+  // 칸 위로 뜨는 ×n(2개부터). { [칸 번호]: { seeds, at } }.
+  const [seedPops, setSeedPops] = useState({})
+
+  // 화면 가운데 대박 배너(3개부터). { seeds, at, plotNumber }.
+  //
+  // message와 따로 두는 이유: 칸을 잇달아 거두면 다음 수확이 message를 바로 갈아치워서 배너가 보이자마자
+  // 사라진다. 배너는 자기 애니메이션이 끝나야 지운다.
+  const [jackpot, setJackpot] = useState(null)
+  const stageRef = useRef(null)
+  // 연출의 순번. harvestCount는 응답이 겹치면 같은 값을 두 번 줄 수 있어서 ref로 따로 센다.
+  const celebrationRef = useRef(0)
 
   // 지금 도는 심기·거두기 띠. { [칸 번호]: { kind: 'harvest' | 'plant', cropName } }.
   //
@@ -272,15 +286,42 @@ function Greenhouse({ templates, player, onPlayerChange, onLeave }) {
       // 더해야 연달아 눌렀을 때 세다 만 숫자가 나오지 않는다.
       setHarvestCount((n) => n + 1)
 
-      // 잭팟이면 수확음 대신 잭팟음만 낸다. 둘 다 내면 짧은 두 소리가 겹쳐 뭉갠다.
-      playSound(data.gained.seeds >= 3 ? 'jackpot' : 'harvest')
+      playSound(harvestSound(data.gained.seeds))
+      celebrate(plotNumber, data.gained.seeds)
     } catch (err) {
       playSound('reject')
       setMessage({ text: t('Request failed: {message}', { message: err.message }) })
     }
   }
 
-  // 별을 몇 개 그릴지. 4개는 두 주사위가 다 터진 1%라 12개, 3개는 6개.
+  // 거둔 씨앗이 2개 이상일 때의 연출. 2개는 칸 위 ×2까지, 3개부터 배너·번쩍임·흔들림.
+  function celebrate(plotNumber, seeds) {
+    if (seeds < 2) return
+    // 같은 칸에서 또 터져도 처음부터 다시 돌도록 시각이 아니라 순번을 key로 쓴다.
+    celebrationRef.current += 1
+    const at = celebrationRef.current
+    setSeedPops((prev) => ({ ...prev, [plotNumber]: { seeds, at } }))
+    if (seeds < 3) return
+    setJackpot({ seeds, at, plotNumber })
+
+    // class를 붙였다 떼는 대신 animate()를 쓴다 — 잇달아 터져도 매번 처음부터 흔들린다.
+    if (prefersReducedMotion()) return
+    const power = (seeds >= 4 ? 3 : 1.5) * scale
+    stageRef.current?.animate(
+      [0, -1, 1, -0.7, 0.7, -0.3, 0].map((x, i) => ({ transform: `translate(${x * power}px, ${(i % 2 ? 1 : -1) * Math.abs(x) * power * 0.5}px)` })),
+      { duration: seeds >= 4 ? 450 : 280 },
+    )
+  }
+
+  function clearSeedPop(plotNumber) {
+    setSeedPops((prev) => {
+      const next = { ...prev }
+      delete next[plotNumber]
+      return next
+    })
+  }
+
+  // 별을 몇 개 그릴지. 4개는 두 주사위가 다 터진 2%라 18개, 3개는 10개.
   //
   // 잭팟이 아닌 경우가 0인 것은 방어다 — 아래에서 seeds >= 3일 때만 그리므로
   // 0이 실제로 쓰이지는 않지만, 무엇이 들어가든 상관없는 자리에 뜻이 없는 숫자를
@@ -288,7 +329,7 @@ function Greenhouse({ templates, player, onPlayerChange, onLeave }) {
   //
   // message는 null일 수 있다. ?. 로 꺼낸 undefined는 어느 비교에도 false라
   // 그대로 마지막 갈래로 떨어진다.
-  const starCount = message?.seeds >= 4 ? 12 : message?.seeds === 3 ? 6 : 0
+  const starCount = jackpot?.seeds >= 4 ? 18 : 10
 
   const { scale, width, height } = useScale(FIT_ART)
   const stageWidth = Math.max(width, FIT_ART.width * scale)
@@ -308,6 +349,7 @@ function Greenhouse({ templates, player, onPlayerChange, onLeave }) {
   return (
     <div className="greenhouse">
       <div
+        ref={stageRef}
         className="greenhouse-stage"
         style={{
           '--scale': scale,
@@ -327,15 +369,8 @@ function Greenhouse({ templates, player, onPlayerChange, onLeave }) {
           {player.plots.map((plot, i) => {
             const [x, y] = plotCell(i)
 
-            // 이 칸에서 방금 잭팟이 터졌는가. 칸 번호까지 맞춰야 한다 — 빼먹으면
-            // 25칸이 한꺼번에 터진다.
-            const burst = message?.seeds >= 3 && message?.plotNumber === plot.plotNumber
-
             // 빈 칸은 심고, 찬 칸은 거둔다. 두 갈래가 다른 요청을 보내므로
             // button도 따로 그린다.
-            //
-            // 거둔 직후의 칸은 비어 있으므로 별도 이쪽에서 터진다. 심어진 칸에는
-            // 별을 안 그린다 — 거두면 반드시 비기 때문이다.
             if (plot.cropTemplateId === null) {
               return (
                 <button
@@ -348,9 +383,7 @@ function Greenhouse({ templates, player, onPlayerChange, onLeave }) {
                   disabled={selectedCropId === null}
                   onClick={() => handlePlant(plot.plotNumber)}
                   aria-label={t('Plant')}
-                >
-                  {burst && <Stars count={starCount} at={harvestCount} />}
-                </button>
+                />
               )
             }
 
@@ -419,13 +452,49 @@ function Greenhouse({ templates, player, onPlayerChange, onLeave }) {
             )
           })}
 
+          {/* 별과 ×n은 띠 뒤에 그린다. 칸 안에 두었을 때는 수확 띠에 가려졌다. */}
+          {jackpot && (
+            <span
+              key={`burst-${jackpot.at}`}
+              className="greenhouse-burst"
+              style={place(...plotCell(player.plots.findIndex((p) => p.plotNumber === jackpot.plotNumber)), 27, 16)}
+            >
+              <Stars count={starCount} at={jackpot.at} />
+            </span>
+          )}
+          {Object.entries(seedPops).map(([key, pop]) => {
+            const plotNumber = Number(key)
+            const [x, y] = plotCell(player.plots.findIndex((p) => p.plotNumber === plotNumber))
+            return (
+              <span
+                key={`pop-${plotNumber}-${pop.at}`}
+                className={`greenhouse-pop greenhouse-pop-${pop.seeds}`}
+                style={place(x - 6, y - 4, 39, 14)}
+                onAnimationEnd={() => clearSeedPop(plotNumber)}
+              >
+                ×{pop.seeds}
+              </span>
+            )
+          })}
+
+          {/* 확률표. 숫자는 서버가 굴리는 주사위에서 계산해 보낸 것이다. */}
+          <dl className="greenhouse-odds" style={place(263, 44, 46, 62)}>
+            <dt>{t('Seeds')}</dt>
+            {templates.seedOdds.map((odd) => (
+              <dd key={odd.seeds} className={odd.seeds >= 3 ? 'greenhouse-odds-rare' : undefined}>
+                <span>×{odd.seeds}</span>
+                <span>{odd.percent}%</span>
+              </dd>
+            ))}
+          </dl>
+
           <div className="avatar" data-facing="right" style={place(84, 100, 16, 20)} />
 
           {/* 거둔 결과와 거절. 알릴 것이 없으면 명판도 없다. */}
           {message && (
             <div className="greenhouse-plate" style={place(105, 133, 149, 22)}>
-              {/* 3개 이상이면 잭팟이다. 확률은 4%(3개) + 1%(4개) = 5%라 밭 한 바퀴에
-                  평균 한 번쯤 나온다. 4개는 두 주사위가 다 터진 경우라 더 크게 알린다.
+              {/* 3개 이상이면 잭팟이다. 확률은 8%(3개) + 2%(4개) = 10%라 밭 한 바퀴에
+                  평균 두세 번 나온다. 4개는 두 주사위가 다 터진 경우라 더 크게 알린다.
 
                   key가 harvestCount라 거둘 때마다 새 요소가 되고, 그래서 잭팟이 연달아
                   나와도 매번 처음부터 터진다. 밭 25칸의 key={plot.plotNumber}와 정확히
@@ -506,6 +575,21 @@ function Greenhouse({ templates, player, onPlayerChange, onLeave }) {
           {/* 골드는 재료가 아니라 player의 컬럼 하나다. 동전 그림은 방에 구워져 있고 숫자만 얹는다. */}
           <span className="greenhouse-sign" style={place(245, 16, 25, 9)}>{player.gold}</span>
         </div>
+
+        {/* 방(.greenhouse-room) 밖에 둔다 — 번쩍임과 배너는 그림 영역이 아니라 화면 전체의 가운데에 온다. */}
+        {jackpot && (
+          <div
+            key={jackpot.at}
+            className={`greenhouse-celebration greenhouse-celebration-${jackpot.seeds}`}
+            // 자식의 animationend도 여기로 올라오므로 자기 것만 받는다.
+            onAnimationEnd={(e) => e.target === e.currentTarget && setJackpot(null)}
+          >
+            <span className="greenhouse-flash" />
+            <p className="greenhouse-banner">
+              {t('Jackpot')} ×{jackpot.seeds}
+            </p>
+          </div>
+        )}
       </div>
     </div>
   )
