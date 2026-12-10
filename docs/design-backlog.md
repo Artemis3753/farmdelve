@@ -1620,7 +1620,7 @@ orange trees.
   the start points by rule instead of by hand: under the bottom of each orange canopy, never landing on a
   path or a building, and never overlapping another leaf at any moment of the loop. Small trees drop
   the same leaf two or three times a loop at different moments, so they get some too.
-- **With reduced motion turned on in the system, the effects stop** on their first frame.
+- **With reduced motion turned on in the system, the effects stop** on their first frame. (Dropped 2026-12-10.)
 - Not measured: frame rate with the effects running.
 
 ### The smithy (2026-12-02)
@@ -1721,7 +1721,7 @@ author's pick from two mockups; the other was a sideways wipe).
   Scaling it would shrink the shadow too and uncover the edges of the screen.
 - **The sheet covers the whole page while it turns**, so a second click cannot start another change. A
   second call during a transition is ignored.
-- **With reduced motion turned on in the system, the screen changes at once.**
+- **With reduced motion turned on in the system, the screen changes at once.** (Dropped 2026-12-10.)
 - The edge of the hole is smooth, not pixelated; at this speed it is hard to see.
 - Checked by Claude Code in headless Chrome at 1440×800: the hole closing on the Smithy, the village
   under the opening hole, about 60 fps during the change, and an instant change with reduced motion.
@@ -2016,6 +2016,17 @@ Stepping on the dungeon's door used to open the run at once, so the clock was al
   cluster, and the dummies have no armor, so the numbers match the tooltips and are higher
   than against an armored monster.
 
+### Reduced motion ignored (2026-12-10)
+
+- **The game no longer reads `prefers-reduced-motion`.** Every effect plays on every computer.
+  The entries below that say otherwise are superseded.
+- **Why:** turning off "Animation effects" in Windows sends that preference to the browser. On a
+  friend's PC the stream, leaves and smoke stood still and read as a broken page, and the rift
+  effect had already gone missing the same way.
+- **Rejected:** keeping only the small background loops running (shake and flashes still off), and an
+  in-game toggle (needs a settings screen and a stored value).
+- **Cost:** a player who needs less motion has no way to turn shake or flashes off.
+
 ### Hit feel (2026-12-06)
 
 Five small effects for the moment a hit lands, picked from a frame-by-frame look at the
@@ -2043,6 +2054,7 @@ rules or the server.
   and damage the hero takes do not stop. The clock sits under slow motion: the stop is in real time.
 - **Reduced motion:** all five follow `prefers-reduced-motion` (`reducedMotion.js`) and do not play
   at all. Shake was written with it; the other four were missed at first and fixed before merge.
+  (Dropped 2026-12-10.)
 - **Numbers were chosen while building, not tuned by play.** Every constant above is a guess to
   adjust on screen.
 

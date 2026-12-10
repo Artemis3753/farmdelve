@@ -54,17 +54,6 @@ describe('whiteFirst', () => {
     expect(cover(whiteFirst(swordSlash), at)).toEqual(cover(swordSlash, at))
   })
 
-  // 움직임 줄이기: 흰 번쩍임 없이 처음부터 제 색이어야 한다. node에는 window가 없어 가짜를 끼워 넣는다.
-  test('with reduced motion it skips the white flash', () => {
-    vi.stubGlobal('window', { matchMedia: () => ({ matches: true }) })
-    try {
-      const painted = paintedAfter(whiteFirst(swordSlash), WHITE_SECONDS / 2)
-      expect(painted).toContain(0x1f28c9)
-    } finally {
-      vi.unstubAllGlobals()
-    }
-  })
-
   test('both versions advance together', () => {
     const update = vi.fn()
     const created = []

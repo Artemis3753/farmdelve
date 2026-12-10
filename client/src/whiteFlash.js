@@ -6,7 +6,6 @@
 // 같은 이펙트를 하나 더 만든다 — 하나는 팔레트가 전부 흰색이고, 둘을 같이 돌려 두면 모양과 위치가 프레임 단위로
 // 똑같아서 그리는 쪽만 갈아 끼우면 된다. 원본 라이브러리는 한 줄도 건드리지 않는다.
 
-import { prefersReducedMotion } from './reducedMotion.js'
 
 // 순백으로 그리는 시간(초). 원본 호가 휘둘러지는 시간(sweep 0.06초)과 같다 — 날이 지나가는 동안은 하얗고, 호가 멈춰
 // 꼬리를 끌기 시작할 때 색이 돈다. 60fps 화면에서 약 3~4프레임, 원본의 30fps 기준으로는 2프레임이다.
@@ -30,8 +29,7 @@ export function whiteFirst(mod) {
           white.update?.(dt, opts)
         },
         draw(p, t, opts) {
-          // 움직임을 줄이는 설정이면 순백 번쩍임을 건너뛰고 처음부터 제 색으로 그린다.
-          const shown = t < WHITE_SECONDS && !prefersReducedMotion() ? white : colored
+          const shown = t < WHITE_SECONDS ? white : colored
           shown.draw(p, t, opts)
         },
       }

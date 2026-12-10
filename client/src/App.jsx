@@ -119,17 +119,11 @@ function App() {
   // 화면을 바꾸는 유일한 길. 구멍이 닫힌 뒤에 화면을 바꾸고, 새 화면에서 다시 연다.
   //
   // 이미 도는 중이면 무시한다 — 닫히는 사이에 다른 화면을 또 고르면 두 전환이 겹쳐 엉뚱한 화면에 멈춘다.
-  // 움직임을 줄이라고 설정한 사람에게는 효과 없이 바로 바꾼다(마을 효과와 같은 규칙).
   //
   // setTimeout을 정리하지 않는 이유: App은 페이지가 살아 있는 동안 내려가지 않으므로, 타이머가 사라진
   // 컴포넌트를 건드릴 일이 없다.
   function go(next) {
     if (turning.current) return
-
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      setScreen(next)
-      return
-    }
 
     turning.current = true
     setIris('closing')

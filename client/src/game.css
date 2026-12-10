@@ -1241,7 +1241,7 @@
 
 /* 발먼지(FootDust.jsx). 시트는 32x14 칸이 가로 6칸, 세로 4줄(아래·위·왼쪽·오른쪽 = 주인공 시트의 열 순서)이다.
    jump-none은 첫 칸과 마지막 칸을 둘 다 80ms씩 보여 준다. forwards로 마지막 칸에 멈춰 두어야 띠가 끝나고
-   React가 지우기 전까지 첫 칸(가장 진한 먼지)이 한 번 더 비치지 않는다. 움직임 줄이기는 useWalk에서 막는다. */
+   React가 지우기 전까지 첫 칸(가장 진한 먼지)이 한 번 더 비치지 않는다. */
 .foot-dust {
   position: absolute;
   width: calc(32px * var(--scale));
@@ -1259,14 +1259,6 @@
 /* 마지막 칸의 왼쪽 끝(5칸 x 32px)까지. */
 @keyframes foot-dust {
   to { background-position-x: calc(-160px * var(--scale)); }
-}
-
-/* 움직임을 줄이라고 설정한 사람에게는 첫 칸에서 멈춘다. 물·불·등불은 첫 칸이 바탕과 같아서 그림이 그대로이고,
-   연기·낙엽·불씨·먼지 빛줄기는 한 장면에 멈춘 채 남는다. */
-@media (prefers-reduced-motion: reduce) {
-  .loop-effect {
-    animation: none;
-  }
 }
 
 /* 제작 창. .smithy 밖에 있어서 글꼴과 글자색을 여기서 다시 정한다. 던전 결과창(.run-result)의 판을 그대로 쓴다. */
