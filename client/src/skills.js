@@ -27,10 +27,12 @@ export const SKILL_LABELS = {
 // 붙이기만 하면 된다. 파일은 client/public/art/에 원래 이름 그대로 복사해 두었고, Vite가 public/을
 // 사이트 맨 위(/)에 그대로 내주므로 "/art/<이름>.png"로 부른다.
 export const SKILL_ICONS = {
-  furiousThrust: 'AttackUpgrade',
+  // 1번과 4번은 팩에 이름에 맞는 그림이 없어서 같은 색과 타일 모양으로 새로 그렸다(2026-12-10 J 선택).
+  // 낫의 굽은 날은 찌르기로 안 읽혀서 1번만 쇠스랑이다.
+  furiousThrust: 'PitchforkThrust',
   brutalSwing: 'Harvest',
   overheadSlam: 'Mine',
-  whirlingSlash: 'Shuriken',
+  whirlingSlash: 'SickleWhirl',
   // 쿨기 둘(2026-11-27). 농사 게임이라 농사 쪽 그림에서 골랐다. Market Price Rage는 "작물값이 뛰어서
   // 화가 난다"는 이름이라 금덩이(Money), Tilling은 "땅을 갈아엎어 균열을 낸다"라 땅이 솟는 그림(RockSpike)이다.
   // RockSpike의 흙색은 복도의 균열 칸(.tile-rift) 색과도 이어진다.
