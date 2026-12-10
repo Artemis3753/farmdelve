@@ -1969,6 +1969,14 @@ Stepping on the dungeon's door used to open the run at once, so the clock was al
   color, so a larger window shows no seam; a smaller one cuts off part of the side walls.
 - **The light is drawn into the room**, unlike the dungeon's: its lanterns hang on the posts, so no light
   moves. Door 1, the only open one, is the brightest.
+- **The room shows the three tier bands (2026-12-10).** Tiers 1-4 are the plain barn; behind
+  tiers 5-8 (Raging, Roots) the lanterns turn red and roots break in from the beam and under
+  the posts; behind tiers 9-10 (Bursting) the lanterns turn lime and ooze and spores cover the
+  wall and floor. Lime rather than the orange of the Bursting effect, which read as one with the
+  warm and red lanterns. The author picked this from three mockups: changing the floor and wall
+  material per band was the most art for the least difference, and changing only the door
+  frames was hard to see at game size. The doors are the same sprite in every band. The red and
+  lime lantern strips are the warm one recolored.
 - **The fence (`barn/gate.png`) is one image cut per row**, so it scrolls with the grid.
 - **Known weak points:** every locked door is the same sprite, so doors 8–10 are as bright as door 2
   while the wall around them darkens; the hero's dark hair and legs blend into the open door. The light

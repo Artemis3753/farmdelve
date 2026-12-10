@@ -20,11 +20,39 @@
         "x": 134,
         "y": 51,
         "delay": -0.22
-      },
+      }
+    ]
+  },
+  "lanternRed": {
+    "sheet": "LanternRed.png",
+    "width": 5,
+    "height": 5,
+    "frames": 10,
+    "seconds": 1.1,
+    "spots": [
       {
-        "x": 230,
+        "x": 198,
         "y": 51,
         "delay": -0.88
+      },
+      {
+        "x": 262,
+        "y": 51,
+        "delay": -0.22
+      }
+    ]
+  },
+  "lanternSpore": {
+    "sheet": "LanternSpore.png",
+    "width": 5,
+    "height": 5,
+    "frames": 10,
+    "seconds": 1.1,
+    "spots": [
+      {
+        "x": 326,
+        "y": 51,
+        "delay": -0.44
       }
     ]
   }
