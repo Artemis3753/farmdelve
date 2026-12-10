@@ -294,8 +294,9 @@ function EffectLayer({ events, monsters, nameOf, player, channel, tick, raging, 
 
     // 균열도 사건이 아니라 상태(Tilling이 켜져 있는가)를 따른다. 켜진 순간 땅이 한 번 갈라지고 룬 고리가 돌기 시작하며,
     // 끝나면 고리를 멈춘다. 시전 사건에 묶지 않은 이유는 고리와 같은 자리(state.tilling)에서 두 이펙트가 나와야 해서다.
-    // 움직임을 줄이는 설정이면 둘 다 그리지 않는다(칸의 주황 표시는 그대로 남는다).
-    const riftOn = rift !== null && !prefersReducedMotion()
+    // 움직임을 줄이는 설정이어도 그린다. 칸의 주황 표시는 1초 뒤에 사라져서, 여기서 빼면 균열이 어디 남아 있는지 알 길이
+    // 없다(Windows에서 "애니메이션 효과"를 끈 플레이어에게 안 보였다, 2026-12-10).
+    const riftOn = rift !== null
     if (riftOn && riftRef.current?.endTick !== rift.endTick) {
       riftRef.current?.rune.fx.stop()
       const start = (spec) => {

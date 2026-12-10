@@ -134,3 +134,29 @@ div.shelter-cell:hover::after { content: none; }
 
 /* Cook은 간판 모양(game.css의 .sign)이고 left가 가운데다. */
 .shelter .shelter-cook { translate: -50% 0; }
+
+/* 능력치 판. 다섯 줄을 판 높이에 고르게 나눈다. 첫 줄(Power)은 합친 값이라 금색으로 가른다. */
+.shelter-stats {
+  position: absolute;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: repeat(5, 1fr);
+  margin: 0;
+  padding: calc(1px * var(--scale)) calc(4px * var(--scale));
+  font-size: var(--small-font);
+  color: #fff3d6;
+  background: rgba(29, 20, 40, 0.88);
+  border: calc(1px * var(--scale)) solid #8a5a3c;
+}
+
+/* 위의 "방의 손자 요소는 절대 위치" 규칙을 되돌린다. 안 그러면 다섯 줄이 한자리에 겹친다. */
+.shelter-room .shelter-stats > div {
+  position: static;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  white-space: nowrap;
+}
+
+.shelter-stats dd { margin: 0; }
+.shelter-stats div:first-child { color: #ffd94a; }

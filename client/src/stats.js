@@ -1,10 +1,11 @@
+import { CRIT_MULTIPLIER, armorReduction, critChance } from './combat/rules.js'
 import { t } from './i18n.js'
 
 // 장착한 장비 → 전투 능력치(2026-12-03 J 결정). hall.js처럼 React도 화면도 모르는 순수 함수다. 대장간(표시)과
 // 던전(전투)이 같은 함수를 부른다 — 두 곳이 따로 계산하면 화면에 적힌 숫자와 실제로 싸우는 숫자가 어긋날 수 있다.
 //
-// 전투 규칙서(combat/rules.js)는 장비를 모른다. 여기서 만든 숫자 묶음만 받는다. 그래서 대장간이 전투 모듈을
-// import하지 않아도 되고, 전투 테스트는 장비 없이 숫자만으로 상태를 만든다.
+// 전투 규칙서(combat/rules.js)는 장비를 모른다. 여기서 만든 숫자 묶음만 받는다. 그래서 전투 테스트는 장비 없이
+// 숫자만으로 상태를 만든다.
 
 // 강화 한 단계가 기본 수치에 더하는 비율(백로그 Gear upgrading): base × (1 + 0.1 × 단계). +10이면 두 배다 —
 // 처음에는 10단 몬스터 배율 1.08⁹ ≈ 2.0과 맞춘 숫자였다. 2차 밸런스(2026-12-06)에서 5단부터 12%로 꺾어 10단이 약
@@ -38,6 +39,21 @@ export function gearStats(player, templates) {
   }
 
   return stats
+}
+
+// 거처 능력치 판에 적는 값(2026-12-10, 플레이어 피드백). 확률과 감소율은 전투 규칙서의 식을 그대로 불러 쓴다.
+//
+// power는 "종합 공격력" 한 숫자: 치명타까지 넣은 평균 한 방이다. 공격 쪽만 보고, 체력·방어력은 들어가지 않는다.
+export function sheetStats({ attackPower, maxHp, armor, crit }) {
+  const chance = critChance(crit)
+  return {
+    power: Math.round(attackPower * (1 + chance * (CRIT_MULTIPLIER - 1))),
+    attackPower,
+    critChance: chance,
+    maxHp,
+    armor,
+    reduction: armorReduction(armor),
+  }
 }
 
 // 음식 하나를 능력치에 얹는다(2026-12-05). food는 /api/templates의 foods 한 줄이고, 안 먹었으면 undefined다.

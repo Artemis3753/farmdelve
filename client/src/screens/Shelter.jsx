@@ -3,6 +3,7 @@ import { playSound } from '../audio.js'
 import CraftPanel from '../components/CraftPanel.jsx'
 import ItemIcon from '../components/ItemIcon.jsx'
 import SignFace from '../components/SignFace.jsx'
+import { gearStats, sheetStats } from '../stats.js'
 import { useScale } from '../useScale.js'
 // 러그 위의 주인공은 홈 화면의 .avatar를 그대로 쓴다(그림자·숨쉬기 박자가 같아야 해서).
 import './home.css'
@@ -110,6 +111,16 @@ function Shelter({ templates, player, onPlayerChange, onLeave }) {
     }
   }
 
+  const sheet = sheetStats(gearStats(player, templates))
+  const percent = (ratio) => `${(ratio * 100).toFixed(1)}%`
+  const statRows = [
+    ['Power', sheet.power],
+    ['Attack', sheet.attackPower],
+    ['Crit', percent(sheet.critChance)],
+    ['HP', sheet.maxHp],
+    ['Armor', `${sheet.armor} (${Math.round(sheet.reduction * 100)}%)`],
+  ]
+
   const { scale, width, height } = useScale(FIT_ART)
   const stageWidth = Math.max(width, FIT_ART.width * scale)
   const stageHeight = Math.max(height, FIT_ART.height * scale)
@@ -215,6 +226,16 @@ function Shelter({ templates, player, onPlayerChange, onLeave }) {
             })}
 
             <div className="avatar" data-facing="up" style={place(66, 110, 16, 20)} />
+
+            {/* 러그 아래쪽과 Leave 버튼 사이의 빈 바닥. */}
+            <dl className="shelter-stats" style={place(29, 133, 92, 38)}>
+              {statRows.map(([label, value]) => (
+                <div key={label}>
+                  <dt>{t(label)}</dt>
+                  <dd>{value}</dd>
+                </div>
+              ))}
+            </dl>
 
             {plateText && (
               <div className="shelter-plate" style={place(195, 91, 149, 17)}>

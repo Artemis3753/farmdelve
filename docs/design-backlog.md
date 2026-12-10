@@ -2862,6 +2862,11 @@ Table list is settled — see `data-model.md`. What is left:
       are written separately in `SkillBar.jsx`, `SignFace.jsx` and
       `controls.js`. First step: one table that both read. Still open: whether
       `E` for Tilling and `E` for interact split.
+- [x] **Stat board in the shelter** — added and built 2026-12-10, from a
+      player's feedback. Always visible under the wardrobe: Power, Attack,
+      Crit, HP and Armor. Power is the average hit with crits counted,
+      `attack × (1 + crit chance)`; it ignores HP and armor, and food is not
+      included because food is picked at the dungeon door.
 
 ---
 
