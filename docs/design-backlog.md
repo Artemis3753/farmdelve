@@ -2223,6 +2223,15 @@ Midnight.
   more than 100% (the author's choice). A row appears once it has dealt damage (changed
   later on 2026-12-10; at first all seven showed from the start at zero). The rows went
   from 15 px to 13 px so all seven fit the 120 px band.
+- **A cast tracker shows the last five skills used (2026-12-10).** Five icons, newest on
+  the right, after the cast history add-ons used with WoW. In windows 1280 px or wider it
+  sits at the bottom left beside the settings button, at 48 px; narrower windows have no
+  room there, so it is above the buffs at 24 px. Only skills that fired are listed, Q and
+  E included: no auto-attack, and no press that was refused. A queued press appears when
+  it fires, not when it was pressed, and icons stay until newer ones push them out. The
+  author chose the row over five lines of icon and name, which would have used the whole
+  left side. Reset in the training room empties it. The list is built from `cast` events
+  in `meteredReducer` (`casts.js`), for the same reason as the meter.
 - **A cooldown sweeps off the icon.** The GCD sweep ends when a press starts being
   remembered (`QUEUE_WINDOW_TICKS`), the moment the icon used to brighten.
 - **Market Price Rage draws a gold outline on the hero that pulses.** A glow around the

@@ -14,6 +14,7 @@ import BarnLayer from '../components/BarnLayer.jsx'
 import LightLayer from '../components/LightLayer.jsx'
 import MonsterStack, { MiniHpBar } from '../components/MonsterStack.jsx'
 import RunMenu from '../components/RunMenu.jsx'
+import CastTracker from '../components/CastTracker.jsx'
 import DamageMeter from '../components/DamageMeter.jsx'
 import SkillBar from '../components/SkillBar.jsx'
 import SpriteLayer from '../components/SpriteLayer.jsx'
@@ -233,7 +234,7 @@ function DungeonRun({ templates, run, tier, stats, foodId, heldStacks, training 
       const initial = training
         ? createTrainingState(stats, seed)
         : createInitialState(t.monsters, t.packs, !waits, tier.tier, stats, seed)
-      return { ...initial, meter: EMPTY_METER }
+      return { ...initial, meter: EMPTY_METER, recentCasts: [] }
     },
   )
 
@@ -848,25 +849,28 @@ function DungeonRun({ templates, run, tier, stats, foodId, heldStacks, training 
             오른쪽에 딜 미터. 지도를 가리지 않게 띠 안에만 둔다. 대상 프레임(체력 막대·출혈 아이콘)은 2026-12-04에
             뺐다(J) — 대상의 체력은 머리 위 막대와 파란 테두리로 이미 보인다. */}
         <section className="hud" style={{ top: mapTop + mapHeight }}>
-          <div className="hud-buffs">
-            {buffed && (
-              <AuraIcon
-                icon={SKILL_ICONS.marketPriceRage}
-                seconds={secondsLeft(state.tick, state.marketPriceRage.endTick)}
-                ratio={(state.marketPriceRage.endTick - state.tick) / COOLDOWN_SKILLS.marketPriceRage.durationTicks}
-              />
-            )}
-            {/* 파열(어픽스)은 버프 오른쪽, 가운데 기둥 쪽에 둔다. 체력 막대 위는 띠 높이가 고정이라 지도를 덮게 돼서
-                이 칸으로 옮겼다(J, 2026-12-04). */}
-            {state.bursting && (
-              <AuraIcon
-                icon={SKILL_ICONS.bursting}
-                seconds={secondsLeft(state.tick, state.bursting.endTick)}
-                ratio={(state.bursting.endTick - state.tick) / BURSTING_DURATION}
-                stacks={state.bursting.stacks}
-                debuff
-              />
-            )}
+          <div className="hud-left">
+            <CastTracker casts={state.recentCasts} />
+            <div className="hud-buffs">
+              {buffed && (
+                <AuraIcon
+                  icon={SKILL_ICONS.marketPriceRage}
+                  seconds={secondsLeft(state.tick, state.marketPriceRage.endTick)}
+                  ratio={(state.marketPriceRage.endTick - state.tick) / COOLDOWN_SKILLS.marketPriceRage.durationTicks}
+                />
+              )}
+              {/* 파열(어픽스)은 버프 오른쪽, 가운데 기둥 쪽에 둔다. 체력 막대 위는 띠 높이가 고정이라 지도를 덮게 돼서
+                  이 칸으로 옮겼다(J, 2026-12-04). */}
+              {state.bursting && (
+                <AuraIcon
+                  icon={SKILL_ICONS.bursting}
+                  seconds={secondsLeft(state.tick, state.bursting.endTick)}
+                  ratio={(state.bursting.endTick - state.tick) / BURSTING_DURATION}
+                  stacks={state.bursting.stacks}
+                  debuff
+                />
+              )}
+            </div>
           </div>
 
           <div className="hud-center">

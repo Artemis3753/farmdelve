@@ -3,6 +3,7 @@
 //
 // 쌓는 곳은 리듀서다(J 결정 A). 사건 목록은 틱마다 비워져서, 화면이 두 변화를 한 번에 그리면 useEffect로는 그
 // 사이 사건을 못 본다. 리듀서는 모든 액션을 하나씩 받으므로 빠지는 사건이 없다.
+import { addToRecentCasts } from './casts.js'
 import { combatReducer } from './combat/rules.js'
 
 // 런을 시작할 때의 미터. DPS는 담지 않는다 — total과 combatTicks에서 화면이 나눈다. 같은 값을 두 곳에 두면
@@ -63,7 +64,11 @@ function addToMeter(meter, prev, next) {
 export function meteredReducer(state, action) {
   const next = combatReducer(state, action)
   if (next === state) return state
-  // 연습장의 Reset은 미터도 비운다. 허수아비가 없는 판의 reset은 위에서 같은 객체로 돌아간다.
-  if (action.type === 'reset') return { ...next, meter: EMPTY_METER }
-  return { ...next, meter: addToMeter(state.meter, state, next) }
+  // 연습장의 Reset은 미터와 시전 트래커도 비운다. 허수아비가 없는 판의 reset은 위에서 같은 객체로 돌아간다.
+  if (action.type === 'reset') return { ...next, meter: EMPTY_METER, recentCasts: [] }
+  return {
+    ...next,
+    meter: addToMeter(state.meter, state, next),
+    recentCasts: addToRecentCasts(state.recentCasts, state, next),
+  }
 }
