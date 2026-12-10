@@ -1907,6 +1907,7 @@ tier room was chosen because it is the last place before a run, and the player
 has already walked there. Rows are labels, not sentences (the rules for each
 skill stay in the tooltips and this document). The rows are in `controls.js`
 and a test checks that the movement row matches the keys `moveKeys.js` accepts.
+The button text went from 12px to 24px on 2026-12-10 because it was easy to miss.
 
 ### Standing still (2026-12-02)
 
