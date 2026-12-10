@@ -2661,6 +2661,8 @@ besides the text color.
   flash and a short shake. Reduced motion keeps the banner and drops the movement.
 - The sparkles and ×n are drawn after the harvest strips, and the banner has its own state so the
   next harvest does not cut it off.
+- **One key press or click closes the banner** (the author's choice). The click is not swallowed, so
+  clicking the next ripe cell closes it and harvests that cell.
 
 ---
 
