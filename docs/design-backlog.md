@@ -1312,6 +1312,12 @@ what was written on 2026-08-25.
   and consumables.
 - **Abandoning a run: no record, no reward, straight back to the main
   screen.** ESC does it too.
+  - **Changed 2026-12-10:** ESC and the Abandon run button open a menu instead: Resume,
+    Try again, Tiers (the tier room) and Leave (the main screen). The fight does not stop
+    while it is open, because clear times are measured on the server clock (the author's
+    choice). Try again asks for food, if any is held, and starts over behind the gate with
+    the countdown, unlike Try again after a death, which starts at once. On the death panel
+    the button still leaves at once, since that panel has no way home.
 - **Key rebinding was in the DoD** — moved to §4 on 2026-11-22, see §5.
   Sound and brightness options were cut —
   neither exists to configure. Fourteen bindings: 6 rotation, 1 mobility,

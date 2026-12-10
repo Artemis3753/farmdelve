@@ -13,6 +13,7 @@ import Leaderboard from '../components/Leaderboard.jsx'
 import BarnLayer from '../components/BarnLayer.jsx'
 import LightLayer from '../components/LightLayer.jsx'
 import MonsterStack, { MiniHpBar } from '../components/MonsterStack.jsx'
+import RunMenu from '../components/RunMenu.jsx'
 import DamageMeter from '../components/DamageMeter.jsx'
 import SkillBar from '../components/SkillBar.jsx'
 import SpriteLayer from '../components/SpriteLayer.jsx'
@@ -146,8 +147,13 @@ function circleAt(spots, x, y) {
 // stats는 장착 장비에서 계산한 능력치다(stats.js). 첫 상태를 세울 때 한 번만 읽는다 — 런 도중에는 장비를 바꿀 수 없다.
 //
 // training이면 연습장(허수아비 방)이다. 전투와 그림은 던전 그대로이고, 런·시간·처치 수·결과창이 없다. 그래서 run·tier·
-// onStart·onRetry 같은 런의 props는 받지 않는다. 허수아비는 죽지도 때리지도 않아 cleared·defeated가 되지 않는다.
-function DungeonRun({ templates, run, tier, stats, foodId, heldStacks, waits, training = false, nickname, onStart, onBack, onLeave, onRetry, onPlayerChange }) {
+// onStart·onRetry·onRestart 같은 런의 props는 받지 않는다. 허수아비는 죽지도 때리지도 않아 cleared·defeated가 되지 않는다.
+function DungeonRun({ templates, run, tier, stats, foodId, heldStacks, training = false, nickname, onStart, onBack, onLeave, onRetry, onRestart, onPlayerChange }) {
+  // 울타리 뒤에서 기다렸다 시작하는 판인가. 런 없이 뜬 판이 그렇다(첫 입장, Esc 창의 Try again). 카운트다운 뒤에
+  // run이 채워져도 바뀌면 안 되므로 뜰 때 한 번만 정한다.
+  const [waits] = useState(() => !training && run === null)
+  // Esc 창이 열려 있는가. 열려 있는 동안의 choosingFood는 이 창의 것이고, 닫혀 있으면 결과창의 것이다.
+  const [menuOpen, setMenuOpen] = useState(false)
   // 다시 도전하기 전에 음식을 묻는 창. choosingFood가 true면 결과창 자리에 대신 뜬다. nextFoodId는 거기서 고른 값이다.
   const [choosingFood, setChoosingFood] = useState(false)
   const [nextFoodId, setNextFoodId] = useState(null)
@@ -160,15 +166,45 @@ function DungeonRun({ templates, run, tier, stats, foodId, heldStacks, waits, tr
     onRetry(chosenFoodId)
   }
 
-  // Try again과 Run again. 가진 음식이 하나도 없으면 물을 것이 없으니 바로 시작한다.
-  function handleAgain() {
+  // 다시 시작하기 전에 음식을 묻는다. 가진 음식이 하나도 없으면 물을 것이 없으니 바로 start를 부른다.
+  function askFood(start) {
     const holds = (id) => heldStacks.some((s) => s.stackTemplateId === id && s.amount > 0)
     if (!templates.foods.some((f) => holds(f.stackTemplateId))) {
-      retryWith(null)
+      start(null)
       return
     }
     setNextFoodId(holds(foodId) ? foodId : null)
     setChoosingFood(true)
+  }
+
+  // 결과창의 Try again과 Run again. Esc 창이 열린 채 죽었을 수 있어서 먼저 닫는다.
+  function handleAgain() {
+    setMenuOpen(false)
+    askFood(retryWith)
+  }
+
+  function toggleMenu() {
+    setMenuOpen((open) => !open)
+    setChoosingFood(false)
+  }
+
+  // 음식 고르는 창의 내용. 결과창과 Esc 창이 같이 쓰고, Start가 하는 일만 다르다 — 결과창은 바로 시작하고,
+  // Esc 창은 카운트다운부터 다시 한다(2026-12-10 J 결정).
+  function foodStep(start) {
+    return (
+      <>
+        <h2 className="run-result-title">{t('Change food?')}</h2>
+        <FoodPicker templates={templates} heldStacks={heldStacks} value={nextFoodId} onChange={setNextFoodId} />
+        <div className="run-result-row">
+          <button type="button" className="hud-button" onClick={() => start(nextFoodId)} disabled={starting} autoFocus>
+            {t('Start')}
+          </button>
+          <button type="button" className="hud-button" onClick={() => setChoosingFood(false)} disabled={starting}>
+            {t('Back')}
+          </button>
+        </div>
+      </>
+    )
   }
 
   // useReducer는 useState의 사촌이다. useState는 화면이 새 값을 직접 끼워 넣지만
@@ -271,6 +307,15 @@ function DungeonRun({ templates, run, tier, stats, foodId, heldStacks, waits, tr
     if (state.cleared || state.defeated) return
 
     function handleKeyDown(event) {
+      // Esc: 런 창을 열고 닫는다. 문이 열리기 전에는 Leave 버튼이 있고, 연습장에는 그만둘 런이 없다.
+      if (event.code === 'Escape') {
+        if (training || !state.gateOpen || event.repeat) return
+        event.preventDefault()
+        setMenuOpen((open) => !open)
+        setChoosingFood(false)
+        return
+      }
+
       // Tab: 다음 몬스터를 대상으로. 기본 동작(다음 버튼으로 포커스 이동)을 막지 않으면 전투 중에 포커스가
       // Abandon run으로 옮겨 가서, 스페이스나 엔터 한 번에 런이 끝날 수 있다. 꾹 누르면 대상이 빠르게
       // 돌아 원하는 몬스터에서 멈출 수 없으므로 반복 입력은 거른다.
@@ -336,7 +381,7 @@ function DungeonRun({ templates, run, tier, stats, foodId, heldStacks, waits, tr
       window.removeEventListener('keyup', handleKeyUp)
       window.removeEventListener('blur', handleBlur)
     }
-  }, [state.cleared, state.defeated, training])
+  }, [state.cleared, state.defeated, state.gateOpen, training])
 
   // complete 요청이 실패한 이유({ message, canRetry }). 보상은 서버가 주므로, 실패하면 받지 못했다는
   // 걸 알려야 한다. canRetry는 "다시 보내면 성공할 수 있는가"다 — 네트워크 끊김이나 서버 고장(5xx)은
@@ -659,6 +704,8 @@ function DungeonRun({ templates, run, tier, stats, foodId, heldStacks, waits, tr
   }
 
   const buffed = state.tick < state.marketPriceRage.endTick
+  // 결과창이 음식을 묻는 중인가. Esc 창에서 음식을 고르다 죽으면 그 선택은 버리고 결과창이 처음부터 뜬다.
+  const resultChoosingFood = choosingFood && !menuOpen
 
   return (
     <div className="dungeon">
@@ -785,8 +832,13 @@ function DungeonRun({ templates, run, tier, stats, foodId, heldStacks, waits, tr
                 </button>
               )}
               {/* 클리어하면 결과창의 Leave가 같은 일을 하므로 숨긴다. */}
+              {/* 싸우는 중에는 Esc와 같은 창을 연다 — 한 번 눌러 런이 끝나지 않게(2026-12-10 J). 죽은 뒤에는
+                  결과창에 홈으로 가는 버튼이 없어서 이 버튼이 바로 나간다. */}
               {state.gateOpen && !state.cleared && (
-                <button type="button" className="hud-button leave-button" onClick={onLeave}>{t('Abandon run')}</button>
+                <button type="button" className="hud-button leave-button" onClick={state.defeated ? onLeave : toggleMenu}>
+                  {!state.defeated && <kbd className="main-key">Esc</kbd>}
+                  {t('Abandon run')}
+                </button>
               )}
             </>
           )}
@@ -840,6 +892,17 @@ function DungeonRun({ templates, run, tier, stats, foodId, heldStacks, waits, tr
           <p className="run-countdown" style={{ top: mapTop + tileSize, margin: 0 }}>{secondsToStart}</p>
         )}
 
+        {/* Esc 창. 죽거나 깨면 사라지고 결과창이 뜬다. */}
+        {menuOpen && !state.defeated && !state.cleared && (
+          <div className="run-result-place" style={{ top: mapTop, height: mapHeight }}>
+            {choosingFood ? (
+              <section className="run-result">{foodStep(onRestart)}</section>
+            ) : (
+              <RunMenu onResume={toggleMenu} onRestart={() => askFood(onRestart)} onTiers={onBack} onHome={onLeave} />
+            )}
+          </div>
+        )}
+
         {/* 결과창. 런이 끝난 뒤라 칸을 덮어도 된다(J 결정, 2026-12-01). 죽었든 깼든 같은 자리에 뜬다. */}
         {(state.defeated || state.cleared) && (
           // 클리어 창만 느려지는 동안 기다렸다 나타난다(game.css의 result-in). 기다리는 시간을 CSS에 따로 적지
@@ -849,24 +912,11 @@ function DungeonRun({ templates, run, tier, stats, foodId, heldStacks, waits, tr
             style={{ top: mapTop, height: mapHeight, '--slow-ms': `${SLOW_MS}ms` }}
           >
             <section className="run-result">
-              {choosingFood && (
-                <>
-                  <h2 className="run-result-title">{t('Change food?')}</h2>
-                  <FoodPicker templates={templates} heldStacks={heldStacks} value={nextFoodId} onChange={setNextFoodId} />
-                  <div className="run-result-row">
-                    <button type="button" className="hud-button" onClick={() => retryWith(nextFoodId)} disabled={starting} autoFocus>
-                      {t('Start')}
-                    </button>
-                    <button type="button" className="hud-button" onClick={() => setChoosingFood(false)} disabled={starting}>
-                      {t('Back')}
-                    </button>
-                  </div>
-                </>
-              )}
+              {resultChoosingFood && foodStep(retryWith)}
 
               {/* 백로그: 죽어도 페널티는 없다. 마을로 나가기는 Abandon run이다. Tiers는 새로 연 높은 단에서 지고
                   한 단 내려가려는 경우를 위해 실패 창에도 둔다(J 결정, 2026-12-03). 마을을 돌아 다시 걸어오지 않게. */}
-              {!choosingFood && state.defeated && (
+              {!resultChoosingFood && state.defeated && (
                 <>
                   <h2 className="run-result-title overtime">{t('Defeated')}</h2>
                   <div className="run-result-row">
@@ -878,7 +928,7 @@ function DungeonRun({ templates, run, tier, stats, foodId, heldStacks, waits, tr
 
               {/* 보상은 응답이 온 뒤에만 그린다 — 응답 전이나 실패했을 때는 아직 받지 못한 보상이라서다
                   (실패 이유는 아래 줄이 보여 준다). */}
-              {!choosingFood && state.cleared && (
+              {!resultChoosingFood && state.cleared && (
                 <>
                   <h2 className="run-result-title">{t('Cleared')}</h2>
                   <div className="run-result-row">
@@ -915,7 +965,7 @@ function DungeonRun({ templates, run, tier, stats, foodId, heldStacks, waits, tr
               {/* 순위는 클리어가 서버에 적힌 뒤에 그린다. Leaderboard는 뜰 때 순위를 받으므로, 먼저 그리면 방금
                   깬 기록이 서버에 적히기 전의 순위를 보여 준다. 이름은 여기서만 정한다(J 결정, 2026-11-27).
                   저장한 이름은 App의 player에도 넣어 둔다 — 다음 클리어 때 칸이 그 이름으로 채워져 있게. */}
-              {!choosingFood && clearSaved && (
+              {!resultChoosingFood && clearSaved && (
                 <Leaderboard
                   title={t('Leaderboard')}
                   nickname={nickname}
@@ -934,7 +984,7 @@ function DungeonRun({ templates, run, tier, stats, foodId, heldStacks, waits, tr
 // 돌아간다. 상태를 되돌리는 reset 이벤트를 따로 만들지 않아도 되는 가장 짧은 방법이다. runId가 아니라 attempt인
 // 이유: 첫 판은 복도에 선 뒤에야 런이 열려서, runId로 하면 문이 열리는 순간 서 있던 자리가 처음으로 돌아간다.
 function Dungeon({ attempt, ...props }) {
-  return <DungeonRun key={attempt} waits={!props.training && attempt === 0} {...props} />
+  return <DungeonRun key={attempt} {...props} />
 }
 
 export default Dungeon
