@@ -936,6 +936,19 @@ Eight mutations of `fitScale` (rounding up or to nearest, not rounding, max for 
 1, dropping either axis, a cap at 5) were all caught. The tests of `motion.js` and
 `sprites.js` were adjusted to their new arguments, not extended. The layout has no tests.
 
+### AB. Cast tracker — `meteredReducer`, `addToRecentCasts` (2026-12-10)
+
+| # | Case | Why |
+|---|---|---|
+| CT1 | A skill that fires adds one entry, Q and E included; a queued press is added on the tick it fires | The list shows what happened, not what was pressed |
+| CT2 | A press with no target or not enough Rage changes nothing | A refused skill leaves no `cast` event |
+| CT3 | A cast followed by a move key and the next tick is listed once | Same trap as DM2: non-tick actions keep the tick's events |
+| CT4 | A sixth cast drops the oldest, and every entry has its own `seq` | `RECENT_CASTS_MAX` is 5; the screen keys icons on `seq` |
+| CT5 | Auto-attacks, bleed ticks and boss casts are not listed; Reset in the training room empties the list | Only the player's own skills; a boss telegraph is also a `cast` event |
+
+The author approved CT1–CT5. The icons, their place and the order on screen were checked by
+hand in the browser. Breakages added for this slice: 5, all caught.
+
 ## Mutation check
 
 Each rule in `rules.js` was broken on purpose, one at a time, and the suite was
