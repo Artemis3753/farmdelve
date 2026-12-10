@@ -64,12 +64,8 @@ export function useWalk({ start, step, onStep }) {
       setPlayer(next)
       if (!moved) return
 
-      // 움직임을 줄이라고 설정했으면 먼지를 아예 만들지 않는다. CSS로 애니메이션만 끄면 끝났다는 알림
-      // (onAnimationEnd)이 오지 않아 목록에서 지워지지 않고 쌓인다.
-      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-        const puff = { id: nextPuffIdRef.current++, x: before.x, y: before.y, direction }
-        setPuffs((prev) => [...prev, puff])
-      }
+      const puff = { id: nextPuffIdRef.current++, x: before.x, y: before.y, direction }
+      setPuffs((prev) => [...prev, puff])
 
       nextStepAt = now + STEP_MS
       if (callbacksRef.current.onStep(next)) {

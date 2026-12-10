@@ -3,7 +3,6 @@ import { playSound } from '../audio.js'
 import ItemIcon from '../components/ItemIcon.jsx'
 import LoopEffects from '../components/LoopEffects.jsx'
 import { cropStage } from '../crops.js'
-import { prefersReducedMotion } from '../reducedMotion.js'
 import { harvestSound } from '../sounds.js'
 import GREENHOUSE_EFFECTS from '../greenhouseEffects.json'
 import { mergeStack } from '../stacks.js'
@@ -321,7 +320,6 @@ function Greenhouse({ templates, player, onPlayerChange, onLeave }) {
     setJackpot({ seeds, at, plotNumber })
 
     // class를 붙였다 떼는 대신 animate()를 쓴다 — 잇달아 터져도 매번 처음부터 흔들린다.
-    if (prefersReducedMotion()) return
     const power = (seeds >= 4 ? 3 : 1.5) * scale
     stageRef.current?.animate(
       [0, -1, 1, -0.7, 0.7, -0.3, 0].map((x, i) => ({ transform: `translate(${x * power}px, ${(i % 2 ? 1 : -1) * Math.abs(x) * power * 0.5}px)` })),

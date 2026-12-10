@@ -10,7 +10,6 @@ import { useEffect, useLayoutEffect, useRef } from 'react'
 import { CORRIDOR_HEIGHT, distanceBetween } from '../combat/rules.js'
 import { darknessAt } from '../light.js'
 import { knockbackOffset, knockDirection } from '../knockback.js'
-import { prefersReducedMotion } from '../reducedMotion.js'
 import { cameraLeft, slideAt, snap, SLIDE_MS } from '../motion.js'
 import { visualNow } from '../hitStop.js'
 import {
@@ -215,9 +214,8 @@ function SpriteLayer({ player, monsters, events, channel, glowing, defeated, nam
         if (event.target === 'player') lungesRef.current.set(event.source, now)
 
         // 출혈은 맞는 순간이 없으므로 밀지 않는다. 보스는 몸이 커서 두어 픽셀 밀려도 읽히지 않아 뺀다.
-        // 움직임을 줄이는 설정이면 아무도 밀지 않는다.
         const struck = event.source === 'player' && event.ability !== 'bleed' ? positions.get(event.target) : undefined
-        if (struck && !struck.reach && !prefersReducedMotion()) {
+        if (struck && !struck.reach) {
           knocksRef.current.set(event.target, { start: now, direction: knockDirection(player, struck), heavy: event.crit })
         }
       }

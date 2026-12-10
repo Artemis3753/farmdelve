@@ -332,13 +332,6 @@
   to { transform: scale(1); }
 }
 
-/* 움직임 줄이기: 배너와 ×n은 그대로 보이고, 번쩍임·튀어나옴·솟기만 뺀다. 별은 남긴다. */
-@media (prefers-reduced-motion: reduce) {
-  .greenhouse-flash { display: none; }
-  .greenhouse-banner { animation: none; }
-  .greenhouse-room .greenhouse-pop { animation-name: greenhouse-celebration; }
-}
-
 /* ── 확률표 ── */
 
 .greenhouse-room .greenhouse-odds {

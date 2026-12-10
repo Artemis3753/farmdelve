@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react'
 import { pickShake, replaces, SHAKE_MS, shakeOffset } from './shake.js'
-import { prefersReducedMotion } from './reducedMotion.js'
 import { slowedNow } from './slowMotion.js'
 
 // 큰 타격에 frameRef의 요소(복도 틀)를 짧게 흔든다. 계산은 shake.js, 여기는 사건을 받아 요소에 쓰는 일이다.
@@ -24,8 +23,7 @@ export function useShake({ events, monsters, scale, frameRef, slowFromRef }) {
     const shake = pickShake(fresh, bossIdRef.current)
     bossIdRef.current = monsters.find((m) => m.reach)?.id ?? bossIdRef.current
 
-    // 움직임을 줄이는 설정이면 흔들지 않는다. 사건 장부는 위에서 이미 갱신했으므로 나중에 설정을 바꿔도 옛 사건이 터지지 않는다.
-    if (shake === null || prefersReducedMotion()) return
+    if (shake === null) return
 
     const now = slowedNow(performance.now(), slowFromRef.current)
     const running = runRef.current

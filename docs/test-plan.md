@@ -883,17 +883,14 @@ all pure functions, so they run in node; the table says what each file proves.
 | `shake.test.js` | Which events shake and how hard (crit, Overhead Slam, boss death; not bleed, not damage taken), the strongest of a batch wins, the offset is whole pixels, decays, is deterministic per seed, and `replaces` keeps a stronger running shake |
 | `debris.test.js` | Pieces are deterministic per seed, land on the far side from the hero, fly then lie still then fade, are drawn on whole device pixels, and dummy and boss make none |
 | `hitStop.test.js` | The clock stands still during a stop, catches up at 1.5 times, never runs backwards or ahead of real time, never lags more than 120 ms, folds stops that overlap, and sits correctly under slow motion |
-| `whiteFlash.test.js` | The arc is pure white for 0.06 s then its own colours, covers the same pixels either way, both copies advance together, and with reduced motion it skips the white |
+| `whiteFlash.test.js` | The arc is pure white for 0.06 s then its own colours, covers the same pixels either way, and both copies advance together |
 | `skillEffects.test.js` | Only the hero's Overhead Slam draws an arc, the arc is red, and the slam sparks wait for it; the rift quake and rune circle sit on the tile Tilling was used on (floor and 4 pixels below the middle), the quake's seed follows the cast, and the ring is shrunk to 0.4 |
 
-Mutation: only the reduced-motion case of `whiteFlash.test.js` was broken on purpose (the guard
-removed, the case failed, the guard put back). The other cases were not.
+Mutation: none of these cases was broken on purpose and left in the suite. (The one that was, the
+reduced-motion case, was removed on 2026-12-10 with the setting.)
 
-Not covered: the reduced-motion guards in `useHitStops.js`, `useShake.js`, `SpriteLayer.jsx` and
-`EffectLayer.jsx` (they live inside React hooks and components, which have no test here; the rift's was seen in headless Chrome with reduced motion on, the others were not), and whether
-the five look right. The author looked at knockback, shake, the crescent and hit stop in the browser
-on 2026-12-06 and raised no complaint. Debris was not looked at, and nobody turned reduced motion on
-in the browser.
+Not covered: whether the five look right. The author looked at knockback, shake, the crescent and hit
+stop in the browser on 2026-12-06 and raised no complaint. Debris was not looked at.
 
 ## Movement rule change (2026-11-17)
 

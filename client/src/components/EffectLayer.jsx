@@ -33,7 +33,6 @@ import {
   burstAuraEffect, effectsFor, rageAuraEffect, riftQuakeEffect, riftRuneEffect, spinCue, spinEffect, EFFECT_SCALE,
 } from '../skillEffects.js'
 import { visualNow } from '../hitStop.js'
-import { prefersReducedMotion } from '../reducedMotion.js'
 import { whiteFirst } from '../whiteFlash.js'
 import { FRAME_SIZE, MONSTER_SHEETS } from '../sprites.js'
 
@@ -261,10 +260,7 @@ function EffectLayer({ events, monsters, nameOf, player, channel, tick, raging, 
 
     effectsRef.current.push(...spreadNumbers(fresh.flatMap((event) => numbersFor(event, now, positionOf))))
     // 파편은 바닥에 깔리는 것이라 맨 앞(unshift)에 넣어 먼저 그린다 — 뒤에 push되는 숫자가 파편에 가려지지 않는다.
-    // 움직임을 줄이는 설정이면 파편을 만들지 않는다(날아가는 조각이 곧 움직임이다).
-    if (!prefersReducedMotion()) {
-      effectsRef.current.unshift(...fresh.flatMap((event) => debrisFor(event, now, positionOf, sheetsRef.current.get(event.target))))
-    }
+    effectsRef.current.unshift(...fresh.flatMap((event) => debrisFor(event, now, positionOf, sheetsRef.current.get(event.target))))
 
     // 소리도 여기서 낸다. 같은 사건을 두 번 세지 않는 장부(lastSeqRef)와 고리의 번호(lastSpinRef)가 여기 있어서,
     // 다른 곳에서 내면 같은 장부를 하나 더 들어야 한다.
@@ -304,8 +300,6 @@ function EffectLayer({ events, monsters, nameOf, player, channel, tick, raging, 
 
     // 균열도 사건이 아니라 상태(Tilling이 켜져 있는가)를 따른다. 켜진 순간 땅이 한 번 갈라지고 룬 고리가 돌기 시작하며,
     // 끝나면 고리를 멈춘다. 시전 사건에 묶지 않은 이유는 고리와 같은 자리(state.tilling)에서 두 이펙트가 나와야 해서다.
-    // 움직임을 줄이는 설정이어도 그린다. 칸의 주황 표시는 1초 뒤에 사라져서, 여기서 빼면 균열이 어디 남아 있는지 알 길이
-    // 없다(Windows에서 "애니메이션 효과"를 끈 플레이어에게 안 보였다, 2026-12-10).
     const riftOn = rift !== null
     if (riftOn && riftRef.current?.endTick !== rift.endTick) {
       riftRef.current?.rune.fx.stop()

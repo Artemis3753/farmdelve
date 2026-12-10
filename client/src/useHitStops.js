@@ -1,6 +1,5 @@
 import { useLayoutEffect, useRef } from 'react'
 import { HIT_STOP_MS, hasHeavyHit, pruneStops } from './hitStop.js'
-import { prefersReducedMotion } from './reducedMotion.js'
 
 // 사건 목록을 보고 무거운 한 방이 있으면 멈춤 목록(hitStop.js)에 하나 더한다. 목록은 렌더가 아니라 매 프레임
 // 그림 레이어들이 읽으므로 ref에 둔다(slowFromRef와 같은 이유).
@@ -18,8 +17,7 @@ export function useHitStops(events) {
   useLayoutEffect(() => {
     const heavy = hasHeavyHit(events, lastSeqRef.current)
     if (events.length > 0) lastSeqRef.current = Math.max(lastSeqRef.current, events.at(-1).seq)
-    // 움직임을 줄이는 설정이면 멈추지 않는다. 장부(lastSeqRef)는 위에서 이미 갱신했으므로 설정을 바꿔도 옛 사건이 터지지 않는다.
-    if (!heavy || prefersReducedMotion()) return
+    if (!heavy) return
     const at = performance.now()
     stopsRef.current = pruneStops([...stopsRef.current, { at, duration: HIT_STOP_MS }], at)
   }, [events])
