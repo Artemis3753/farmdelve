@@ -34,12 +34,11 @@ describe('effectsFor', () => {
     expect(name({ type: 'cast', source: 'player', ability: 'marketPriceRage' })).toEqual(['rageBurst'])
   })
 
-  // 시전은 맞은 피해가 대신 그린다. 땅 갈기 쿨기와 회복은 이펙트가 없다.
+  // 시전은 맞은 피해가 대신 그린다. 땅 갈기 쿨기는 이펙트가 없다.
   test('other events draw nothing', () => {
     for (const ability of ['furiousThrust', 'overheadSlam', 'whirlingSlash', 'tilling']) {
       expect(run([{ type: 'cast', source: 'player', ability }], {})).toEqual([])
     }
-    expect(run([{ type: 'heal', source: 'player', target: 'player', ability: 'whirlingSlash', amount: 20 }], {})).toEqual([])
     expect(run([{ type: 'death', source: 1, target: 'player' }], { 1: at(6, 5) })).toEqual([])
   })
 
@@ -259,7 +258,7 @@ describe('spinCue', () => {
   })
 
   test('the cue comes two ticks before the damage', () => {
-    const channel = { ticksLeft: 2, nextTickTick: 57, connected: false }
+    const channel = { ticksLeft: 2, nextTickTick: 57 }
     expect(spinCue(channel, 54)).toBe(null)
     expect(spinCue(channel, 55)).toBe(57)
     expect(spinCue(channel, 56)).toBe(57)

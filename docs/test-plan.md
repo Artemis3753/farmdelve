@@ -216,8 +216,8 @@ file is `client/src/combat/rules.test.js`; run it with `npm test` in `client/`.
   diagonals included, with no cap, for 90 before armor (40 until 2026-11-27), and the range is checked again on
   every tick: walking out of range wastes the tick, walking back resumes it. The player may
   walk during the channel and the auto-attack keeps swinging. The channel cannot be
-  interrupted. When it ends, if at least one tick connected, the player heals 20 (never
-  past full health). The channel holds the GCD until it ends (1c, 0.7 s, still holds the
+  interrupted. It does not heal (a completion heal of 20 was removed on 2026-12-10; its
+  mutation rows below are history). The channel holds the GCD until it ends (1c, 0.7 s, still holds the
   normal 1 s GCD), so no other skill can start in the meantime, and a press in the last 3
   ticks is remembered and fires after the final tick. Within one tick the order is:
   monsters hit, the channel ticks, the bleeds tick, a remembered skill fires, the
@@ -266,8 +266,7 @@ what happened, the way the WoW combat log does next to the game state.
   swing is still drawn (like WoW's `SPELL_CAST_SUCCESS`). `amount` is the damage after
   armor; damage past the remaining health (WoW's `overkill`) is not recorded. Monsters that
   hit on the same tick record one event each, though health still drops once by the sum. A
-  death comes right after the damage that caused it. The Whirling Slash heal records what
-  was actually restored, and nothing when that is 0.
+  death comes right after the damage that caused it.
 
 ## Dungeon clear rules (decided 2026-11-27)
 
@@ -446,7 +445,7 @@ the rest arrived.
 | G3 | The range is checked on every tick: a tick spent out of range is lost, and coming back resumes (two of three ticks hit) | The spec says walking away wastes ticks and walking back resumes them, with no separate rule | — |
 | G4 | Every enemy within range 1 is hit, diagonals included, with no cap (eight around the player), and one at range 2 is not | "Every enemy in range 1" is the area; the ring is full, so the outer enemy cannot walk in | — |
 | G5 | Armor cuts each tick and it is rounded: 250 gives 80, 100 gives 91, 300 gives 77 | Ticks share the one armor rule (the bleed will ignore it later) | The bleed |
-| G6 | On completion it heals 20 if any tick connected, never past full health, not before the end, and not if no tick connected; one early tick is enough | The spec: the heal lands only if at least one tick connected | Whether 20 is a good number |
+| G6 | It heals nothing, even when every tick connected | The completion heal was removed on 2026-12-10 | — |
 | G7 | It starts even with nobody in range (Rage spent, GCD held 35 ticks); under 1c nothing happens; 2.5c spends 2c, leaves 0.5c and ticks twice | An empty channel is the cost of bad positioning; the usual spender rules | — |
 | G8 | The channel holds the GCD to its end: an early press is dropped, one in the last 3 ticks fires after the final tick, 1c holds 10 ticks not 7, and a remembered second Whirling Slash starts after the first one finishes | "Other skills not pressed during the channel" comes out of the GCD; the order of the last tick and the remembered skill matters | — |
 | G9 | The player can walk during the channel, which keeps running | The spec: movement is allowed while channeling | — |
@@ -471,7 +470,7 @@ the bleed ticks (their comments say how many).
 | H8 | Refreshing in the last 30%: all the time left is carried over and the tick schedule is kept | The pandemic rule | — |
 | H9 | Refreshing earlier: only 30% of the new duration is carried (5c +42 ticks, 1c +18); an end between ticks gives no partial tick | The pandemic cap, and integer ticks | — |
 | H10 | A monster killed by a bleed tick (down to exactly 0 too) is removed, and the target moves on if it was the target | The same kill rules as every other hit | — |
-| H11 | On a tick where the channel and a bleed both land, the channel comes first (seen through the heal) | The order inside a tick is a rule | — |
+| H11 | On a tick where the channel and a bleed both land, the channel comes first (seen through the events) | The order inside a tick is a rule | — |
 | H12 | A remembered Whirling Slash applies the bleed when it fires, counted from that tick | The queue reads the world when the skill fires | — |
 | H13 | A bleed tick that kills the target comes before a remembered skill, which finds no target (Rage unchanged) | The order inside a tick | — |
 | H14 | A bleed tick that kills the target comes before the auto-attack, which swings at the next target | The order inside a tick | — |
@@ -490,7 +489,7 @@ the bleed ticks (their comments say how many).
 | I7 | Brutal Swing and each Whirling Slash tick record one damage event per enemy hit; the channel press records only the cast | One effect per enemy | — |
 | I8 | A bleed tick records damage from the player with ability `bleed`, ignoring armor (50 beside a channel tick of 80) | The bleed has its own effect | — |
 | I9 | A kill records death right after the damage, by a hit or by a bleed; `amount` is not cut down to the health left | The death effect follows the hit | — |
-| I10 | The Whirling Slash heal records the amount actually restored (20, or 10 from 990) after the tick's damage, and nothing at full health | No "+0" on screen | — |
+| I10 | Removed on 2026-12-10 with the Whirling Slash heal | — | — |
 | I11 | A player killed by a monster records death after the damage | The defeat effect | — |
 | I12 | A skill remembered in the GCD records nothing when pressed, and cast and damage when it fires | The event belongs to the moment the skill goes | — |
 
@@ -713,7 +712,7 @@ event on every tick of an enraged monster survived; it now also checks the next 
 | DM1 | A Furious Thrust hit of 50 adds 50 to `total` and to `bySkill.furiousThrust` | The basic sum, keyed by the event's `ability` |
 | DM2 | A Furious Thrust between two ticks, then a move key, then the next tick, counts the hit once | Non-tick actions append to the tick's event list without clearing it; counting the whole list would count earlier events again (`seq` decides what is new) |
 | DM3 | A crit hit and a bleed tick add the amount written on their events, the bleed under `bleed` | Crits and bleeds are counted at what they actually took off |
-| DM4 | A monster hitting the player and a Whirling Slash heal change nothing | Only damage the player deals |
+| DM4 | A monster hitting the player changes nothing | Only damage the player deals |
 | DM5 | A tick with an aggroed monster adds one combat tick; a resting tick with none adds nothing | Combat time is the time health does not regenerate |
 | DM6 | The tick that kills the last aggroed monster still adds a combat tick, and so does the tick that pulls a pack | "Aggroed at the start or the end of the tick" |
 | DM7 | Non-tick actions add no combat tick; after defeat the same state object comes back with the meter unchanged | Combat time moves with ticks only, and a frozen fight does not redraw |

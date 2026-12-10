@@ -107,7 +107,6 @@ const PLAYER_HIT_TEXT = '#FF6B5A'
 // 않아서, 출혈 줄(game.css .bleed-gauge)과 같은 보라로 바꿨다(2026-12-06 J). 글자도 직접 피해와 같은 크기로 키웠다 —
 // 작은 글자는 보라와 만나 더 안 보였다. 크기가 같아도 색으로 갈린다.
 const BLEED_TEXT = '#B15CFF'
-const HEAL_TEXT = '#4ADE80'
 // 직접 피해의 치명타. 게임의 강조 금색(SpriteLayer GLOW_COLOR, game.css)과 같은 색이라 새 색을 늘리지 않는다.
 const CRIT_TEXT = '#FFD24A'
 
@@ -163,10 +162,6 @@ function numbersFor(event, start, positionOf) {
         color: event.crit ? CRIT_TEXT : HIT_TEXT, steps: 2 + critStep, icon: event.crit ? 'gold' : null,
       },
     ]
-  }
-
-  if (event.type === 'heal') {
-    return [{ kind: 'number', ...positionOf('player'), start, duration: NUMBER_MS, offset: 0, text: `+${event.amount}`, color: HEAL_TEXT, steps: 2 }]
   }
 
   if (event.type === 'death' && event.target === 'player') {

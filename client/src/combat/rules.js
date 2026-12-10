@@ -131,13 +131,11 @@ const SWING_MAX_TARGETS = 5;
 
 // Whirling Slash: a channeled spender. It spins 0.7 s per point, one tick per
 // point, hitting every enemy within range 1 for attack power ×
-// SPIN_TICK_COEFFICIENT. If any tick hit, it heals SPIN_COMPLETION_HEAL at the end
-// (a fixed value, independent of attack power). The coefficient is set so that
+// SPIN_TICK_COEFFICIENT. The coefficient is set so that
 // against 4 enemies a GCD of channeling earns as much as Overhead Slam; with one
 // target Slam is still better. The math is in the backlog.
 const SPIN_TICK_INTERVAL = secondsToTicks(0.7);
 const SPIN_TICK_COEFFICIENT = 10;
-const SPIN_COMPLETION_HEAL = 20;
 
 // Whirling Slash's bleed hits every enemy within range 1 when the channel starts.
 // Duration is 4 s + 2 s per point, a multiple of the 2 s tick so ticks fit
@@ -226,7 +224,6 @@ export function skillNumbers(attackPower) {
       // One point is one channel tick, so the interval is the time per point.
       tickTicks: SPIN_TICK_INTERVAL,
       tickDamage: SPIN_TICK_COEFFICIENT * attackPower,
-      heal: SPIN_COMPLETION_HEAL,
       // Bleed tick damage = base + per-point × points.
       bleedDamage: bleedTickDamage(0, attackPower),
       bleedDamagePerPoint: bleedTickDamage(1, attackPower) - bleedTickDamage(0, attackPower),
@@ -498,9 +495,7 @@ export function createInitialState(monsters, packs, gateOpen = true, tier = 1, s
     rage: 0,
     gcdReadyTick: 0,
     queuedSkill: null,
-    // Running channel (Whirling Slash): null, or { ticksLeft, nextTickTick,
-    // connected }. connected is whether any tick hit, the condition for the heal
-    // at the end.
+    // Running channel (Whirling Slash): null, or { ticksLeft, nextTickTick }.
     channel: null,
     // The two cooldowns. endTick: the effect is on while the tick is below it.
     // readyTick: usable again from then (0 = from the start). The rift's position
@@ -1205,7 +1200,6 @@ function castChannelSkill(state, skillId) {
     channel: {
       ticksLeft: points,
       nextTickTick: state.tick + SPIN_TICK_INTERVAL,
-      connected: false,
     },
     gcdReadyTick: state.tick + Math.max(GCD_TICKS, points * SPIN_TICK_INTERVAL),
   };
@@ -1335,8 +1329,7 @@ function burstingStep(state) {
 
 // Channel ticks: when due it hits every enemy within 1 tile at that moment (no
 // cap). The area is rechecked each tick, so walking out wastes that tick and coming
-// back resumes it. After the last tick, if any tick hit, the player heals (up to max
-// health) and the channel ends. It does not block movement or auto-attack. Monster
+// back resumes it. The channel does not block movement or auto-attack. Monster
 // attacks run first, so a player killed this tick cannot spin.
 function channelStep(state) {
   const channel = state.channel;
@@ -1347,29 +1340,14 @@ function channelStep(state) {
   for (const monster of inRange) next = damageMonster(next, monster, SPIN_TICK_COEFFICIENT * state.playerAttackPower, 'whirlingSlash');
   next = retargetIfLost(next);
 
-  const connected = channel.connected || inRange.length > 0;
-  if (channel.ticksLeft > 1) {
-    return {
-      ...next,
-      channel: {
-        ticksLeft: channel.ticksLeft - 1,
-        nextTickTick: channel.nextTickTick + SPIN_TICK_INTERVAL,
-        connected,
-      },
-    };
-  }
-
-  // The heal event records the amount actually gained and is skipped at 0 (nothing
-  // hit, or health already full); there is no reason to show "+0".
-  const playerHp = connected
-    ? Math.min(state.playerMaxHp, state.playerHp + SPIN_COMPLETION_HEAL)
-    : state.playerHp;
-  const healed = playerHp - state.playerHp;
-  const done = { ...next, channel: null, playerHp };
-  if (healed === 0) return done;
-  return record(done, {
-    type: 'heal', source: 'player', target: 'player', ability: 'whirlingSlash', amount: healed,
-  });
+  if (channel.ticksLeft === 1) return { ...next, channel: null };
+  return {
+    ...next,
+    channel: {
+      ticksLeft: channel.ticksLeft - 1,
+      nextTickTick: channel.nextTickTick + SPIN_TICK_INTERVAL,
+    },
+  };
 }
 
 

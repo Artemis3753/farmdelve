@@ -93,7 +93,6 @@ export function tooltipLines(skill, attackPower) {
         [t('Damage {n} / spin', { n: n.tickDamage }), `${n.tickDamage * n.minPoints}–${n.tickDamage * n.maxPoints}`],
         [t('Bleed {n} +{per} / Rage', { n: n.bleedDamage, per: n.bleedDamagePerPoint }), t('{time} tick', { time: seconds(n.bleedIntervalTicks) })],
         [t('Duration {base} +{per} / Rage', { base: seconds(n.bleedBaseTicks), per: seconds(n.bleedTicksPerPoint) })],
-        [t('Heal {n}', { n: n.heal })],
       ]
     case 'marketPriceRage':
       return [
