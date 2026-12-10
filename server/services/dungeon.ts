@@ -33,21 +33,23 @@ export async function enterDungeon(playerId: number, tier: number, foodId: numbe
     await client.query('BEGIN');
 
     // Lock order everywhere: player → plot/gear → stack, dungeon_run last.
-    const player = await client.query<{ highest_tier_cleared: number }>(
-      `SELECT highest_tier_cleared FROM player
+    const player = await client.query<{ highest_tier_cleared: number; open_tiers: number }>(
+      `SELECT highest_tier_cleared,
+              LEAST(highest_tier_cleared + $2, (SELECT MAX(tier) FROM dungeon_tier_template)) AS open_tiers
+         FROM player
         WHERE player_id = $1
         FOR UPDATE`,
-      [playerId],
+      [playerId, ENTRY_MARGIN],
     );
 
     if (player.rowCount === 0) {
       throw serviceError(404, 'player_not_found');
     }
 
-    const highest = player.rows[0].highest_tier_cleared;
+    const { highest_tier_cleared: highest, open_tiers: openTiers } = player.rows[0];
 
-    // highest + 2 == tier must pass, hence not <=.
-    if (highest + ENTRY_MARGIN < tier) {
+    // Capped at the top tier: best + 2 alone let 11 and 12 reach the INSERT and 500.
+    if (tier > openTiers) {
       throw serviceError(409, 'tier_too_high', { highestTierCleared: highest });
     }
 

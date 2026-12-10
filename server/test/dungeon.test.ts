@@ -292,4 +292,43 @@ describe('dungeon enter HTTP', () => {
     expect(res.body.tier).toBe(1);
     expect(await countRuns()).toBe(1);
   });
+
+  async function setHighestCleared(tier: number) {
+    await pool.query('UPDATE player SET highest_tier_cleared = $2 WHERE player_id = $1', [
+      playerId,
+      tier,
+    ]);
+  }
+
+  // 최고 기록 + 2만 보면 9·10단 플레이어의 11·12단이 통과해 외래 키에 걸려 500이 됐다.
+  it.each([
+    [9, 11],
+    [10, 11],
+    [10, 12],
+  ])('DE3: with tier %i cleared, tier %i is 409 and opens no run', async (highest, tier) => {
+    await setHighestCleared(highest);
+
+    const res = await request(createApp())
+      .post('/api/dungeon/enter')
+      .set('Cookie', cookie)
+      .send({ tier });
+
+    expect(res.status).toBe(409);
+    expect(res.body).toEqual({ reason: 'tier_too_high', details: { highestTierCleared: highest } });
+    expect(await countRuns()).toBe(0);
+  });
+
+  // DE3의 짝. 상한을 한 칸 낮게 잡으면 여기서 걸린다.
+  it('DE4: with tier 9 cleared, tier 10, the highest, still opens a run', async () => {
+    await setHighestCleared(9);
+
+    const res = await request(createApp())
+      .post('/api/dungeon/enter')
+      .set('Cookie', cookie)
+      .send({ tier: 10 });
+
+    expect(res.status).toBe(200);
+    expect(res.body.tier).toBe(10);
+    expect(await countRuns()).toBe(1);
+  });
 });
