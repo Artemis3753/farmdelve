@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { applyFood, gearStats, upgradedStat } from './stats.js'
+import { applyFood, gearStats, sheetStats, upgradedStat } from './stats.js'
 
 // 케이스 목록과 이유는 docs/test-plan.md의 Q절(GS1~GS8)에 있다. 정답은 백로그 공식
 // base × (1 + 0.1 × 단계)에서 손으로 뽑은 숫자다.
@@ -80,5 +80,22 @@ describe('applyFood', () => {
 
   test('FD8: without food the stats are unchanged', () => {
     expect(applyFood(BASE, undefined)).toEqual(BASE)
+  })
+})
+
+// 거처 능력치 판(2026-12-10). Power는 치명타까지 넣은 평균 한 방: 공격력 × (1 + 치명타 확률), 치명타가 2배라서다.
+describe('sheetStats', () => {
+  test('SH1: all five at +10', () => {
+    // 치명타 0.05 + 100/1100, 감소 224/1224, Power 20 × 1.1409 = 22.8 → 23
+    const sheet = sheetStats({ attackPower: 20, maxHp: 4000, armor: 224, crit: 100 })
+    expect(sheet).toMatchObject({ power: 23, attackPower: 20, maxHp: 4000, armor: 224 })
+    expect(sheet.critChance).toBeCloseTo(0.1409, 4)
+    expect(sheet.reduction).toBeCloseTo(0.183, 4)
+  })
+
+  test('SH2: no crit rating and no armor leaves the base 5% and no reduction', () => {
+    // 100 × 1.05 = 105
+    const sheet = sheetStats({ attackPower: 100, maxHp: 2000, armor: 0, crit: 0 })
+    expect(sheet).toMatchObject({ power: 105, critChance: 0.05, reduction: 0 })
   })
 })

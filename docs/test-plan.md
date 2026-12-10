@@ -949,6 +949,17 @@ Eight mutations of `fitScale` (rounding up or to nearest, not rounding, max for 
 The author approved CT1–CT5. The icons, their place and the order on screen were checked by
 hand in the browser. Breakages added for this slice: 5, all caught.
 
+### AC. Shelter stat sheet and font glyphs — `sheetStats`, `glyphs.test.js` (2026-12-10)
+
+| # | Case | Why |
+|---|---|---|
+| SH1 | All five pieces at +10 give Power 23, crit 14.1%, 18% reduction | Hand-computed from the rules' own formulas |
+| SH2 | No crit rating and no armor leaves the base 5% and no reduction | The lower edge of both curves |
+| GL1 | No on-screen character falls outside ASCII, Hangul and an allowlist | A character the bundled font lacks showed as an empty box on Windows 10 |
+
+SH1 and SH2 were written first and seen to fail. GL1 was checked by putting the coin emoji
+back and watching it fail. The stat board's layout was checked by hand in the browser.
+
 ## Mutation check
 
 Each rule in `rules.js` was broken on purpose, one at a time, and the suite was

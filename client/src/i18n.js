@@ -74,6 +74,7 @@ const KO = {
   Health: '생명력',
   HP: '생명력',
   Armor: '방어도',
+  Power: '종합 공격력',
   Crit: '치명타',
 
   // 장소·창 제목

@@ -60,12 +60,16 @@ const PLAYER_ATTACK_TICKS = 2 * TICKS_PER_SECOND;
 // Damage reduction = armor / (armor + ARMOR_K); it never reaches 100%.
 const ARMOR_K = 1000;
 
+export function armorReduction(armor) {
+  return armor / (armor + ARMOR_K);
+}
+
 // Crit chance = base 5% + crit / (crit + CRIT_K), the same division shape as
 // armor. The base is added outside the diminishing curve, as in WoW and
 // Fellowship. Crit damage is 2x, as in both.
 const CRIT_K = 1000;
 const BASE_CRIT_CHANCE = 0.05;
-const CRIT_MULTIPLIER = 2;
+export const CRIT_MULTIPLIER = 2;
 
 // Gear crit rating → chance. A huge rating exceeds 1 and always crits, which
 // tests use to force a crit.
@@ -830,7 +834,7 @@ function changeMonster(state, id, changes) {
 // monster damage passes, so a new monster attack needs no extra handling. Rounding
 // is once, at the end, as with armor.
 function damagePlayer(state, hits) {
-  const kept = 1 - state.playerArmor / (state.playerArmor + ARMOR_K);
+  const kept = 1 - armorReduction(state.playerArmor);
   const taken = hits.map((hit) => {
     const source = state.monsters.find((m) => m.id === hit.source);
     const raging = source?.enraged ? RAGING_MULTIPLIER : 1;
@@ -934,7 +938,7 @@ function damageMonster(state, monster, rawDamage, ability) {
   // Cooldown multiplier, crit and armor are multiplied together and rounded once
   // at the end; rounding midway would add error twice.
   const damage = Math.round(
-    rawDamage * damageMultiplier(state, monster) * critMultiplier * (1 - monster.armor / (monster.armor + ARMOR_K)),
+    rawDamage * damageMultiplier(state, monster) * critMultiplier * (1 - armorReduction(monster.armor)),
   );
   // A dummy still records the hit (number, meter) but keeps its health.
   const hp = monster.dummy ? monster.hp : monster.hp - damage;
