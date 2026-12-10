@@ -132,6 +132,22 @@ function Greenhouse({ templates, player, onPlayerChange, onLeave }) {
   }, [])
   // ↑ 빈 배열이라 처음 한 번만 실행된다. 타이머는 한 번만 걸면 되기 때문이다.
 
+  // 대박 연출은 아무 키나 누르거나 어디든 누르면 닫는다. 배너는 클릭을 가로채지 않으므로(pointer-events: none)
+  // 밭 칸을 눌러 닫으면 그 칸도 그대로 거둔다.
+  useEffect(() => {
+    if (jackpot === null) return
+    // 누르고 있던 키의 자동 반복은 새로 누른 것이 아니다. 마우스에는 repeat이 없어 늘 닫힌다.
+    const close = (e) => {
+      if (!e.repeat) setJackpot(null)
+    }
+    window.addEventListener('keydown', close)
+    window.addEventListener('pointerdown', close)
+    return () => {
+      window.removeEventListener('keydown', close)
+      window.removeEventListener('pointerdown', close)
+    }
+  }, [jackpot])
+
   // crop_template에는 이름도 아이콘도 없다. 밭 한 칸을 그리려면 작물 정의를
   // 거쳐 수확물 아이템까지 한 번 더 건너가야 하는 이유가 그것이다 — 감자의
   // 이름과 그림을 stack_template 한 곳에만 두기로 한 대가다.

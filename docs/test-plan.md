@@ -1440,6 +1440,11 @@ opened before the count ended, and the development server's StrictMode opened on
 opened a second run and only the first was reported cleared. The hall and its panel were seen at
 1440 × 707, 1920 × 950, 2560 × 1300 and 1100 × 700. No console errors. Not checked: other browsers.
 
+Jackpot banner (2026-12-10, headless Chrome, faked harvest responses): a key press and a click on the
+background each closed it, a click on another ripe cell closed it and harvested that cell, an
+auto-repeated key did not, Enter on a focused cell kept its own banner, and untouched it went away by
+itself. No console errors. Not checked: touch, other browsers.
+
 ## Not covered yet
 
 - Ranged monsters hold their ground while they can reach the player. Today they chase
