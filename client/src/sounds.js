@@ -48,3 +48,8 @@ export function soundsFor(events) {
   // 치명타는 한 사건에서 소리가 둘이라 flatMap으로 한 겹 편다.
   return [...new Set(events.flatMap(soundFor).filter(Boolean))]
 }
+
+// 거둘 때의 소리. 씨앗이 2개부터는 개수마다 다르다(J 결정, 2026-12-10). 하나만 낸다 — 수확음과 겹치면 뭉갠다.
+export function harvestSound(seeds) {
+  return seeds >= 2 ? `seed${Math.min(seeds, 4)}` : 'harvest'
+}

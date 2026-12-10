@@ -1,7 +1,7 @@
 // 사건을 소리 이름으로 바꾸는 계산의 테스트(S1~S20).실제 재생(audio.js)은 여기서 보지 않는다.
 
 import { describe, expect, test } from 'vitest'
-import { soundsFor } from './sounds.js'
+import { harvestSound, soundsFor } from './sounds.js'
 
 const damage = (over) => ({ type: 'damage', source: 'player', target: 1, ability: 'autoAttack', amount: 10, ...over })
 const cast = (ability) => ({ type: 'cast', source: 'player', ability })
@@ -95,5 +95,11 @@ describe('soundsFor', () => {
     const wind = (ability) => ({ type: 'cast', source: 9, ability })
     expect(soundsFor([wind('charge')])).toEqual(['chargeWarn'])
     expect(soundsFor([wind('roots')])).toEqual(['rootsWarn'])
+  })
+})
+
+describe('harvestSound', () => {
+  test('SH1: 2, 3 and 4 seeds each have their own sound', () => {
+    expect([1, 2, 3, 4].map(harvestSound)).toEqual(['harvest', 'seed2', 'seed3', 'seed4'])
   })
 })
