@@ -1010,6 +1010,14 @@
   vertical-align: middle;
 }
 
+/* 골드 동전(9×9 아트의 3배). 이모지 🪙는 Windows 10 글꼴에 없어서 빈 네모로 나왔다. */
+.coin-icon {
+  width: 27px;
+  height: 27px;
+  vertical-align: middle;
+  image-rendering: pixelated;
+}
+
 /* 리더보드. 메인 화면과 클리어 화면이 같은 모양을 쓴다. 순위·이름·시간을 세 칸 격자로 두어 줄마다
    시간이 같은 세로선에 맞는다. 시간을 고정폭 글꼴로 두는 것은 골드와 같은 이유다 — 숫자가 달라도
    자리가 흔들리지 않는다. */

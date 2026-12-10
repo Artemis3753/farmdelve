@@ -25,7 +25,9 @@ function StartPanel({ tier, templates, heldStacks, lastFoodId, onStart, onCancel
       <h2 className="run-result-title">{t('Tier {n}', { n: tier.tier })}</h2>
       <div className="run-result-row">
         <span>{formatLimit(tier.timeLimitSeconds)}</span>
-        <span>🪙 {tier.rewardGold}</span>
+        <span>
+          <img src="/art/greenhouse/Coin.png" alt="" className="coin-icon" /> {tier.rewardGold}
+        </span>
         <span>
           <Icon of={crest.name} className="stack-icon" /> {tier.rewardCrestAmount}
         </span>

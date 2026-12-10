@@ -937,7 +937,11 @@ function DungeonRun({ templates, run, tier, stats, foodId, heldStacks, training 
                   <h2 className="run-result-title">{t('Cleared')}</h2>
                   <div className="run-result-row">
                     {clearResult?.overtime && <span className="overtime">{t('Overtime')}</span>}
-                    {clearResult && <span>🪙 +{clearResult.gained.gold}</span>}
+                    {clearResult && (
+                      <span>
+                        <img src="/art/greenhouse/Coin.png" alt="" className="coin-icon" /> +{clearResult.gained.gold}
+                      </span>
+                    )}
                     {crestName && (
                       <span>
                         <Icon of={crestName} className="stack-icon" /> +{clearResult.gained.crests}
