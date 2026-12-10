@@ -55,13 +55,15 @@ export async function getTemplates() {
       crestAmount: number;
       materialStackTemplateId: number;
       materialAmount: number;
+      goldCost: number;
     }>(
       `SELECT upgrade_level              AS "upgradeLevel",
               success_rate               AS "successRate",
               crest_stack_template_id    AS "crestStackTemplateId",
               crest_amount               AS "crestAmount",
               material_stack_template_id AS "materialStackTemplateId",
-              material_amount            AS "materialAmount"
+              material_amount            AS "materialAmount",
+              gold_cost                  AS "goldCost"
          FROM upgrade
         ORDER BY upgrade_level`,
     ),

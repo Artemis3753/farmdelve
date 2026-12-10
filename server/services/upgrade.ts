@@ -19,8 +19,14 @@ export async function attemptUpgrade(playerId: number, gearInstanceId: number) {
   try {
     await client.query('BEGIN');
 
-    // Gear before materials; one lock order across the codebase prevents
-    // deadlocks.
+    // Player, then gear, then materials: one lock order across the codebase
+    // prevents deadlocks. The player lock also keeps two attempts on different
+    // gear from both passing the gold check with the same gold.
+    const player = await client.query<{ gold: number }>(
+      `SELECT gold FROM player WHERE player_id = $1 FOR UPDATE`,
+      [playerId],
+    );
+
     const gear = await client.query<{ upgrade_level: number }>(
       `SELECT upgrade_level FROM gear_instance
         WHERE gear_instance_id = $1 AND player_id = $2
@@ -55,8 +61,9 @@ export async function attemptUpgrade(playerId: number, gearInstanceId: number) {
       crest_amount: number;
       material_stack_template_id: number;
       material_amount: number;
+      gold_cost: number;
     }>(
-      `SELECT success_rate,
+      `SELECT success_rate, gold_cost,
               crest_stack_template_id, crest_amount,
               material_stack_template_id, material_amount
          FROM upgrade
@@ -70,13 +77,25 @@ export async function attemptUpgrade(playerId: number, gearInstanceId: number) {
       crest_amount: crestNeed,
       material_stack_template_id: materialId,
       material_amount: materialNeed,
+      gold_cost: goldCost,
     } = cost.rows[0];
+
+    const goldHeld = player.rows[0].gold;
+    if (goldHeld < goldCost) {
+      throw serviceError(409, 'insufficient_gold', { need: goldCost, held: goldHeld });
+    }
 
     // Spent before the dice: the other order invites "it failed, skip the
     // charge", which opens unlimited retries. Short materials throw here and the
     // catch rolls back.
     const crestLeft = await spendStack(client, playerId, crestId, crestNeed);
     const materialLeft = await spendStack(client, playerId, materialId, materialNeed);
+    const gold = await client.query<{ gold: number }>(
+      `UPDATE player SET gold = gold - $2
+        WHERE player_id = $1
+        RETURNING gold`,
+      [playerId, goldCost],
+    );
 
     // Math.random() is in [0, 1) and successRate is a whole percent, so the roll
     // is scaled to match. It never reaches 1, so 100% is exactly 100%.
@@ -100,6 +119,7 @@ export async function attemptUpgrade(playerId: number, gearInstanceId: number) {
         gearInstanceId,
         upgradeLevel: upgraded ? targetLevel : currentLevel,
       },
+      gold: gold.rows[0].gold,
       // Only the changed materials, not the whole bag.
       stacks: [
         { stackTemplateId: crestId, amount: crestLeft },

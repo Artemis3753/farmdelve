@@ -67,6 +67,10 @@
 }
 
 .smithy-short { color: #b8222e; }
+
+/* 강화 버튼 위의 골드 비용. 동전과 숫자를 한 줄에 놓는다. */
+.smithy-price { grid-auto-flow: column; justify-content: center; gap: calc(2px * var(--scale)); }
+.smithy-coin { width: calc(9px * var(--scale)); height: calc(9px * var(--scale)); background: url(/art/greenhouse/Coin.png) 0 0 / 100% 100%; }
 .smithy-dim { opacity: 0.35; }
 
 .smithy button {
@@ -138,6 +142,9 @@
   color: #fffbe8;
   text-shadow: 2px 0 #1d1428, -2px 0 #1d1428, 0 2px #1d1428, 0 -2px #1d1428;
 }
+
+/* 외곽선이 어두워서 붉은색은 재료 칸(.smithy-short)보다 밝아야 읽힌다. */
+.smithy-price.smithy-short { color: #ff7a6b; }
 
 /* 화덕의 불. 네 프레임이 가로로 이어진 그림이고, 걸린 표찰보다 뒤에 있다. */
 .smithy-fire {

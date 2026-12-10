@@ -223,6 +223,14 @@ again prints `UPDATE 0`:
 docker compose exec -T db psql -U farmdelve -d farmdelve < server/db/update-crest-ratio-2026-12.sql
 ```
 
+The upgrade gold cost (2026-12-10) adds a column that the new server reads, so
+run this one **before** deploying that server. The old server ignores the
+column. It prints `UPDATE 10`; running it again prints `UPDATE 0`:
+
+```bash
+docker compose exec -T db psql -v ON_ERROR_STOP=1 -U farmdelve -d farmdelve < server/db/update-upgrade-gold-2026-12.sql
+```
+
 ## Taking it down
 
 Not run yet. In this order:

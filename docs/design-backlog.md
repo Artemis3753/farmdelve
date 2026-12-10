@@ -156,13 +156,22 @@ Last updated: 2026-11-26
 - **Failure spends the materials and leaves the upgrade level alone.** No
   downgrade, no destruction. Same reasoning as dying in a dungeon: this
   project does not punish.
-- **Upgrading will also cost gold** (2026-09-03), decided but not built.
-  Gold currently has no sink anywhere: it arrives from harvests and dungeon
-  clears and never leaves, which makes both rewards meaningless. Upgrading is
-  the natural place for it because it is the one action taken repeatedly.
-  Building it reopens `attemptUpgrade` — `player` has to take a place in the
-  lock order, which is gear then materials today — so it waits until the farm
-  slice is finished and the review of that function is done.
+- **Upgrading costs gold** (decided 2026-09-03, built 2026-12-10): every
+  attempt charges **20** for +1 to +4, **40** for +5 to +8 and **80** for +9
+  and +10, kept in `upgrade.gold_cost`. Before this, gold arrived from
+  harvests and clears and never left. Like the materials, it is spent whether
+  the roll succeeds or not. Too little gold is `409 insufficient_gold` and
+  nothing is spent. `attemptUpgrade` now locks the player row first (player →
+  gear → stack), so two attempts on different gear cannot both pay with the
+  same gold.
+  - **The amounts are a calculation, not a measurement.** Taking all five
+    pieces to +10 is about 74 attempts and about 3,500 gold. The clears that
+    pay the crests for it pay about 5,300, so crests stay the binding
+    constraint and gold should rarely block anyone.
+  - Fellowship also charges gold on top of materials for upgrades. WoW's main
+    sinks are repairs and cosmetics, and this project has no durability and no
+    cosmetics yet. Cosmetics and a seed shop were considered again and left
+    out. Once everything is +10 gold piles up again; that is accepted.
 - Stats: `base_stat × (1 + 0.1 × upgrade_level)` — +10 doubles the base.
   Combat uses it since 2026-12-03; see "Gear in combat" under Stats.
 - Server-authoritative.
