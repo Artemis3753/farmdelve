@@ -370,7 +370,8 @@ the sound effects and the music come from
 **Pixel-boy** and **AAA**, released under
 [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). The sickle in
 the hero's hand is not in the pack: it was drawn with Claude Code, using the
-colors of the pack's sickle icon. The hero's legs were
+colors of the pack's sickle icon. Two of the skill icons, Furious Thrust and
+Whirling Slash, were drawn the same way in the pack's icon style. The hero's legs were
 drawn the same way, in the colors of the hero's own sprite, and so were the straw
 hat, the scarf, the resting poses of the hero and the monsters, the dungeon's barn
 and the monsters' glowing eyes. The village on the main
