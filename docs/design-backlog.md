@@ -2121,8 +2121,12 @@ Midnight.
   3 dB below the matched level, so that hits stay audible. `App` picks music by screen; a run ends and restarts
   without leaving the screen, so `Dungeon.jsx` also calls `playMusic`.
 - **One mute button, bottom left on every screen, kept in localStorage.** The 2026-08-26 cut of
-  sound options assumed there was no sound. A volume slider stays out: it needs a settings
-  screen.
+  sound options assumed there was no sound.
+- **Music and effects volume (added 2026-12-10):** a gear beside the mute button opens two
+  sliders, kept in localStorage. This reverses the earlier call that a slider needs a settings
+  screen: a small panel is enough. The setting multiplies the tuned level, so 100% is how the
+  game already sounded and the balance between tracks stays. The game does not pause while the
+  panel is open. Arrow keys on a focused slider stop there; WASD still walks.
 - **MP3 from the pack's WAV and OGG**: effects mono at 96 kbps, music at 128 kbps. In Chrome the
   decoded length and start matched the originals for the effect and the track compared; Safari
   and Firefox have not been checked.
@@ -2800,6 +2804,13 @@ Table list is settled — see `data-model.md`. What is left:
       Stardew's shape but not its pixel-smooth motion — that was settled for
       the dungeon's sake and the main screen inherits it. Outside the DoD on
       its own.
+- [ ] **Key rebinding** — added back on 2026-12-10, after the volume
+      sliders; not started (see §4 for why it was deferred). Keys are
+      hard-coded in `moveKeys.js`, `Dungeon.jsx` (`KEY_SKILLS`, Tab, R) and
+      the `E` handlers in the village screens, while the on-screen key labels
+      are written separately in `SkillBar.jsx`, `SignFace.jsx` and
+      `controls.js`. First step: one table that both read. Still open: whether
+      `E` for Tilling and `E` for interact split.
 
 ---
 
