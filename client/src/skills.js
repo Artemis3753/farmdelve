@@ -17,6 +17,7 @@ export const SKILL_LABELS = {
   whirlingSlash: 'Whirling Slash',
   marketPriceRage: 'Market Price Rage',
   tilling: 'Tilling',
+  packedLunch: 'Packed Lunch',
   // 딜 미터의 줄 이름(2026-12-04). 스킬 칸에는 없지만 피해 사건의 ability로 남는 둘이다.
   autoAttack: 'Auto Attack',
   bleed: 'Bleed',
@@ -38,6 +39,8 @@ export const SKILL_ICONS = {
   // RockSpike의 흙색은 복도의 균열 칸(.tile-rift) 색과도 이어진다.
   marketPriceRage: 'Money',
   tilling: 'RockSpike',
+  // 회복 스킬(2026-12-10). 팩의 하트 그림이라 "체력이 찬다"가 바로 읽힌다.
+  packedLunch: 'Heal',
   // 파열 어픽스의 디버프(2026-12-04). 스킬은 아니지만 같은 팩의 아이콘이라 여기서 이름을 찾는다. 몹이 터지는 규칙이라
   // 폭발 그림(Explosion)이다.
   bursting: 'Explosion',
@@ -95,6 +98,15 @@ export function tooltipLines(skill, attackPower) {
         [t('Damage {n} / spin', { n: n.tickDamage }), `${n.tickDamage * n.minPoints}–${n.tickDamage * n.maxPoints}`],
         [t('Bleed {n} +{per} / Rage', { n: n.bleedDamage, per: n.bleedDamagePerPoint }), t('{time} tick', { time: seconds(n.bleedIntervalTicks) })],
         [t('Duration {base} +{per} / Rage', { base: seconds(n.bleedBaseTicks), per: seconds(n.bleedTicksPerPoint) })],
+      ]
+    case 'packedLunch':
+      // 회복량이 최대 체력의 비율이라 장비 숫자 없이 %로 적는다. 오른쪽은 1~5포인트를 다 썼을 때의 범위다.
+      return [
+        [t('Rage {min}–{max}', { min: n.minPoints, max: n.maxPoints })],
+        [
+          t('Heal {n} / Rage', { n: `${Math.round(n.healRatioPerPoint * 100)}%` }),
+          `${Math.round(n.healRatioPerPoint * n.minPoints * 100)}–${Math.round(n.healRatioPerPoint * n.maxPoints * 100)}%`,
+        ],
       ]
     case 'marketPriceRage':
       return [

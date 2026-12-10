@@ -3236,3 +3236,95 @@ describe('combatReducer — the boss roots (seam Y)', () => {
     expect(inRoots({ roots: null }, 10, 4)).toBe(false)
   })
 })
+
+// 회복 스킬 Packed Lunch(2026-12-10, J). 처치 보상이 아니라 분노를 체력으로 바꾸는 방식이다. 규칙: 가진 분노 칸을
+// 전부 쓰고 한 칸당 최대 체력의 6%를 회복한다. GCD만 쓰고 대상은 필요 없다. 체력이 가득이거나 분노가 한 칸 미만이면
+// 아무 일도 없다.
+//
+// 정답은 손으로 뽑았다: 2000 × 6% = 한 칸 120. 5칸 600, 2칸 240.
+const useLunch = (state) => combatReducer(state, { type: 'useSkill', skill: 'packedLunch' })
+
+describe('combatReducer — Packed Lunch (seam LU)', () => {
+  function hungry(changes) {
+    return { ...emptyCorridor(), playerHp: 1000, rage: 50, ...changes }
+  }
+
+  test('LU1: five points heal 30% of max health, empty the rage and start the GCD', () => {
+    const state = hungry({ tick: 20 })
+
+    const after = useLunch(state)
+
+    expect(after.playerHp).toBe(1600)
+    expect(after.rage).toBe(0)
+    expect(after.gcdReadyTick).toBe(30)
+    expect(after.events.map(({ type, ability, target, amount }) => ({ type, ability, target, amount }))).toEqual([
+      { type: 'cast', ability: 'packedLunch', target: undefined, amount: undefined },
+      { type: 'heal', ability: 'packedLunch', target: 'player', amount: 600 },
+    ])
+  })
+
+  test('LU2: only whole points are spent', () => {
+    const after = useLunch(hungry({ rage: 25 }))
+
+    expect(after.playerHp).toBe(1240)
+    expect(after.rage).toBe(5)
+  })
+
+  test('LU3: health stops at the maximum, every point is still spent and the event holds what was healed', () => {
+    const after = useLunch(hungry({ playerHp: 1900 }))
+
+    expect(after.playerHp).toBe(2000)
+    expect(after.rage).toBe(0)
+    expect(after.events.at(-1).amount).toBe(100)
+  })
+
+  test('LU4: under one point nothing happens', () => {
+    const state = hungry({ rage: 9 })
+
+    expect(useLunch(state)).toBe(state)
+  })
+
+  test('LU5: at full health nothing happens', () => {
+    const state = hungry({ playerHp: 2000 })
+
+    expect(useLunch(state)).toBe(state)
+  })
+
+  test('LU6: during a channel it is not used, nor queued', () => {
+    const target = swingWith([{ x: 6, y: 4 }], { targetId: 0 })
+    const spinning = combatReducer({ ...target, playerHp: 1000, rage: 50 }, { type: 'useSkill', skill: 'whirlingSlash' })
+
+    const after = useLunch({ ...spinning, rage: 50 })
+
+    expect(after.playerHp).toBe(spinning.playerHp)
+    expect(after.queuedSkill).toBeNull()
+  })
+
+  test('LU7: it works while Bursting is on', () => {
+    const after = useLunch(hungry({ bursting: { stacks: 1, endTick: 40, nextTickTick: 10 } }))
+
+    expect(after.playerHp).toBe(1600)
+  })
+
+  test('LU8: after defeat nothing happens', () => {
+    const state = hungry({ playerHp: 0, defeated: true })
+
+    expect(useLunch(state)).toBe(state)
+  })
+
+  test('LU9: pressed just before the GCD ends, it is queued and used on that tick', () => {
+    const state = hungry({ tick: 20, gcdReadyTick: 22 })
+
+    const queued = useLunch(state)
+    expect(queued.playerHp).toBe(1000)
+
+    // 휴식 회복(틱당 10)이 먼저 들어가고 그 위에 600이 얹힌다.
+    const after = runTicks(queued, 2)
+    expect(after.playerHp).toBe(1620)
+    expect(after.rage).toBe(0)
+  })
+
+  test('LU10: the tooltip numbers are the rule numbers', () => {
+    expect(skillNumbers(10).packedLunch).toEqual({ minPoints: 1, maxPoints: 5, healRatioPerPoint: 0.06 })
+  })
+})

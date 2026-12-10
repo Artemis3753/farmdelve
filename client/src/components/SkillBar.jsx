@@ -10,7 +10,7 @@ import {
 import { SKILL_ICONS, secondsLeft } from '../skills.js'
 import SkillTooltip from './SkillTooltip.jsx'
 
-const SKILL_SLOTS = [1, 2, 3, 4, 5, 6]
+const SKILL_SLOTS = [1, 2, 3, 4, 5, 6, 7]
 
 // 칸 번호 → 그 칸에 놓인 스킬. 스펙의 스킬 번호를 그대로 쓴다.
 const SLOT_SKILLS = {
@@ -20,6 +20,7 @@ const SLOT_SKILLS = {
   4: 'whirlingSlash',
   5: 'marketPriceRage',
   6: 'tilling',
+  7: 'packedLunch',
 }
 
 // 칸 번호 → 칸 구석에 적는 키 글자. 쿨기 둘은 숫자 5·6 대신 Q·E다(2026-12-02 J 결정). WASD에 손을 둔 채
@@ -31,10 +32,11 @@ const SLOT_KEY_LABELS = {
   4: '4',
   5: 'Q',
   6: 'E',
+  7: 'F',
 }
 
 // 분노를 쓰는 스킬. 1c도 없으면 눌러도 나가지 않아서 슬롯을 어둡게 한다.
-const SPENDER_SKILLS = ['overheadSlam', 'whirlingSlash']
+const SPENDER_SKILLS = ['overheadSlam', 'whirlingSlash', 'packedLunch']
 
 // state는 규칙서(combat/rules.js)의 전투 상태 그대로다. 칸마다 쿨·GCD·분노를 직접 읽는다. 단수 방처럼 싸움이
 // 없는 곳은 null을 넘기고, 그때는 아이콘·키 글자·툴팁만 그린다(쿨·GCD를 셀 상태가 없다).
@@ -74,6 +76,9 @@ function SkillBar({ state, attackPower }) {
           // 회색판은 "분노가 모자라 지금은 못 쓴다"는 다른 이유를 보여 준다.
           const noRage = SPENDER_SKILLS.includes(skill) && state.rage < RAGE_PER_POINT
 
+          // 회복은 체력이 가득이면 눌러도 나가지 않는다.
+          const noNeed = skill === 'packedLunch' && state.playerHp >= state.playerMaxHp
+
           // 칸을 덮는 부채꼴이 걷힌 비율(0~1). null이면 덮지 않는다.
           //
           // GCD가 끝나기 QUEUE_WINDOW_TICKS 전부터는 눌러도 받아 주고(끝나는 틱에 나간다) 연타와 같은
@@ -102,7 +107,7 @@ function SkillBar({ state, attackPower }) {
           else if (onCooldown) timer = secondsLeft(state.tick, cooldown.readyTick)
           // 회색판은 "지금 눌러도 안 나간다"는 뜻이다. 켜져 있는 동안도 쿨이라 못 누르지만, 그때 회색이면
           // 빛나는 테두리와 반대 뜻이 한 칸에 겹친다 — 켜진 동안은 원래 색을 두고, 꺼진 뒤 쿨만 남았을 때 회색으로 바꾼다.
-          const greyIcon = noRage || (onCooldown && !active)
+          const greyIcon = noRage || noNeed || (onCooldown && !active)
 
           return (
             <li

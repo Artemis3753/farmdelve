@@ -8,6 +8,7 @@ const CAST_SOUNDS = {
   brutalSwing: 'swing',
   marketPriceRage: 'rage',
   tilling: 'till',
+  packedLunch: 'heal',
   // 보스의 예고가 시작될 때. 붉은 칸에 더하는 신호이고 패턴마다 달라서, 화면을 안 보고도 무엇이 오는지 안다
   // (J 결정, 2026-12-07).
   charge: 'chargeWarn',
