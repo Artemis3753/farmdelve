@@ -25,9 +25,9 @@ const SOUND_FILES = {
   win: 'LevelUp1',
   plant: 'Grass',
   harvest: 'Coin2',
-  seed2: 'Gold1',
-  seed3: 'Success4',
-  seed4: 'Success3',
+  seed2: 'Coin2',
+  seed3: 'Gold1',
+  seed4: 'Success4',
   upOk: 'Success1',
   upFail: 'Cancel2',
   equip: 'Accept5',
@@ -53,6 +53,9 @@ const MUSIC = {
   shelter: { file: 'Dream', volume: 0.39 },
   dungeon: { file: 'Fight', volume: 0.19, restart: true },
 }
+
+// 이름 → 재생 속도(없으면 1). 씨앗 2개는 1개와 같은 파일을 높게 틀어서 "하나 더"로 들리게 한다(J 결정, 2026-12-10).
+const SOUND_RATES = { seed2: 1.25 }
 
 const SOUND_VOLUME = 0.6
 
@@ -155,6 +158,7 @@ export function playSound(name) {
   if (muted || !buffer || context.state !== 'running') return
   const source = context.createBufferSource()
   source.buffer = buffer
+  source.playbackRate.value = SOUND_RATES[name] ?? 1
   source.connect(output)
   source.start()
 }
