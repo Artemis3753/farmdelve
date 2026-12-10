@@ -2199,6 +2199,18 @@ Midnight.
   meter is added up in a wrapper around the combat reducer (`meteredReducer` in
   `meter.js`), not in the rules and not in an effect: events are cleared every tick, and
   an effect can miss the ones between two renders.
+- **Meter rows read "total (DPS, share)" and bars are colored by damage type
+  (2026-12-10).** The author's choice; the row layout follows damage meter add-ons for
+  WoW such as Details!. Every row divides by the same combat time as the header, so the
+  rows' DPS adds up to the total's, apart from rounding. Physical damage is yellow, as
+  in WoW's combat log, and bleed is purple, like its floating numbers. Bleed is the
+  only damage that is not physical, so the meter has two colors by type.
+- **Crits are red, and the meter has a Crit row (2026-12-10).** Direct crit numbers and
+  their burst picture were gold; bleed crits stay purple, so purple still means bleed.
+  The Crit row is sorted with the skills like one of them, but crit damage also stays in
+  its skill's row so that skills can still be compared, which makes the shares add up to
+  more than 100% (the author's choice). All seven rows show from the start at zero; the
+  rows went from 15 px to 13 px so they fit the 120 px band.
 - **A cooldown sweeps off the icon.** The GCD sweep ends when a press starts being
   remembered (`QUEUE_WINDOW_TICKS`), the moment the icon used to brighten.
 - **Market Price Rage draws a gold outline on the hero that pulses.** A glow around the

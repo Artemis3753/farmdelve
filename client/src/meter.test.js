@@ -2,7 +2,7 @@ import { describe, expect, test } from 'vitest'
 import { createInitialState } from './combat/rules.js'
 import { EMPTY_METER, meteredReducer } from './meter.js'
 
-// 케이스 목록과 각 케이스를 왜 두는지는 docs/test-plan.md T절(DM1~DM7)에 있다.
+// 케이스 목록과 각 케이스를 왜 두는지는 docs/test-plan.md T절(DM1~DM8)에 있다.
 // 정답은 rules.test.js와 같이 손으로 뽑은 숫자로 적는다 — 찌르기 50(공격력 10 × 5), 평타 40(× 4), 출혈 한 틱 50.
 
 // 쥐 템플릿. 방어력이 0이라 피해가 깎이지 않는다.
@@ -31,7 +31,7 @@ const castFurious = (state) => meteredReducer(state, { type: 'useSkill', skill: 
 describe('damage meter (T)', () => {
   test('DM1: a Furious Thrust hit of 50 goes into the total and its own row', () => {
     expect(castFurious(fighting()).meter).toEqual({
-      combatTicks: 0, total: 50, bySkill: { furiousThrust: 50 },
+      combatTicks: 0, total: 50, critTotal: 0, bySkill: { furiousThrust: 50 },
     })
   })
 
@@ -42,7 +42,7 @@ describe('damage meter (T)', () => {
     expect(moved.meter.total).toBe(50)
     const after = tick(moved)
     expect(after.meter).toEqual({
-      combatTicks: 1, total: 90, bySkill: { furiousThrust: 50, autoAttack: 40 },
+      combatTicks: 1, total: 90, critTotal: 0, bySkill: { furiousThrust: 50, autoAttack: 40 },
     })
   })
 
@@ -52,7 +52,7 @@ describe('damage meter (T)', () => {
 
     // 5c 출혈 한 틱은 (1 + 0.4 × 5) × 공격력 10 = 30.
     const bled = tick(fighting(1000, { bleed: { endTick: 60, nextTickTick: 1, points: 5 } }))
-    expect(bled.meter).toEqual({ combatTicks: 1, total: 30, bySkill: { bleed: 30 } })
+    expect(bled.meter).toEqual({ combatTicks: 1, total: 30, critTotal: 0, bySkill: { bleed: 30 } })
   })
 
   test('DM4: damage the player takes adds nothing', () => {
@@ -97,6 +97,24 @@ describe('damage meter (T)', () => {
     const pulled = tick(fighting(1000, { x: 13, aggro: false }))
     expect(pulled.monsters[0].aggro).toBe(true)
     expect(pulled.meter.combatTicks).toBe(1)
+  })
+
+  test('DM8: a crit goes into critTotal and stays in its skill, direct hit or bleed tick', () => {
+    const crit = { playerCrit: 1e9, rngState: 1 }
+
+    // 찌르기 치명타 100. 총 피해는 100 그대로다 — critTotal은 그중 치명타가 얼마였는지이고 따로 더하지 않는다.
+    const direct = castFurious(fighting(1000, {}, crit))
+    expect(direct.meter).toEqual({
+      combatTicks: 0, total: 100, critTotal: 100, bySkill: { furiousThrust: 100 },
+    })
+
+    // 5c 출혈 한 틱 30의 치명타.
+    const bled = tick(fighting(1000, { bleed: { endTick: 60, nextTickTick: 1, points: 5 } }, crit))
+    expect(bled.meter).toEqual({ combatTicks: 1, total: 60, critTotal: 60, bySkill: { bleed: 60 } })
+
+    // 연습장은 시간을 따로 세는 갈래라 critTotal도 거기서 이어지는지 본다.
+    const dummy = castFurious(fighting(1000, { dummy: true }, crit))
+    expect(dummy.meter.critTotal).toBe(100)
   })
 
   test('DM7: other actions add no combat time, and a finished fight returns the same state', () => {
