@@ -28,8 +28,12 @@ for Korean on-screen text; the signs on the buildings stay in English.
     <td align="center"><img src="docs/images/greenhouse.png" alt="The greenhouse with every plot ripe" width="480"><br><sub>Greenhouse</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/images/dungeon.png" alt="A tier 1 dungeon fight with the damage meter" width="480"><br><sub>Dungeon, tier 1</sub></td>
+    <td align="center"><img src="docs/images/dungeon.png" alt="A tier 5 dungeon fight with the damage meter and the last five skills used" width="480"><br><sub>Dungeon, tier 5</sub></td>
     <td align="center"><img src="docs/images/smithy.png" alt="The smithy upgrade window" width="480"><br><sub>Smithy</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/craft.png" alt="The craft window, refining ironroot and converting crests" width="480"><br><sub>Craft</sub></td>
+    <td align="center"><img src="docs/images/cook.png" alt="The cooking window, turning crops into food with stat bonuses" width="480"><br><sub>Cook</sub></td>
   </tr>
 </table>
 
