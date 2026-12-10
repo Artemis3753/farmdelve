@@ -1,4 +1,4 @@
-// 스피커. 소리 파일을 받아 두고 이름으로 재생하고, 음소거를 기억한다. 어느 사건에 어느 소리인지는 sounds.js가
+// 스피커. 소리 파일을 받아 두고 이름으로 재생하고, 음소거와 음량 설정을 기억한다. 어느 사건에 어느 소리인지는 sounds.js가
 // 정한다.
 //
 // 효과음과 음악은 다른 방식으로 튼다. 효과음은 Web Audio로 미리 풀어 메모리에 둔다 — 누른 순간 나야 하고 여러
@@ -57,7 +57,12 @@ const SOUND_VOLUME = 0.6
 
 const MUTED_KEY = 'muted'
 
+// 설정 창의 음량(0~1). 위의 SOUND_VOLUME과 곡별 volume에 곱한다 — 1이 지금까지 들리던 크기다. 곡마다 맞춰 둔
+// 비율이 그대로 남도록 값을 덮어쓰지 않고 곱한다.
+const VOLUME_KEYS = { music: 'musicVolume', sound: 'soundVolume' }
+
 let muted = readMuted()
+const volumes = { music: readVolume('music'), sound: readVolume('sound') }
 let context = null
 let output = null
 // 파일 이름 → 풀어 둔 소리.
@@ -65,6 +70,8 @@ const buffers = new Map()
 // 파일 이름 → <audio>. 한 번 만든 것을 다시 써서, 돌아오면 멈춘 곳부터 이어진다.
 const tracks = new Map()
 let currentTrack = null
+// currentTrack의 MUSIC 항목. 음량을 다시 계산할 때 곡의 기본값이 필요하다.
+let currentMusic = null
 
 // 브라우저가 쿠키·저장소를 막아 두면 localStorage를 읽는 것만으로 오류가 난다. 소리 설정 때문에 게임이 안 뜨면
 // 안 되므로 삼킨다.
@@ -74,6 +81,29 @@ function readMuted() {
   } catch {
     return false
   }
+}
+
+function clampVolume(value) {
+  return Math.min(1, Math.max(0, value))
+}
+
+// 저장한 적이 없거나 숫자가 아니면 1이다. Number(null)과 Number('')가 0이라, 그냥 바꾸면 처음 온 사람이
+// 아무 소리도 못 듣는다.
+function readVolume(kind) {
+  try {
+    const raw = localStorage.getItem(VOLUME_KEYS[kind])
+    if (!raw) return 1
+    const value = Number(raw)
+    return Number.isFinite(value) ? clampVolume(value) : 1
+  } catch {
+    return 1
+  }
+}
+
+// 음소거와 음량 설정을 효과음 출력과 지금 곡에 반영한다.
+function applyVolumes() {
+  if (output) output.gain.value = muted ? 0 : SOUND_VOLUME * volumes.sound
+  if (currentTrack) currentTrack.volume = currentMusic.volume * volumes.music
 }
 
 async function loadSound(file) {
@@ -102,7 +132,7 @@ function unlock() {
   if (!context) {
     context = new AudioContext()
     output = context.createGain()
-    output.gain.value = SOUND_VOLUME
+    applyVolumes()
     output.connect(context.destination)
     for (const file of new Set(Object.values(SOUND_FILES))) loadSound(file)
   }
@@ -140,7 +170,6 @@ export function playMusic(screen) {
       next.preload = 'none'
       next.src = `/music/${music.file}.mp3`
       next.loop = true
-      next.volume = music.volume
       tracks.set(music.file, next)
     }
   }
@@ -148,6 +177,8 @@ export function playMusic(screen) {
   if (music?.restart) next.currentTime = 0
   currentTrack?.pause()
   currentTrack = next
+  currentMusic = music
+  applyVolumes()
   syncMusic()
 }
 
@@ -158,10 +189,24 @@ export function isMuted() {
 export function setMuted(value) {
   muted = value
   // 이미 나고 있는 긴 소리(패배음 1.5초)도 바로 끊는다.
-  if (output) output.gain.value = muted ? 0 : SOUND_VOLUME
+  applyVolumes()
   syncMusic()
   try {
     localStorage.setItem(MUTED_KEY, muted ? '1' : '0')
+  } catch {
+    // 저장이 막혀 있으면 이번 방문에만 적용된다.
+  }
+}
+
+export function getVolume(kind) {
+  return volumes[kind]
+}
+
+export function setVolume(kind, value) {
+  volumes[kind] = clampVolume(value)
+  applyVolumes()
+  try {
+    localStorage.setItem(VOLUME_KEYS[kind], String(volumes[kind]))
   } catch {
     // 저장이 막혀 있으면 이번 방문에만 적용된다.
   }
