@@ -2220,8 +2220,9 @@ Midnight.
   their burst picture were gold; bleed crits stay purple, so purple still means bleed.
   The Crit row is sorted with the skills like one of them, but crit damage also stays in
   its skill's row so that skills can still be compared, which makes the shares add up to
-  more than 100% (the author's choice). All seven rows show from the start at zero; the
-  rows went from 15 px to 13 px so they fit the 120 px band.
+  more than 100% (the author's choice). A row appears once it has dealt damage (changed
+  later on 2026-12-10; at first all seven showed from the start at zero). The rows went
+  from 15 px to 13 px so all seven fit the 120 px band.
 - **A cooldown sweeps off the icon.** The GCD sweep ends when a press starts being
   remembered (`QUEUE_WINDOW_TICKS`), the moment the icon used to brighten.
 - **Market Price Rage draws a gold outline on the hero that pulses.** A glow around the
