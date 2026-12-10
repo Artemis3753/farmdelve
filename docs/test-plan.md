@@ -960,6 +960,27 @@ hand in the browser. Breakages added for this slice: 5, all caught.
 SH1 and SH2 were written first and seen to fail. GL1 was checked by putting the coin emoji
 back and watching it fail. The stat board's layout was checked by hand in the browser.
 
+### AD. Packed Lunch — `combatReducer` (2026-12-10)
+
+| # | Case | Why |
+|---|---|---|
+| LU1 | Five points heal 30%, empty the Rage and start the GCD | The main path and the two events |
+| LU2 | Only whole points are spent | Same rule as the other spenders |
+| LU3 | Health stops at the maximum, every point is spent, the event holds what was gained | Overheal is lost, and the number on screen must be true |
+| LU4 | Under one point nothing happens | A refused skill returns the same state |
+| LU5 | At full health nothing happens | Rage must not be thrown away by a stray key |
+| LU6 | During a channel it is neither used nor queued | The channel holds the GCD |
+| LU7 | It works while Bursting is on | Rest healing does not, so this is the answer to it |
+| LU8 | After defeat nothing happens | A dead hero cannot heal |
+| LU9 | A press just before the GCD ends is queued | Same input window as the other skills |
+| LU10 | The tooltip numbers are the rule numbers | A separate copy could drift |
+
+LU1, LU2, LU3, LU7, LU9 and LU10 were seen to fail before the code existed. LU4, LU5, LU6 and
+LU8 pass on a skill that does nothing, so they rest on the breakages: 7 added, all caught
+(no full-health guard, no point guard, no cap, all Rage spent, no GCD, event holds the full
+heal, skips the GCD). The number, the greyed slot, the tooltip and the controls list were
+checked in headless Chrome against a mock API. The sound was not listened to.
+
 ## Mutation check
 
 Each rule in `rules.js` was broken on purpose, one at a time, and the suite was

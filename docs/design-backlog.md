@@ -2664,6 +2664,23 @@ besides the text color.
 - **One key press or click closes the banner** (the author's choice). The click is not swallowed, so
   clicking the next ripe cell closes it and harvests that cell.
 
+### Packed Lunch: Rage into health (2026-12-10)
+
+Playtest feedback: standing still to refill health was dull.
+
+- **Key F. It spends every whole Rage point held and heals 6% of max health per point**, on the
+  global cooldown, with no target. Five points are 30%, which stands in for 6 s of resting.
+- **The cost is the damage that Rage would have dealt**, as with WoW's Death Strike and Impending
+  Victory. Rage is kept between packs, so a saved bar can be eaten after a fight.
+- **Rest healing stays at 5% per second.** It is the way back when there is no Rage.
+- **Healing past max health is lost** and the points are still spent: one rule is easier to read
+  than a partial spend.
+- Rejected: healing from kills (an orb to step on, a chance, or a fixed share) and healing on a
+  critical hit, since neither gives the player a decision. A chance heal on kill was also small: 25% for 10%
+  over the 22 regular monsters is about 11 s of resting per run. The healing potion is still
+  unbuilt; at one per 180 s it would not remove the waiting.
+- The 6% is a first value and has not been balanced by play.
+
 ---
 
 ## 2. Open questions

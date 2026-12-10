@@ -83,6 +83,7 @@ const KEY_SKILLS = {
   Digit4: 'whirlingSlash',
   KeyQ: 'marketPriceRage',
   KeyE: 'tilling',
+  KeyF: 'packedLunch',
 }
 
 // 남은 초 → 타이머 문구. 남아 있으면 "4:37", 제한 시간을 넘기면 넘긴 만큼 "+0:12".
@@ -335,7 +336,8 @@ function DungeonRun({ templates, run, tier, stats, foodId, heldStacks, training 
         return
       }
 
-      const skill = KEY_SKILLS[event.code]
+      // 조합키가 눌렸으면 스킬로 읽지 않는다 — Cmd+F(찾기)를 삼키면 안 된다.
+      const skill = event.metaKey || event.ctrlKey || event.altKey ? undefined : KEY_SKILLS[event.code]
       if (skill) {
         event.preventDefault()
         if (event.repeat) return

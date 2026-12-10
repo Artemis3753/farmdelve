@@ -23,6 +23,10 @@ describe('soundsFor', () => {
     expect(soundsFor([cast('brutalSwing')])).toEqual(['swing'])
   })
 
+  test('S3b: Packed Lunch sounds once when it is used', () => {
+    expect(soundsFor([cast('packedLunch'), { type: 'heal', source: 'player', target: 'player', ability: 'packedLunch', amount: 600 }])).toEqual(['heal'])
+  })
+
   test('S4: a swing that hits five plays one swing and one hit', () => {
     const hits = [1, 2, 3, 4, 5].map((target) => damage({ target, ability: 'brutalSwing' }))
     expect(soundsFor([cast('brutalSwing'), ...hits])).toEqual(['swing', 'auto'])

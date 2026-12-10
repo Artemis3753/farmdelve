@@ -20,6 +20,7 @@ const SOUND_FILES = {
   enrage: 'Alert4',
   burst: 'Explosion',
   burstTick: 'Fire3',
+  heal: 'Heal',
   die: 'Hit3',
   lose: 'GameOver3',
   win: 'LevelUp1',

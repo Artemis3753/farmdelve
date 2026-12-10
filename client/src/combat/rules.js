@@ -122,7 +122,13 @@ const SKILLS = {
   overheadSlam: { spender: true },
   brutalSwing: { area: true, coefficient: 2.5, rageGain: 5 },
   whirlingSlash: { channel: true },
+  packedLunch: { heal: true },
 };
+
+// Packed Lunch: each rage point held becomes this share of max health. Waiting out
+// the rest heal was dull, and 5 points (30%) stand in for 6 s of standing still, at
+// the price of the damage that rage would have dealt.
+const LUNCH_HEAL_PER_POINT = 0.06;
 
 // Brutal Swing's area: my row plus one row ahead, 3 wide. Two rows ahead reached
 // monsters behind the player, so backing off while swinging hit everything.
@@ -234,6 +240,11 @@ export function skillNumbers(attackPower) {
       bleedIntervalTicks: BLEED_TICK_INTERVAL,
       bleedBaseTicks: BLEED_BASE_TICKS,
       bleedTicksPerPoint: BLEED_TICKS_PER_POINT,
+    },
+    packedLunch: {
+      minPoints: 1,
+      maxPoints: MAX_POINTS,
+      healRatioPerPoint: LUNCH_HEAL_PER_POINT,
     },
     marketPriceRage: {
       ...COOLDOWN_SKILLS.marketPriceRage,
@@ -1069,6 +1080,24 @@ function playerAttackStep(state) {
 }
 
 
+// Rage into health, so no target or range is needed. Like a spender it takes every
+// whole point, even when part of the heal runs past max health: one rule is easier
+// to read than a partial spend. At full health or under one point it does nothing.
+// The event holds the health actually gained.
+function castHealSkill(state, skillId) {
+  const points = Math.floor(state.rage / RAGE_PER_POINT);
+  if (points < 1 || state.playerHp >= state.playerMaxHp) return state;
+
+  const heal = Math.round(state.playerMaxHp * LUNCH_HEAL_PER_POINT * points);
+  const playerHp = Math.min(state.playerMaxHp, state.playerHp + heal);
+  const cast = record(state, { type: 'cast', source: 'player', ability: skillId });
+  const healed = record(cast, {
+    type: 'heal', source: 'player', target: 'player', ability: skillId, amount: playerHp - state.playerHp,
+  });
+
+  return { ...healed, playerHp, rage: state.rage - points * RAGE_PER_POINT, gcdReadyTick: state.tick + GCD_TICKS };
+}
+
 // Uses a skill. It fires only with a target within 1 tile; otherwise it returns
 // state unchanged, spending no damage, rage or GCD. On success it deals damage,
 // builds rage (builder, up to 5c) or spends it (spender), and starts the GCD. A
@@ -1079,6 +1108,7 @@ function castSkill(state, skillId) {
   if (!skill) return state;
   if (skill.area) return castAreaSkill(state, skill, skillId);
   if (skill.channel) return castChannelSkill(state, skillId);
+  if (skill.heal) return castHealSkill(state, skillId);
 
   const target = state.monsters.find((m) => m.id === state.targetId);
   if (!target) return state;

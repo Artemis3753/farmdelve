@@ -102,6 +102,8 @@ function numberSize(steps, scale) {
 // canvas는 CSS 변수를 직접 못 읽어서 여기 숫자로 적는다.
 const PLAYER_FLASH = '224, 22, 43'
 const HIT_TEXT = '#FFFFFF'
+// 회복 숫자. 흰 피해·붉은 치명타·보라 출혈과 한눈에 갈리는 초록이다.
+const HEAL_TEXT = '#5CFF7A'
 const PLAYER_HIT_TEXT = '#FF6B5A'
 // 출혈은 직접 맞힌 게 아니라 틱마다 새는 피해다. 체력 막대가 붉어서 핏빛 숫자는 묻히고 "도트 피해"라는 것도 구분되지
 // 않아서, 출혈 줄(game.css .bleed-gauge)과 같은 보라로 바꿨다(2026-12-06 J). 글자도 직접 피해와 같은 크기로 키웠다 —
@@ -162,6 +164,14 @@ function numbersFor(event, start, positionOf) {
         kind: 'number', ...pos, start, duration: NUMBER_MS, offset, text: String(event.amount),
         color: event.crit ? CRIT_TEXT : HIT_TEXT, steps: 2 + critStep, icon: event.crit ? 'direct' : null,
       },
+    ]
+  }
+
+  if (event.type === 'heal') {
+    const pos = positionOf(event.target)
+    if (!pos) return []
+    return [
+      { kind: 'number', ...pos, start, duration: NUMBER_MS, offset: 0, text: `+${event.amount}`, color: HEAL_TEXT, steps: 3 },
     ]
   }
 
