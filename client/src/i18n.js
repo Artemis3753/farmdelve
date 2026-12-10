@@ -122,6 +122,7 @@ const KO = {
   'No clears yet': '기록 없음',
   'No food': '음식 없음',
   Overtime: '시간 초과',
+  'Owned {count}': '보유 {count}',
   Plant: '심기',
   Resume: '계속',
   Retry: '재시도',

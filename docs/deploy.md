@@ -215,6 +215,14 @@ depends on it, so it can run before or after the deploy:
 docker compose exec -T db psql -U farmdelve -d farmdelve < server/db/update-crest-convert-2026-12.sql
 ```
 
+The crest ratio change (2026-12-10) updates those two rows from 1:1 to 1:2.
+Run it after the conversion file above. It prints `UPDATE 2`; running it
+again prints `UPDATE 0`:
+
+```bash
+docker compose exec -T db psql -U farmdelve -d farmdelve < server/db/update-crest-ratio-2026-12.sql
+```
+
 ## Taking it down
 
 Not run yet. In this order:

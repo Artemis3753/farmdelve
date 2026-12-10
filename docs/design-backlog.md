@@ -135,17 +135,21 @@ Last updated: 2026-11-26
 - The count resets at each band, but the crest tier rises, so the real cost
   keeps climbing. Higher crests only drop in deeper dungeons, which is what
   gates deep upgrading.
-- **Crests convert downward only, 1:1 (2026-12-06).** 1 Harvest Crest becomes
-  1 Sprout Crest, and 1 Sprout Crest becomes 1 Seed Crest, so a deep clear's
-  reward is never stuck with a band the player has already passed. This is how
-  WoW's crest trade-down works (1:1, while trading up costs about 3:1 there);
-  Fellowship has no equivalent that I could find. There is no upward
-  conversion, because it would let low tiers pay for the deep-upgrade gate.
-  It is two ordinary `recipe` rows, so it appears in the smithy's Craft window
-  and needs no new endpoint. Skipping a band takes two presses, which costs
-  nothing at 1:1. In the Craft window the crest names are painted in the
-  metal of their icon (gold, silver, copper) so these rows stand apart from the
-  plain refining rows and show which band goes to which.
+- **Crests convert downward only, 1:2 (2026-12-06, ratio raised 2026-12-10).**
+  1 Harvest Crest becomes 2 Sprout Crests, and 1 Sprout Crest becomes 2 Seed
+  Crests, so a deep clear's reward is never stuck with a band the player has
+  already passed. WoW's trade-down is 1:1 (trading up costs 3:1 there), and
+  Fellowship has no equivalent that I could find. 1:1 did not work here because
+  every clear pays 5 crests whatever the tier: a tier 9 clear traded down gave
+  the same 5 Seed Crests as a tier 1 clear. 1:3 was rejected, since one tier 9
+  clear would then cover the +1 to +4 Seed cost (10) for 4.5 items. There is no
+  upward conversion, because it would let low tiers pay for the deep-upgrade
+  gate, and for the same reason the ratio cannot be looped for profit. It is two
+  ordinary `recipe` rows, so it appears in the smithy's Craft window and needs no
+  new endpoint. In the Craft window a row that yields more than one says so
+  (`×2`), the held count is labelled `Owned`, and the crest names are painted in
+  the metal of their icon (gold, silver, copper) so these rows stand apart from
+  the plain refining rows.
 - Every upgrade also spends **one refined material** (5 Ironroot each).
   That is what keeps the farm attached to the headline feature — without
   it, Ironroot and its recipe have nowhere to go.
@@ -1903,6 +1907,7 @@ tier room was chosen because it is the last place before a run, and the player
 has already walked there. Rows are labels, not sentences (the rules for each
 skill stay in the tooltips and this document). The rows are in `controls.js`
 and a test checks that the movement row matches the keys `moveKeys.js` accepts.
+The button text went from 12px to 24px on 2026-12-10 because it was easy to miss.
 
 ### Standing still (2026-12-02)
 
@@ -2215,8 +2220,9 @@ Midnight.
   their burst picture were gold; bleed crits stay purple, so purple still means bleed.
   The Crit row is sorted with the skills like one of them, but crit damage also stays in
   its skill's row so that skills can still be compared, which makes the shares add up to
-  more than 100% (the author's choice). All seven rows show from the start at zero; the
-  rows went from 15 px to 13 px so they fit the 120 px band.
+  more than 100% (the author's choice). A row appears once it has dealt damage (changed
+  later on 2026-12-10; at first all seven showed from the start at zero). The rows went
+  from 15 px to 13 px so all seven fit the 120 px band.
 - **A cooldown sweeps off the icon.** The GCD sweep ends when a press starts being
   remembered (`QUEUE_WINDOW_TICKS`), the moment the icon used to brighten.
 - **Market Price Rage draws a gold outline on the hero that pulses.** A glow around the

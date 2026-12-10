@@ -7,8 +7,7 @@ function shortNumber(value) {
   return value < 1000 ? String(value) : `${(value / 1000).toFixed(1)}k`
 }
 
-// 피해를 주는 것 전부. 아직 한 번도 맞히지 않은 것도 0으로 띄운다(2026-12-10 J 결정) — 줄이 생겼다 없어지지 않는다.
-// 피해를 주는 스킬이 늘면 여기에도 적는다.
+// 피해를 주는 것 전부. 피해를 한 번이라도 낸 것만 줄이 생긴다(2026-12-10 J 결정). 피해를 주는 스킬이 늘면 여기에도 적는다.
 const METER_SKILLS = ['autoAttack', 'furiousThrust', 'brutalSwing', 'overheadSlam', 'whirlingSlash', 'bleed']
 
 // 노랑이 아닌 줄만 적는다.
@@ -30,13 +29,15 @@ const FILL_CLASSES = { bleed: 'damage-meter-fill-bleed', crit: 'damage-meter-fil
 function DamageMeter({ meter }) {
   const seconds = meter.combatTicks / TICKS_PER_SECOND
   const dps = (amount) => shortNumber(seconds > 0 ? Math.round(amount / seconds) : 0)
-  // 값이 같으면(처음의 0들) 위에 적은 순서가 남는다.
+  // 값이 같으면 위에 적은 순서가 남는다.
   const rows = [
     ...METER_SKILLS.map((id) => ({ id, label: SKILL_LABELS[id], amount: meter.bySkill[id] ?? 0 })),
     { id: 'crit', label: 'Crit', amount: meter.critTotal },
-  ].sort((a, b) => b.amount - a.amount)
-  const top = rows[0].amount
-  // 첫 타격 전에는 나눌 값이 0이다.
+  ]
+    .filter((row) => row.amount > 0)
+    .sort((a, b) => b.amount - a.amount)
+  // 첫 타격 전에는 줄이 없다.
+  const top = rows[0]?.amount ?? 0
   const ratio = (amount, whole) => (whole > 0 ? amount / whole : 0)
 
   return (
