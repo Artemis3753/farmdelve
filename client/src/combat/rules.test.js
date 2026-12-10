@@ -3043,39 +3043,39 @@ describe('Bursting affix (U)', () => {
     expect(castSwing(start).bursting).toBe(null)
   })
 
-  test('BU4: a tick one second later deals 2% of max health and ignores armor', () => {
+  test('BU4: a tick one second later deals 1.5% of max health and ignores armor', () => {
     const after = runTicks(castSwing(burstingWith([{ x: 6, y: 4, hp: 25 }])), 10)
-    expect(after.playerHp).toBe(1960)
+    expect(after.playerHp).toBe(1970)
     expect(eventsOf(after)).toContainEqual(
-      { type: 'damage', source: 'bursting', target: 'player', ability: 'bursting', amount: 40 },
+      { type: 'damage', source: 'bursting', target: 'player', ability: 'bursting', amount: 30 },
     )
 
     // 방어력 1000은 몬스터 피해라면 절반을 줄인다.
     const armored = { ...burstingWith([{ x: 6, y: 4, hp: 25 }]), playerArmor: 1000 }
-    expect(runTicks(castSwing(armored), 10).playerHp).toBe(1960)
+    expect(runTicks(castSwing(armored), 10).playerHp).toBe(1970)
   })
 
   test('BU5: two deaths from one Brutal Swing make two stacks that tick together', () => {
     const after = castSwing(burstingWith([{ x: 6, y: 4, hp: 25 }, { x: 6, y: 3, hp: 25 }]))
     expect(after.bursting.stacks).toBe(2)
-    expect(burstHitsOver(after, 10).map((e) => e.amount)).toEqual([80])
+    expect(burstHitsOver(after, 10).map((e) => e.amount)).toEqual([60])
   })
 
   test('BU6: a later death adds a stack and restarts the 4 seconds but keeps the tick schedule', () => {
     // 첫 쥐는 틱 0에 Brutal Swing으로, 둘째 쥐(플레이어 뒤)는 틱 20에 출혈로 죽는다. 같은 틱에 출혈이 먼저라
-    // 틱 20의 파열 한 틱은 이미 2중첩이다: 40(틱 10) + 80(틱 20).
+    // 틱 20의 파열 한 틱은 이미 2중첩이다: 30(틱 10) + 60(틱 20).
     const start = burstingWith([
       { x: 6, y: 4, hp: 25 },
       { x: 3, y: 4, hp: 30, bleed: { endTick: 60, nextTickTick: 20, points: 5 } },
     ])
     const after = runTicks(castSwing(start), 20)
     expect(after.bursting).toEqual({ stacks: 2, endTick: 60, nextTickTick: 30 })
-    expect(after.playerHp).toBe(1880)
+    expect(after.playerHp).toBe(1910)
   })
 
   test('BU7: one stack ticks exactly four times, then the player is clear', () => {
     const killed = castSwing(burstingWith([{ x: 6, y: 4, hp: 25 }]))
-    expect(burstHitsOver(killed, 60).map((e) => e.amount)).toEqual([40, 40, 40, 40])
+    expect(burstHitsOver(killed, 60).map((e) => e.amount)).toEqual([30, 30, 30, 30])
     expect(runTicks(killed, 40).bursting).toBe(null)
   })
 
@@ -3085,15 +3085,15 @@ describe('Bursting affix (U)', () => {
   })
 
   test('BU9: a Bursting tick can kill the player', () => {
-    // 체력 30에 한 틱 40이라 0 아래로 내려가지 않는 것까지 본다.
-    const after = runTicks(castSwing({ ...burstingWith([{ x: 6, y: 4, hp: 25 }]), playerHp: 30 }), 10)
+    // 체력 20에 한 틱 30이라 0 아래로 내려가지 않는 것까지 본다.
+    const after = runTicks(castSwing({ ...burstingWith([{ x: 6, y: 4, hp: 25 }]), playerHp: 20 }), 10)
     expect(after.playerHp).toBe(0)
     expect(after.defeated).toBe(true)
     expect(eventsOf(after)).toContainEqual({ type: 'death', target: 'player' })
   })
 
   test('BU10: resting does not heal while Bursting is on, and starts again once it ends', () => {
-    // 남은 쥐가 어그로 없이 멀리 있어 전투 밖이다. 틱 10·20·30·40에 40씩 빠지고, 만료된 다음 틱(41)부터 한 틱에
+    // 남은 쥐가 어그로 없이 멀리 있어 전투 밖이다. 틱 10·20·30·40에 30씩 빠지고, 만료된 다음 틱(41)부터 한 틱에
     // 2000 × 5% ÷ 10 = 10씩 찬다.
     const start = burstingWith([{ x: 6, y: 4, hp: 25 }])
     const calmRest = {
@@ -3101,8 +3101,8 @@ describe('Bursting affix (U)', () => {
       monsters: start.monsters.map((m) => (m.x === FAR_RAT.x ? { ...m, aggro: false } : m)),
     }
     const killed = castSwing(calmRest)
-    expect(runTicks(killed, 40).playerHp).toBe(1840)
-    expect(runTicks(killed, 41).playerHp).toBe(1850)
+    expect(runTicks(killed, 40).playerHp).toBe(1880)
+    expect(runTicks(killed, 41).playerHp).toBe(1890)
   })
 
   test('BU11: every stack records a burst event from the monster that died', () => {

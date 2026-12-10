@@ -466,10 +466,12 @@ Both are built (2026-12-04). Fixed per band of tiers, so tiers 1–4 have none:
     project keeps the wiki's 100%.
 - **Bursting as built (2026-12-04):** each pack monster that dies, by a hit
   or a bleed tick, adds a stack on the player. The boss is left out, as in
-  WoW; its death clears the run anyway. Every second the player takes **2%
+  WoW; its death clears the run anyway. Every second the player takes **1.5%
   of maximum health per stack**, ignoring armor, and the effect ends 4
   seconds after the last death: four ticks for a single kill. One stack is
-  8%, so a pack of four killed together costs 32% over 4 seconds.
+  6%, so a pack of four killed together costs 24% over 4 seconds. It was 2%
+  (8% a stack, 32% for four) until 2026-12-10, when the author found it
+  hurt too much in play.
   - **Stacks share one timer** (the author's choice, the older WoW way): a
     new death adds one and restarts the 4 seconds, and the next tick keeps
     its time, the same as a bleed refresh. Separate timers per death were
@@ -487,8 +489,12 @@ Both are built (2026-12-04). Fixed per band of tiers, so tiers 1–4 have none:
     Fellowship's closest curse hits every player for 2% of maximum health
     when an enemy dies and grants a short Expertise buff in return
     ([Method](https://www.method.gg/fellowship/fellowship-all-ascensions-and-curses),
-    search result, 2026-12-04). The 2%, the one-second tick and the 4 seconds are
-    Claude's numbers.
+    search result, 2026-12-04). Another guide gives 1.2%
+    ([Icy Veins](https://www.icy-veins.com/fellowship/news/dungeon-curses/),
+    search result, 2026-12-10); no patch note confirming a change was found.
+    The tick ratio, the one-second tick and the 4 seconds are Claude's
+    numbers. For the 2026-12-10 nerf the author chose lowering the ratio over
+    a 3-second duration, which would also have broken stacks apart sooner.
   - **Resting does not heal while Bursting is on** (the author's choice).
     Without this, killing a whole pack turns resting on at once, and its
     100 a second would cancel most of four stacks' 160. In WoW a damage

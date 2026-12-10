@@ -733,13 +733,13 @@ Breakages added for this slice: 10, all caught after that change.
 | BU1 | `affixesFor` gives `['raging']` at tier 8 and `['raging', 'bursting']` at tiers 9 and 10 | The band edge |
 | BU2 | With Bursting on, a pack monster killed at tick 0 leaves `bursting: { stacks: 1, endTick: 40, nextTickTick: 10 }` | A death adds a stack; first tick after 1 s, gone after 4 s |
 | BU3 | With tier 5's affixes the run starts with `bursting: null` and the same death leaves it `null` | Tiers without the affix are untouched |
-| BU4 | One second later the player takes 40 (2% of 2,000) as a `bursting` damage event, and still 40 with armor 1,000 | The percentage, the event shape, and that armor is ignored |
+| BU4 | One second later the player takes 30 (1.5% of 2,000) as a `bursting` damage event, and still 30 with armor 1,000 | The percentage, the event shape, and that armor is ignored |
 | BU5 | Two monsters killed by one Brutal Swing make 2 stacks, and the next tick deals 80 | Stacks multiply the tick |
 | BU6 | A second death at tick 20 (by bleed) makes 2 stacks, moves `endTick` to 60, and leaves `nextTickTick` at 30; health is 2,000 − 40 − 80 | A new stack restarts the 4 seconds but not the tick timer, and a bleed kill in the same tick counts toward that tick |
-| BU7 | One stack ticks four times (40 each) over 60 ticks, and `bursting` is `null` from tick 40 | Exactly four ticks, then it ends |
+| BU7 | One stack ticks four times (30 each) over 60 ticks, and `bursting` is `null` from tick 40 | Exactly four ticks, then it ends |
 | BU8 | A monster the bleed kills at tick 1 leaves `{ stacks: 1, endTick: 41, nextTickTick: 11 }` | The second place monsters die (`bleedStep`) adds a stack too |
-| BU9 | At 30 health a tick of 40 leaves health at 0, `defeated` true and a player `death` event | Bursting can kill, and health does not go below 0 |
-| BU10 | Out of combat (the only monster left is far and calm), health is 1,840 at tick 40 and 1,850 at tick 41 | Resting does not heal while Bursting is on and starts the tick after it ends |
+| BU9 | At 20 health a tick of 30 leaves health at 0, `defeated` true and a player `death` event | Bursting can kill, and health does not go below 0 |
+| BU10 | Out of combat (the only monster left is far and calm), health is 1,880 at tick 40 and 1,890 at tick 41 | Resting does not heal while Bursting is on and starts the tick after it ends |
 | BU11 | Two monsters killed by one Brutal Swing record two `{ type: 'burst', source, target: 'player' }` events, one from each dead monster | The screen sends one orb from each body |
 | BU12 | No burst event at tier 8, or when the boss dies at tier 9 | No orb where no stack is added |
 

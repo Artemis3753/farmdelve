@@ -338,9 +338,9 @@ const RAGING_MULTIPLIER = 2;
 // Bursting, from WoW keystones: each regular monster that dies adds a stack of a
 // 4 s damage-over-time on the player. Damage is a share of max health, not a fixed
 // value, so the threat stays as gear improves (WoW's old version and Fellowship's
-// similar curse do the same). One stack is 8%, so killing a pack of 4 at once
-// takes 32% of health over 4 s.
-const BURSTING_TICK_RATIO = 0.02;
+// similar curse do the same). One stack is 6%, so killing a pack of 4 at once
+// takes 24% of health over 4 s. 2% per tick hurt too much in play.
+const BURSTING_TICK_RATIO = 0.015;
 const BURSTING_TICK_INTERVAL = secondsToTicks(1);
 // The screen reads this to draw the debuff's sweep. Each stack resets the expiry
 // to now + this, so the full length is always this.
@@ -1303,7 +1303,7 @@ function bleedStep(state) {
 }
 
 
-// Bursting ticks: when due it deals max health × 2% × stacks at once. Armor is not
+// Bursting ticks: when due it deals max health × 1.5% × stacks at once. Armor is not
 // applied: multiplying a max-health share by armor would let gear cancel the
 // threat, and DoTs ignoring armor matches bleed. So it skips damagePlayer and
 // records its own event; there is no attacking monster, so no Raging double either.
