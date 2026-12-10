@@ -86,10 +86,16 @@ function CraftPanel({ title, recipes, templates, player, onPlayerChange, onClose
               </span>
               <span>→</span>
               <ItemIcon of={crafted} className="craft-icon" />
-              <span className={color ?? CREST_COLORS[crafted]}>{t(crafted)}</span>
+              {/* 받는 양은 1개가 아닐 때만 적는다. */}
+              <span className={color ?? CREST_COLORS[crafted]}>
+                {t(crafted)}
+                {recipe.craftedAmount > 1 && ` ×${recipe.craftedAmount}`}
+              </span>
               {/* 정제 줄에는 적을 효과가 없지만, 격자의 열을 지키려고 칸은 남긴다. */}
               <span className={color}>{food && foodBonusText(food)}</span>
-              <span className="craft-owned">×{heldOf(recipe.craftedStackTemplateId)}</span>
+              <span className="craft-owned">
+                {t('Owned {count}', { count: heldOf(recipe.craftedStackTemplateId) })}
+              </span>
               <button
                 type="button"
                 className="hud-button"

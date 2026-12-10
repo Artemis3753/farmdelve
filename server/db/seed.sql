@@ -161,10 +161,11 @@ FROM (VALUES
   ('Wheat',        'Bread')
 ) AS v(crop_name, food_name);
 
--- 5-2. 문장 내림 변환(2026-12-06). 높은 문장 1개 → 한 단계 낮은 문장 1개다. 깊은 단수 보상(Harvest)이
---     낮은 단계 강화(+1~+4의 Seed)에도 쓰이게 하려는 것이다. 1:1인 이유는 WoW의 crest 내림 교환이 1:1이기 때문이다
---     (올림은 3:1). 두 단계를 건너뛰는 행은 만들지 않는다 — 1:1이라 Harvest → Sprout → Seed로 두 번 누르면
---     손해 없이 같은 결과가 나오므로, 행이 늘어날 이유가 없다. 올림 변환은 만들지 않는다.
+-- 5-2. 문장 내림 변환(2026-12-06). 높은 문장 1개 → 한 단계 낮은 문장 2개다. 깊은 단수 보상(Harvest)이
+--     낮은 단계 강화(+1~+4의 Seed)에도 쓰이게 하려는 것이다. WoW는 1:1이지만(올림은 3:1) 여기는 클리어 보상이
+--     모든 단수에서 5개라, 1:1이면 9단을 돌아 내려도 1단과 같은 Seed 5개다. 그래서 1:2로 올렸다(2026-12-10).
+--     두 단계를 건너뛰는 행은 만들지 않는다 — Harvest → Sprout → Seed로 눌러도 비율이 그대로 곱해질 뿐이다.
+--     올림 변환은 만들지 않는다. 그래서 비율을 올려도 되돌려 바꾸는 고리가 생기지 않는다.
 --     대장간 Craft 창은 "음식이 아닌 레시피 전부"를 보여 주므로 화면 코드는 건드리지 않는다.
 INSERT INTO recipe (
   ingredient_stack_template_id, ingredient_amount,
@@ -174,7 +175,7 @@ SELECT
   (SELECT stack_template_id FROM stack_template WHERE name = v.from_name),
   1,
   (SELECT stack_template_id FROM stack_template WHERE name = v.to_name),
-  1
+  2
 FROM (VALUES
   ('Harvest Crest', 'Sprout Crest'),
   ('Sprout Crest',  'Seed Crest')

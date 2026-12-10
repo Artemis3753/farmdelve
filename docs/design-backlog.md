@@ -135,17 +135,21 @@ Last updated: 2026-11-26
 - The count resets at each band, but the crest tier rises, so the real cost
   keeps climbing. Higher crests only drop in deeper dungeons, which is what
   gates deep upgrading.
-- **Crests convert downward only, 1:1 (2026-12-06).** 1 Harvest Crest becomes
-  1 Sprout Crest, and 1 Sprout Crest becomes 1 Seed Crest, so a deep clear's
-  reward is never stuck with a band the player has already passed. This is how
-  WoW's crest trade-down works (1:1, while trading up costs about 3:1 there);
-  Fellowship has no equivalent that I could find. There is no upward
-  conversion, because it would let low tiers pay for the deep-upgrade gate.
-  It is two ordinary `recipe` rows, so it appears in the smithy's Craft window
-  and needs no new endpoint. Skipping a band takes two presses, which costs
-  nothing at 1:1. In the Craft window the crest names are painted in the
-  metal of their icon (gold, silver, copper) so these rows stand apart from the
-  plain refining rows and show which band goes to which.
+- **Crests convert downward only, 1:2 (2026-12-06, ratio raised 2026-12-10).**
+  1 Harvest Crest becomes 2 Sprout Crests, and 1 Sprout Crest becomes 2 Seed
+  Crests, so a deep clear's reward is never stuck with a band the player has
+  already passed. WoW's trade-down is 1:1 (trading up costs 3:1 there), and
+  Fellowship has no equivalent that I could find. 1:1 did not work here because
+  every clear pays 5 crests whatever the tier: a tier 9 clear traded down gave
+  the same 5 Seed Crests as a tier 1 clear. 1:3 was rejected, since one tier 9
+  clear would then cover the +1 to +4 Seed cost (10) for 4.5 items. There is no
+  upward conversion, because it would let low tiers pay for the deep-upgrade
+  gate, and for the same reason the ratio cannot be looped for profit. It is two
+  ordinary `recipe` rows, so it appears in the smithy's Craft window and needs no
+  new endpoint. In the Craft window a row that yields more than one says so
+  (`×2`), the held count is labelled `Owned`, and the crest names are painted in
+  the metal of their icon (gold, silver, copper) so these rows stand apart from
+  the plain refining rows.
 - Every upgrade also spends **one refined material** (5 Ironroot each).
   That is what keeps the farm attached to the headline feature — without
   it, Ironroot and its recipe have nowhere to go.
