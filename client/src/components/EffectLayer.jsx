@@ -108,12 +108,13 @@ const PLAYER_HIT_TEXT = '#FF6B5A'
 // 작은 글자는 보라와 만나 더 안 보였다. 크기가 같아도 색으로 갈린다.
 const BLEED_TEXT = '#B15CFF'
 const HEAL_TEXT = '#4ADE80'
-// 직접 피해의 치명타. 게임의 강조 금색(SpriteLayer GLOW_COLOR, game.css)과 같은 색이라 새 색을 늘리지 않는다.
-const CRIT_TEXT = '#FFD24A'
+// 직접 피해의 치명타는 빨강(2026-12-10 J, 전에는 금색). 내가 맞는 피해(PLAYER_HIT_TEXT)보다 진한 빨강이고,
+// 숫자가 크고 별이 붙고 몬스터 위에 뜬다.
+const CRIT_TEXT = '#FF3B30'
 
-// 치명타 숫자 왼쪽에 붙는 터지는 별(13×12 아트 픽셀, J 결정 2026-12-03). 직접 피해는 금색, 출혈은 보라 — 숫자 색과
+// 치명타 숫자 왼쪽에 붙는 터지는 별(13×12 아트 픽셀, J 결정 2026-12-03). 직접 피해는 빨강, 출혈은 보라 — 숫자 색과
 // 짝을 맞춘다. 출혈 별 그림(CritBurstBleed.png)은 핏빛에서 보라로 다시 칠했다(2026-12-06 J). 숫자와 같은 canvas에 그려야 같이 떠오르고 같이 흐려지므로 <img>가 아니라 그림으로 불러 둔다.
-const CRIT_ICON_FILES = { gold: 'CritBurst', bleed: 'CritBurstBleed' }
+const CRIT_ICON_FILES = { direct: 'CritBurst', bleed: 'CritBurstBleed' }
 const critIcons = new Map()
 let critIconsRequested = false
 
@@ -146,7 +147,7 @@ function numbersFor(event, start, positionOf) {
         { kind: 'number', ...pos, start, duration: NUMBER_MS, offset, text: String(event.amount), color: PLAYER_HIT_TEXT, steps: 2 },
       ]
     }
-    // 치명타는 큰 글자에 터지는 별을 붙인다(평타 24px → 48px, 출혈 24px → 36px). 직접 피해는 금색으로 바꾸고,
+    // 치명타는 큰 글자에 터지는 별을 붙인다(평타 24px → 48px, 출혈 24px → 36px). 직접 피해는 빨강으로 바꾸고,
     // 출혈은 보라 그대로 둔다(J 결정) — 출혈까지 금색이면 출혈 치명타와 직접 치명타가 색으로 구분되지 않는다.
     const critStep = event.crit ? 2 : 0
     if (event.ability === 'bleed') {
@@ -160,7 +161,7 @@ function numbersFor(event, start, positionOf) {
     return [
       {
         kind: 'number', ...pos, start, duration: NUMBER_MS, offset, text: String(event.amount),
-        color: event.crit ? CRIT_TEXT : HIT_TEXT, steps: 2 + critStep, icon: event.crit ? 'gold' : null,
+        color: event.crit ? CRIT_TEXT : HIT_TEXT, steps: 2 + critStep, icon: event.crit ? 'direct' : null,
       },
     ]
   }

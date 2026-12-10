@@ -717,8 +717,10 @@ event on every tick of an enraged monster survived; it now also checks the next 
 | DM5 | A tick with an aggroed monster adds one combat tick; a resting tick with none adds nothing | Combat time is the time health does not regenerate |
 | DM6 | The tick that kills the last aggroed monster still adds a combat tick, and so does the tick that pulls a pack | "Aggroed at the start or the end of the tick" |
 | DM7 | Non-tick actions add no combat tick; after defeat the same state object comes back with the meter unchanged | Combat time moves with ticks only, and a frozen fight does not redraw |
+| DM8 | A crit hit or crit bleed tick adds to `critTotal` and stays in its skill's row, in the training room too | The Crit row is a second view of damage already counted, so `total` must not grow twice |
 
-The author approved DM1–DM7. An auto-attack at attack power 10 deals 40 (× 4), not 10; DM2's first
+The author approved DM1–DM7, and chose on 2026-12-10 that a crit counts in both its skill and
+the Crit row (DM8). An auto-attack at attack power 10 deals 40 (× 4), not 10; DM2's first
 draft had the wrong number. Its first draft also put the skill directly before the tick, which
 proved nothing: the tick clears the event list, so dropping the `seq` filter survived. The double
 count only happens when a second non-tick action lands in the same tick, so DM2 now sends a move key
