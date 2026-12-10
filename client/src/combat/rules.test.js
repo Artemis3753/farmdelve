@@ -1282,7 +1282,7 @@ describe('combatReducer — skills, Rage and the GCD (seam F)', () => {
 // Whirling Slash(2026-11-17 합의). 채널 스펜더: 가진 정수 포인트를 전부 쓰고, 포인트당 0.7초(7틱)
 // 동안 돌면서 0.7초마다 한 번(포인트당 한 틱) 사거리 1칸 안의 모든 적에게 100(방어력 적용)을 준다.
 // 틱마다 그 순간의 범위를 새로 확인해서, 걸어 나가면 그 틱은 헛되고 돌아오면 이어진다. 대상도
-// 사거리 검사도 필요 없고 범위가 비어도 시작한다. 끝날 때 한 틱이라도 맞혔으면 체력 20을 회복한다.
+// 사거리 검사도 필요 없고 범위가 비어도 시작한다. 회복은 없다(2026-12-10 J).
 // 채널은 끝날 때까지 GCD를 잡고(1c는 0.7초가 아니라 GCD 1초), 그동안 이동과 평타는 막지 않는다.
 // 출혈은 이번 슬라이스가 아니다.
 //
@@ -1372,27 +1372,11 @@ describe('combatReducer — Whirling Slash channel (seam G)', () => {
     expect(damageTakenBy(4)).toBe(77) // 300: 76.92 → 반올림 77 (내림이면 76)
   })
 
-  test('G6: on completion it heals 20 if any tick connected, never past full health, and not before the end', () => {
-    const hurt = (hp, specs = [{ x: 6, y: 4 }]) => ({ ...spinWith(specs, { rage: 20 }), playerHp: hp })
+  test('G6: it heals nothing, even when every tick connected', () => {
+    const cast = castSpin({ ...spinWith([{ x: 6, y: 4 }], { rage: 20 }), playerHp: 500 })
 
-    // 2c는 틱 14에 끝난다. 중간(틱 7, 13)에는 회복이 없고, 끝나는 틱에 +20이다.
-    const cast = castSpin(hurt(500))
-    expect(runTicks(cast, 13).playerHp).toBe(500)
-    expect(runTicks(cast, 14).playerHp).toBe(520)
-    expect(runTicks(cast, 40).playerHp).toBe(520) // 한 번만
-
-    // 최대 체력을 넘지 않는다.
-    expect(runTicks(castSpin(hurt(1990)), 14).playerHp).toBe(2000)
-    expect(runTicks(castSpin(hurt(2000)), 14).playerHp).toBe(2000)
-
-    // 한 틱도 못 맞혔으면 회복이 없다(범위 안에 아무도 없다). 몬스터를 아예 빼면 전투 밖 회복(seam K)이
-    // 끼어들어서, 25칸 밖에 어그로 몬스터 한 마리를 두어 전투 중으로 남긴다(14틱 동안 두 걸음만 다가온다).
-    expect(runTicks(castSpin(hurt(500, [{ x: 30, y: 4 }])), 14).playerHp).toBe(500)
-
-    // 첫 틱만 맞고 둘째 틱은 빗나가도(적이 멀리 감) 한 틱이 맞았으니 회복한다.
-    const first = runTicks(castSpin(hurt(500)), 7)
-    const away = { ...first, monsters: first.monsters.map((m) => ({ ...m, x: 30 })) }
-    expect(runTicks(away, 7).playerHp).toBe(520)
+    // 2c는 틱 14에 끝난다.
+    expect(runTicks(cast, 14).playerHp).toBe(500)
   })
 
   test('G7: it starts even with nobody in range, needs 1c, and leaves a half point behind', () => {
@@ -1438,18 +1422,18 @@ describe('combatReducer — Whirling Slash channel (seam G)', () => {
 
     // 기억해 둔 것이 또 Whirling Slash여도 앞 채널의 마지막 틱이 먼저 끝난 뒤에 시작한다(마지막 틱이
     // 덮어써져 사라지면 안 된다). 틱 32에 분노를 2c로 채워 누르면: 틱 35에 앞 채널이 끝나며 500과
-    // 회복 20, 곧바로 새 채널이 시작해 분노가 0이 되고, 틱 49에 둘째 채널(2틱)이 끝나 회복 20.
+    // 곧바로 새 채널이 시작해 분노가 0이 되고, 틱 49에 둘째 채널(2틱)이 끝난다.
     // 체력은 5c 출혈 틱 20의 30이 더 깎여 있다: 틱 35에 470, 틱 49에 252(틱 32의 2c 갱신이 출혈 포인트를 2로 바꾼다).
     const hurt = { ...state, playerHp: 500 }
     const refilled = castSpin({ ...runTicks(castSpin(hurt), 32), rage: 20 })
     const atEnd = runTicks(refilled, 3)
     expect(atEnd.monsters[0].hp).toBe(470)
-    expect(atEnd.playerHp).toBe(520)
+    expect(atEnd.playerHp).toBe(500)
     expect(atEnd.rage).toBe(0)
     const secondDone = runTicks(refilled, 17)
     // 틱 32의 2c 갱신이 포인트를 2로 바꿔서 틱 40의 출혈은 18이다: 500 + 30 + 18 + 둘째 채널 200을 뺀 252.
     expect(secondDone.monsters[0].hp).toBe(252)
-    expect(secondDone.playerHp).toBe(540)
+    expect(secondDone.playerHp).toBe(500)
   })
 
   test('G9: the player can walk while channeling, and the channel keeps running', () => {
@@ -1662,16 +1646,19 @@ describe('combatReducer — Whirling Slash bleed (seam H)', () => {
   })
 
   test('H11: on a tick where the channel and a bleed both land, the channel comes first', () => {
-    // 틱 7에 채널과 출혈이 겹치고, hp 40인 적은 채널 틱(100)에 죽는다. 채널이 먼저면 한 틱이 맞았으니
-    // 끝날 때 회복(20)이 나가고, 출혈이 먼저면 적이 먼저 죽어 채널이 아무도 못 맞혀 회복이 없다.
-    const state = {
-      ...spinWith([{ x: 6, y: 4, hp: 40, bleed: { endTick: 100, nextTickTick: 7, points: 1 } }], { rage: 10 }),
-      playerHp: 500,
-    }
+    // 틱 7에 채널과 출혈이 겹치고, hp 40인 적은 채널 틱(100)에 죽는다. 출혈이 먼저였다면 사건 목록에 출혈 피해가
+    // 채널 피해보다 앞에 남는다.
+    const state = spinWith(
+      [{ x: 6, y: 4, hp: 40, bleed: { endTick: 100, nextTickTick: 7, points: 1 } }],
+      { rage: 10 },
+    )
     const after = runTicks(castSpin(state), 7)
 
     expect(after.monsters).toEqual([])
-    expect(after.playerHp).toBe(520)
+    expect(eventsOf(after)).toEqual([
+      { type: 'damage', source: 'player', target: 0, ability: 'whirlingSlash', amount: 100, crit: false },
+      { type: 'death', target: 0 },
+    ])
   })
 
   test('H12: a press remembered in the GCD is applied when it fires, counted from that tick', () => {
@@ -1835,8 +1822,7 @@ describe('combatReducer — combat events (seam I)', () => {
       { type: 'damage', source: 'player', target: 1, ability: 'brutalSwing', amount: 25, crit: false },
     ])
 
-    // 1c 채널: 누를 때는 cast만, 틱 7에 범위 안의 두 명이 한 번씩 맞는다. 체력이 꽉 차 있어서 회복
-    // 사건은 없다(I10).
+    // 1c 채널: 누를 때는 cast만, 틱 7에 범위 안의 두 명이 한 번씩 맞는다.
     const spin = castSpin(spinWith([{ x: 6, y: 4 }, { x: 4, y: 4 }], { rage: 10 }))
     expect(eventsOf(spin)).toEqual([{ type: 'cast', source: 'player', ability: 'whirlingSlash' }])
     expect(eventsOf(runTicks(spin, 7))).toEqual([
@@ -1873,22 +1859,6 @@ describe('combatReducer — combat events (seam I)', () => {
       { type: 'death', target: 0 },
       { type: 'damage', source: 'player', target: 1, ability: 'bleed', amount: 14, crit: false },
     ])
-  })
-
-  test('I10: the Whirling Slash heal records the amount actually restored, and nothing at full health', () => {
-    const hurt = (hp) => castSpin({ ...spinWith([{ x: 6, y: 4 }], { rage: 10 }), playerHp: hp })
-    const healOf = (state) => eventsOf(state).filter((e) => e.type === 'heal')
-
-    // 1c 채널은 틱 7에 맞히고 바로 끝난다. 회복 사건은 그 틱의 피해 사건 뒤에 온다.
-    expect(eventsOf(runTicks(hurt(500), 7))).toEqual([
-      { type: 'damage', source: 'player', target: 0, ability: 'whirlingSlash', amount: 100, crit: false },
-      { type: 'heal', source: 'player', target: 'player', ability: 'whirlingSlash', amount: 20 },
-    ])
-    // 1990에서는 최대 체력까지 10만 오른다.
-    expect(healOf(runTicks(hurt(1990), 7))).toEqual([
-      { type: 'heal', source: 'player', target: 'player', ability: 'whirlingSlash', amount: 10 },
-    ])
-    expect(healOf(runTicks(hurt(2000), 7))).toEqual([])
   })
 
   test('I11: a player killed by a monster records death after the damage', () => {

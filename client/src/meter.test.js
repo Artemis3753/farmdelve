@@ -55,17 +55,11 @@ describe('damage meter (T)', () => {
     expect(bled.meter).toEqual({ combatTicks: 1, total: 30, critTotal: 0, bySkill: { bleed: 30 } })
   })
 
-  test('DM4: damage the player takes and a heal add nothing', () => {
+  test('DM4: damage the player takes adds nothing', () => {
     // 쥐의 평타 10이 이번 틱에 들어온다.
     const hurt = tick(fighting(1000, { nextAttackTick: 0 }))
     expect(hurt.playerHp).toBe(1990)
     expect(hurt.meter.total).toBe(0)
-
-    // Whirling Slash 1포인트: 회전 한 번 100, 끝날 때 회복. 체력을 깎아 두어 회복이 실제로 오른다.
-    let state = meteredReducer(fighting(1000, {}, { rage: 10, playerHp: 1000 }), { type: 'useSkill', skill: 'whirlingSlash' })
-    for (let i = 0; i < 20; i++) state = tick(state)
-    expect(state.playerHp).toBeGreaterThan(1000)
-    expect(state.meter.bySkill.whirlingSlash).toBe(100)
   })
 
   test('DM5: a tick with an aggroed monster is combat time, a resting tick is not', () => {

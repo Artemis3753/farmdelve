@@ -14,7 +14,6 @@ const SOUND_FILES = {
   chargeWarn: 'Alert',
   rootsWarn: 'Magic1',
   spin: 'Whoosh2',
-  heal: 'Heal',
   rage: 'Fire',
   till: 'Explosion2',
   hurt: 'Voice10',

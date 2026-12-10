@@ -67,7 +67,6 @@ const KO = {
   'Duration {time}': '지속 {time}',
   'Duration {base} +{per} / Rage': '지속 {base} +{per} / 분노',
   'Cooldown {time}': '재사용 {time}',
-  'Heal {n}': '회복 {n}',
 
   // 능력치
   'Attack power': '전투력',

@@ -32,11 +32,6 @@ describe('soundsFor', () => {
     expect(soundsFor([cast('whirlingSlash'), damage({ ability: 'whirlingSlash' })])).toEqual([])
   })
 
-  test('S6: the whirling slash heal sounds', () => {
-    const heal = { type: 'heal', source: 'player', target: 'player', ability: 'whirlingSlash', amount: 20 }
-    expect(soundsFor([heal])).toEqual(['heal'])
-  })
-
   test('S7: both cooldowns sound', () => {
     expect(soundsFor([cast('marketPriceRage')])).toEqual(['rage'])
     expect(soundsFor([cast('tilling')])).toEqual(['till'])

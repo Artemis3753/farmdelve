@@ -919,6 +919,10 @@ Slash bleed in code" below. This section describes the channel and the heal as t
 - **Still open:** whether the heal should be larger once the channel has a real cost, and
   feedback for a channel that hit nothing.
 
+**Removed 2026-12-10:** Whirling Slash no longer heals (the author's choice). The channel,
+its damage and the bleed are unchanged. Resting is now the only way health comes back; the
+heals described elsewhere in this file as part of this skill are history.
+
 ### Whirling Slash bleed in code (2026-11-18)
 
 The bleed rides on the channel and goes to the primary target, as the spec had it. It is
