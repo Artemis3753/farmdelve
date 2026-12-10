@@ -20,6 +20,7 @@ describe('attemptUpgrade', () => {
   let createdGearIds: number[];
   let createdPlayerIds: number[];
   let stacksSnapshot: StackRow[];
+  let goldSnapshot: number;
 
   // 가방 전체를 "재료 번호 순"으로 읽는다. ORDER BY가 없으면 DB는 행 순서를 보장하지
   // 않아서, 내용이 같아도 순서만 달라 toEqual이 실패할 수 있다.
@@ -39,6 +40,18 @@ describe('attemptUpgrade', () => {
       [gearInstanceId],
     );
     return result.rows[0].upgrade_level;
+  }
+
+  async function readGold() {
+    const result = await pool.query<{ gold: number }>(
+      'SELECT gold FROM player WHERE player_id = $1',
+      [playerId],
+    );
+    return result.rows[0].gold;
+  }
+
+  async function setGold(gold: number) {
+    await pool.query('UPDATE player SET gold = $2 WHERE player_id = $1', [playerId, gold]);
   }
 
   // 지정한 단계의 장비를 새로 만든다. 시드에는 +10이 없고(가장 높은 게 +3), 시드 행을
@@ -87,6 +100,10 @@ describe('attemptUpgrade', () => {
     // 어떤 테스트는 재료를 지우거나(롤백 테스트) 실제로 태운다(실패 롤 테스트).
     // 시작 상태를 찍어 두었다가 afterEach에서 그대로 되돌린다.
     stacksSnapshot = await readStacks();
+
+    // 시드 플레이어는 골드가 0이라 그대로면 모든 강화가 거부된다. 넉넉히 넣고 끝나면 되돌린다.
+    goldSnapshot = await readGold();
+    await setGold(1000);
   });
 
   // 테스트가 실패해도 실행된다. 이 테스트가 만든 것은 이 테스트가 치운다.
@@ -94,6 +111,7 @@ describe('attemptUpgrade', () => {
     // vi.spyOn으로 바꿔 둔 Math.random을 원래대로 돌린다. 안 돌리면 다음 테스트도
     // 가짜 난수로 돌게 된다.
     vi.restoreAllMocks();
+    await setGold(goldSnapshot);
 
     await pool.query('DELETE FROM gear_instance WHERE gear_instance_id = ANY($1)', [
       createdGearIds,
@@ -130,6 +148,7 @@ describe('attemptUpgrade', () => {
     // 재료 소모는 upgrade.ts의 만렙 검사보다 뒤에 있어야 하므로 그대로여야 한다.
     const stacksAfter = await readStacks();
     expect(stacksAfter).toEqual(stacksBefore);
+    expect(await readGold()).toBe(1000);
   });
 
   it('rolls back the crest that was already spent when the refining material is missing', async () => {
@@ -153,6 +172,7 @@ describe('attemptUpgrade', () => {
     const stacksAfter = await readStacks();
     expect(stacksAfter).toEqual(stacksBefore);
     expect(await readUpgradeLevel(gearId)).toBe(4);
+    expect(await readGold()).toBe(1000);
   });
 
   it('burns the materials but keeps the level when the roll fails', async () => {
@@ -174,6 +194,93 @@ describe('attemptUpgrade', () => {
         : stack,
     );
     expect(await readStacks()).toEqual(expectedStacks);
+
+    // 골드도 재료와 같이 사라진다. +5의 비용은 40이다.
+    expect(await readGold()).toBe(960);
+    expect(result.gold).toBe(960);
+  });
+
+  it('charges the gold cost of the target level and returns the new balance', async () => {
+    const gearId = await createGear(4);
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+
+    const result = await attemptUpgrade(playerId, gearId);
+
+    expect(result.upgraded).toBe(true);
+    expect(result.gold).toBe(960);
+    expect(await readGold()).toBe(960);
+  });
+
+  it('allows an attempt that spends the last of the gold', async () => {
+    const gearId = await createGear(4);
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    await setGold(40);
+
+    const result = await attemptUpgrade(playerId, gearId);
+
+    expect(result.gold).toBe(0);
+    expect(await readUpgradeLevel(gearId)).toBe(5);
+  });
+
+  it('rejects with 409 insufficient_gold and consumes nothing when one gold short', async () => {
+    const gearId = await createGear(4);
+    await setGold(39);
+    const stacksBefore = await readStacks();
+
+    await expect(attemptUpgrade(playerId, gearId)).rejects.toMatchObject({
+      status: 409,
+      reason: 'insufficient_gold',
+      details: { need: 40, held: 39 },
+    });
+
+    expect(await readStacks()).toEqual(stacksBefore);
+    expect(await readUpgradeLevel(gearId)).toBe(4);
+    expect(await readGold()).toBe(39);
+  });
+
+  it('lets only one of two simultaneous attempts through when the gold covers one', async () => {
+    // 재료는 두 번 치를 넣어 둔다. 그래야 두 번째 요청을 막는 것이 골드뿐이다.
+    await pool.query(
+      'UPDATE player_stack SET amount = 10 WHERE player_id = $1 AND stack_template_id IN (2, 4)',
+      [playerId],
+    );
+    const gearIds = [await createGear(4), await createGear(4)];
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+    await setGold(40);
+
+    // 그냥 동시에 부르면 두 번째가 늦게 출발해 첫 번째의 커밋 뒤에 골드를 읽을 수 있고, 그러면
+    // 잠금이 없어도 통과한다. 그래서 제3의 연결이 문장 행을 먼저 잠가 둘 다 멈춰 세운 뒤에 푼다.
+    const blocker = await pool.connect();
+    let attempts;
+    try {
+      await blocker.query('BEGIN');
+      await blocker.query(
+        'SELECT 1 FROM player_stack WHERE player_id = $1 AND stack_template_id = 2 FOR UPDATE',
+        [playerId],
+      );
+
+      attempts = Promise.allSettled(gearIds.map((id) => attemptUpgrade(playerId, id)));
+
+      // 두 요청이 모두 어떤 잠금 앞에서 기다릴 때까지 본다.
+      await vi.waitFor(async () => {
+        const waiting = await pool.query<{ count: number }>(
+          `SELECT count(*)::int AS count FROM pg_stat_activity
+            WHERE datname = current_database() AND wait_event_type = 'Lock'`,
+        );
+        expect(waiting.rows[0].count).toBe(2);
+      });
+    } finally {
+      await blocker.query('COMMIT');
+      blocker.release();
+    }
+
+    const results = await attempts;
+
+    expect(results.filter((r) => r.status === 'fulfilled')).toHaveLength(1);
+    expect(results.find((r) => r.status === 'rejected')).toMatchObject({
+      reason: { reason: 'insufficient_gold' },
+    });
+    expect(await readGold()).toBe(0);
   });
 
   it('rejects with 404 gear_not_found and consumes nothing when the gear belongs to another player', async () => {

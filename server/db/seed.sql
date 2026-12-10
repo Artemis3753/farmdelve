@@ -77,7 +77,8 @@ VALUES
 INSERT INTO upgrade (
   upgrade_level, success_rate,
   crest_stack_template_id, crest_amount,
-  material_stack_template_id, material_amount
+  material_stack_template_id, material_amount,
+  gold_cost
 )
 SELECT
   v.level,
@@ -85,23 +86,24 @@ SELECT
   (SELECT stack_template_id FROM stack_template WHERE name = v.crest_name),
   v.crest_amount,
   (SELECT stack_template_id FROM stack_template WHERE name = 'Refined Ironroot'),
-  1
+  1,
+  v.gold
 FROM (VALUES
-  ( 1, 100, 'Seed Crest',    1),
-  ( 2, 100, 'Seed Crest',    2),
-  ( 3, 100, 'Seed Crest',    3),
-  ( 4, 100, 'Seed Crest',    4),
-  ( 5,  70, 'Sprout Crest',  1),
-  ( 6,  70, 'Sprout Crest',  2),
-  ( 7,  70, 'Sprout Crest',  3),
-  ( 8,  70, 'Sprout Crest',  4),
-  ( 9,  40, 'Harvest Crest', 1),
-  (10,  40, 'Harvest Crest', 2)
-) AS v(level, rate, crest_name, crest_amount);
+  ( 1, 100, 'Seed Crest',    1, 20),
+  ( 2, 100, 'Seed Crest',    2, 20),
+  ( 3, 100, 'Seed Crest',    3, 20),
+  ( 4, 100, 'Seed Crest',    4, 20),
+  ( 5,  70, 'Sprout Crest',  1, 40),
+  ( 6,  70, 'Sprout Crest',  2, 40),
+  ( 7,  70, 'Sprout Crest',  3, 40),
+  ( 8,  70, 'Sprout Crest',  4, 40),
+  ( 9,  40, 'Harvest Crest', 1, 80),
+  (10,  40, 'Harvest Crest', 2, 80)
+) AS v(level, rate, crest_name, crest_amount, gold);
 
 
 -- 4. 작물 4종. 성장 시간은 백로그에서 확정된 값이고(2026-08-26), 나머지 둘은
---    임시값이다 — 골드 사용처가 아직 없어서 검증할 기준이 없다.
+--    임시값이다. 골드는 강화에 쓰이지만(upgrade.gold_cost) 주 수입원은 던전이다.
 --
 --    harvest_gold는 시간당으로 보면 Wheat이 두 배 유리하다. 백로그가 Wheat을
 --    cash crop으로 지정해서다. Ironroot가 제일 낮은 것은 골드가 아니라 강화

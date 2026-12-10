@@ -86,7 +86,8 @@ function Smithy({ templates, player, onPlayerChange, onLeave }) {
       ]
     : []
 
-  const short = needed.some((m) => heldOf(m.id) < m.need)
+  const shortGold = cost ? player.gold < cost.goldCost : false
+  const short = shortGold || needed.some((m) => heldOf(m.id) < m.need)
 
   async function handleUpgrade() {
     setBusy(true)
@@ -108,6 +109,8 @@ function Smithy({ templates, player, onPlayerChange, onLeave }) {
 
       onPlayerChange((prev) => ({
         ...prev,
+        // 골드도 서버가 계산한 잔액을 그대로 받는다.
+        gold: data.gold,
         gear: prev.gear.map((g) =>
           g.gearInstanceId === data.gear.gearInstanceId
             ? { ...g, upgradeLevel: data.gear.upgradeLevel }
@@ -188,8 +191,7 @@ function Smithy({ templates, player, onPlayerChange, onLeave }) {
             <LoopEffects effects={SMITHY_EFFECTS} folder="smithy" left={0} top={0} scale={scale} />
 
             <h1 className="smithy-sign" style={place(14, 13, 64, 15)}>{t('Smithy')}</h1>
-            {/* 동전 바로 옆은 판자가 밝아 글자가 묻히므로 269부터 쓴다. 강화에 골드 비용을 붙이기로 이미 정해 뒀다(백로그 2026-09-03). 그때
-                이 자리가 "얼마 남았나"를 보는 곳이 된다. */}
+            {/* 동전 바로 옆은 판자가 밝아 글자가 묻히므로 269부터 쓴다. 강화 비용을 내기 전에 얼마 남았는지 보는 곳이다. */}
             <span className="smithy-sign smithy-gold" style={place(269, 13, 27, 15)}>{player.gold}</span>
             {/* left는 간판의 가운데다. 폭은 글자가 정한다. */}
             <button type="button" className="sign smithy-craft" style={{ left: 180 * scale, top: 13 * scale }} onClick={() => setCraftOpen(true)}>
@@ -279,6 +281,13 @@ function Smithy({ templates, player, onPlayerChange, onLeave }) {
             <span className="smithy-meter-text" style={place(272, 119, METER_WIDTH, 8)}>
               {cost ? `${cost.successRate}%` : gear && t('Max')}
             </span>
+
+            {/* 이번 시도의 골드 비용. 나무 바닥 위라 성공률처럼 외곽선 글자를 쓰고, 모자라면 붉다. */}
+            {cost && (
+              <span className={`smithy-meter-text smithy-price${shortGold ? ' smithy-short' : ''}`} style={place(288, 136, 32, 10)}>
+                <span className="smithy-coin" />{cost.goldCost}
+              </span>
+            )}
 
             <button
               type="button"

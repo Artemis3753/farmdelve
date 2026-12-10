@@ -80,7 +80,7 @@ https://github.com/user-attachments/assets/d5f36c69-26d4-486b-a2f6-7fe2a6e8eaa1
 Playable end to end, from the screen to the database:
 
 - **Farming** — plant a crop, wait for it to grow, harvest produce and gold
-- **Gear upgrading** — spend materials on a `+1` roll that can fail
+- **Gear upgrading** — spend materials and gold on a `+1` roll that can fail
 - **Crafting and cooking** — the smithy refines Ironroot into the upgrade
   material, and the shelter turns the other crops into food for one dungeon run
 - **Dungeon** — real-time combat in the browser across ten tiers, with a timed

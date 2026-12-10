@@ -154,7 +154,10 @@ CREATE TABLE upgrade (
   crest_amount INTEGER NOT NULL CHECK (crest_amount > 0),
 
   material_stack_template_id INTEGER NOT NULL REFERENCES stack_template,
-  material_amount INTEGER NOT NULL CHECK (material_amount > 0)
+  material_amount INTEGER NOT NULL CHECK (material_amount > 0),
+
+  -- Charged on every attempt, like the materials. The main gold sink.
+  gold_cost INTEGER NOT NULL CHECK (gold_cost >= 0)
 );
 
 
