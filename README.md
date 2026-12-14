@@ -222,23 +222,27 @@ Express       :3001
 PostgreSQL          16 tables
 ```
 
-- `server/services/` — one file per feature. None of them know about `req` or
+- [`server/services/`](server/services/) — one file per feature. None of them know about `req` or
   `res`; they throw a `ServiceError` carrying a status code, and `app.ts`
-  turns it into the response.
-- `server/app.ts` builds the Express app and `server/index.ts` only starts
+  turns it into the response. For the transaction and lock order, read
+  [`upgrade.ts`](server/services/upgrade.ts) and
+  [its tests](server/test/upgrade.test.ts).
+- [`server/app.ts`](server/app.ts) builds the Express app and [`server/index.ts`](server/index.ts) only starts
   listening, so the HTTP tests can send requests to a fresh app without
   opening a port.
-- `server/presence.ts` — who is in the village, over a WebSocket on the same
-  HTTP server. The list lives in memory. `client/src/usePresence.js` is the
+- [`server/presence.ts`](server/presence.ts) — who is in the village, over a WebSocket on the same
+  HTTP server. The list lives in memory. [`client/src/usePresence.js`](client/src/usePresence.js) is the
   other end and reconnects with a growing delay.
-- `server/db/` — `schema.sql` and `seed.sql`. No migration tool.
-- `client/src/screens/` — one file per screen, switched by `useState` rather
+- `server/db/` — [`schema.sql`](server/db/schema.sql) and [`seed.sql`](server/db/seed.sql). No migration tool.
+- [`client/src/screens/`](client/src/screens/) — one file per screen, switched by `useState` rather
   than a router.
-- `client/src/combat/rules.js` — combat as a reducer with no clock of its own.
+- [`client/src/combat/rules.js`](client/src/combat/rules.js) — combat as a reducer with no clock of its own.
   Critical strikes are rolled from a seed held in its state, so the same seed
   and inputs replay the same fight. `Dungeon.jsx` dispatches a tick ten times a
-  second, plus the key presses.
-- `client/src/scale.js` — picks the largest whole multiple of the pixel art
+  second, plus the key presses. The cases are listed in
+  [`docs/test-plan.md`](docs/test-plan.md) and tested in
+  [`rules.test.js`](client/src/combat/rules.test.js).
+- [`client/src/scale.js`](client/src/scale.js) — picks the largest whole multiple of the pixel art
   that fits the window.
 
 The server is TypeScript under `strict`. `tsconfig.json` type-checks
@@ -252,7 +256,7 @@ so the pages and `/api` share one origin and there is still no CORS. The
 `Dockerfile` builds the client and the server in separate stages and keeps
 only their output and the production dependencies in the final image.
 
-GitHub Actions runs three jobs on every pull request. `fd-build` builds, lints
+[GitHub Actions](.github/workflows/ci.yml) runs three jobs on every pull request. `fd-build` builds, lints
 and tests the client. `fd-server` builds, type-checks and tests the server
 against a PostgreSQL 17 service container. `fd-docker` builds the image, starts
 it and checks that it serves the client. A ruleset on `main` accepts changes
