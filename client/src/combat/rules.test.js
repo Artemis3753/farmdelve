@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { affixesFor, bossMechanicsFor, combatReducer, createInitialState, critChance, inRoots, skillNumbers, tierScale } from './rules.js'
+import { affixesFor, bossMechanicsFor, combatReducer, createInitialState, critChance, inRoots, inSwingArea, skillNumbers, tierScale } from './rules.js'
 
 // 케이스 목록과 각 케이스를 왜 두는지는 docs/test-plan.md에 있다(A1~A5, B1~B7).
 // 이 파일은 그 목록에 승인된 케이스만 담는다.
@@ -3464,5 +3464,78 @@ describe('combatReducer — floor pickups (seam PK)', () => {
     const drops = castSwing(rat(NO_DROP)).events.filter((event) => event.type === 'drop')
 
     expect(drops).toEqual([])
+  })
+})
+
+
+// 특성 1 brutal_swing_wide(2026-12-15 합의): Brutal Swing이 내 줄 + 앞 1줄(6칸)에서 내 줄 + 앞 2줄(9칸)이 된다.
+// 한 번에 맞는 수의 상한 5는 기본 스킬의 것이라 그대로고, 피해와 분노도 그대로다(범위만). 플레이어는 (5, 4)에서
+// 오른쪽을 보니 범위는 x 5~7, y 3~5의 아홉 칸이다.
+describe('talent brutal_swing_wide — Brutal Swing area 3×3 (T1)', () => {
+  const wide = (state) => ({ ...state, talents: ['brutal_swing_wide'] })
+  const WIDE_AREA = [
+    [5, 3], [5, 4], [5, 5],
+    [6, 3], [6, 4], [6, 5],
+    [7, 3], [7, 4], [7, 5],
+  ]
+
+  test('T1-1: without the talent the area stays six tiles — the third row ahead is missed', () => {
+    expect(castSwing(swingWith([{ x: 7, y: 4 }])).monsters[0].hp).toBe(1000)
+    expect(castSwing(swingWith([{ x: 6, y: 4 }])).monsters[0].hp).toBe(975)
+  })
+
+  test('T1-2: with the talent all nine tiles are hit, one monster per swing', () => {
+    for (const [x, y] of WIDE_AREA) {
+      expect(castSwing(wide(swingWith([{ x, y }]))).monsters[0].hp).toBe(975)
+    }
+  })
+
+  test('T1-3: with the talent the tiles around the nine are still missed', () => {
+    // 세 칸 앞, 둘째 줄의 옆 2칸, 내 줄의 옆 2칸, 바로 뒤와 뒤 구석.
+    const outside = [[8, 3], [8, 4], [8, 5], [7, 2], [7, 6], [6, 2], [6, 6], [5, 2], [5, 6], [4, 3], [4, 4], [4, 5]]
+    for (const [x, y] of outside) {
+      const after = castSwing(wide(swingWith([{ x, y }])))
+      expect(after.monsters[0].hp).toBe(1000)
+      expect(after.rage).toBe(0)
+    }
+  })
+
+  test('T1-4: the nine tiles turn with the player — each way hits the far corner and misses the next tile', () => {
+    // 맞는 칸 하나(앞 2줄째의 구석)와 안 맞는 두 칸(세 줄째, 옆으로 한 칸 더)을 놓는다.
+    const cases = [
+      { facing: 'up', inside: { x: 6, y: 2 }, outside: [{ x: 5, y: 1 }, { x: 7, y: 2 }] },
+      { facing: 'down', inside: { x: 4, y: 6 }, outside: [{ x: 5, y: 7 }, { x: 3, y: 6 }] },
+      { facing: 'left', inside: { x: 3, y: 3 }, outside: [{ x: 2, y: 4 }, { x: 3, y: 2 }] },
+    ]
+    for (const { facing, inside, outside } of cases) {
+      const after = castSwing(wide(swingWith([inside, ...outside], { facing })))
+      expect(hpsOf(after)).toEqual([975, 1000, 1000])
+    }
+  })
+
+  test('T1-5: the cap of five stays — nine monsters in the area give five hits and 2.5c', () => {
+    const after = castSwing(wide(swingWith(WIDE_AREA.map(([x, y]) => ({ x, y })))))
+
+    expect(hpsOf(after).filter((hp) => hp === 975)).toHaveLength(5)
+    expect(after.rage).toBe(25)
+  })
+
+  test('T1-6: another talent leaves the area at six tiles', () => {
+    const other = { ...swingWith([{ x: 7, y: 4 }]), talents: ['whirling_slash_wide'] }
+
+    expect(castSwing(other).monsters[0].hp).toBe(1000)
+  })
+
+  test('T1-7: inSwingArea gives the painted tiles — (7, 4) only with the talent, (8, 4) never', () => {
+    const player = { x: 5, y: 4, facing: 'right' }
+
+    expect(inSwingArea(player, 7, 4, [])).toBe(false)
+    expect(inSwingArea(player, 7, 4, ['brutal_swing_wide'])).toBe(true)
+    expect(inSwingArea(player, 8, 4, ['brutal_swing_wide'])).toBe(false)
+  })
+
+  test('T1-8: the tooltip numbers read 3 wide and 2 deep, and 3 deep with the talent; the cap is 5 either way', () => {
+    expect(skillNumbers(10).brutalSwing).toMatchObject({ width: 3, depth: 2, maxTargets: 5 })
+    expect(skillNumbers(10, ['brutal_swing_wide']).brutalSwing).toMatchObject({ width: 3, depth: 3, maxTargets: 5 })
   })
 })

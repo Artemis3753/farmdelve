@@ -227,8 +227,9 @@ Last updated: 2026-11-26
   see "Brutal Swing's reach" below), based on facing — the only Scythe skill
   where facing matters. It was three wide by two rows ahead until then. The
   cap of five still means something, because monsters can share a tile now.
-  Whirling Slash and Tilling both cover range 1. The tier-1 talent that widens
-  the swing is not built, and its shape is open again.
+  Whirling Slash and Tilling both cover range 1. The tier-1 talent
+  `brutal_swing_wide` widens the swing to the player's own row plus two rows
+  ahead (3×3, nine tiles); the cap of five and the damage stay (2026-12-15).
 - Crossbow and Watering Can ranges stay open — both are paper-only. Rough
   anchor: ranged wants something near 4-6 for "shoots from afar" to read
   at all against a melee range of 1.
@@ -892,6 +893,11 @@ rows of reach.
   of a Fellowship skill.
 - **Alternatives shown:** own row plus two rows ahead (nine tiles; it keeps the
   retreat hole), and leaving it as it was.
+- **The nine tiles came back as a talent (2026-12-15).** `brutal_swing_wide`
+  gives the player that shape, so the retreat hole returns for those who buy
+  it. Accepted as the talent's price; revisit in the balance pass if
+  retreating chasers die too easily. The spec's "plus a damage increase" was
+  left out: the playtest said the game is already too easy.
 
 ### Whirling Slash in code (2026-11-17)
 

@@ -630,7 +630,7 @@ function DungeonRun({ templates, run, tier, stats, talents, foodId, heldStacks, 
       if (monsters.length > 0 || onBoss) className += ' tile-monster'
       if (monsters.some((m) => !m.reach && m.id === state.targetId)) className += ' tile-target'
       // Brutal Swing이 닿는 칸(내 줄 3칸과 앞 1줄 3칸)을 연하게 보여 준다. 바라보는 방향이 왜 중요한지 눈으로 보이게 하려는 것이다.
-      if (inside && inSwingArea(state.player, x, y)) className += ' tile-swing'
+      if (inside && inSwingArea(state.player, x, y, state.talents)) className += ' tile-swing'
       // Whirling Slash를 도는 동안은 틱이 닿는 사거리 1칸을 칠한다. 몸이 겹친 적도 맞으므로 내 칸을 포함한다.
       if (inside && state.channel && distanceBetween({ x, y }, state.player) <= MELEE_RANGE) {
         className += ' tile-spin'
@@ -889,7 +889,7 @@ function DungeonRun({ templates, run, tier, stats, talents, foodId, heldStacks, 
             </div>
             {/* 가운데 기둥이 좁아서 퍼센트는 빼고 숫자 하나만 가운데에 둔다. */}
             <HudBar className="hud-bar-hp" ratio={state.playerHp / state.playerMaxHp} left={state.playerHp} />
-            <SkillBar state={state} attackPower={state.playerAttackPower} />
+            <SkillBar state={state} attackPower={state.playerAttackPower} talents={state.talents} />
           </div>
 
           <DamageMeter meter={state.meter} />

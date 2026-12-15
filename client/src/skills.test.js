@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bleedRatio } from './skills.js'
+import { bleedRatio, tooltipLines } from './skills.js'
 import { TICKS_PER_SECOND } from './combat/rules.js'
 
 // 출혈 줄의 길이는 5c 출혈(14초)을 꽉 찬 줄로 잡는다.
@@ -17,5 +17,13 @@ describe('bleedRatio', () => {
   it('BR3: 갱신으로 5c 지속시간을 넘으면 1에서 자르고, 끝난 뒤에는 0이다', () => {
     expect(bleedRatio(0, FULL + 40)).toBe(1)
     expect(bleedRatio(500, 400)).toBe(0)
+  })
+})
+
+describe('tooltipLines', () => {
+  it('T1-9: the Brutal Swing size cell reads 3×2, and 3×3 with the talent', () => {
+    // 둘째 줄의 둘째 칸이 크기다(왼쪽은 피해, 오른쪽은 크기).
+    expect(tooltipLines('brutalSwing', 10)[1][1]).toBe('3×2')
+    expect(tooltipLines('brutalSwing', 10, ['brutal_swing_wide'])[1][1]).toBe('3×3')
   })
 })

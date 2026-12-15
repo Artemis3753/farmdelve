@@ -72,8 +72,8 @@ const percent = (multiplier) => `${Math.round((multiplier - 1) * 100)}%`
 // 툴팁의 "자원 | 쿨" 줄 모양). 위 줄에 자원·쿨·지속을, 아래 줄에 효과 숫자를 둔다. 문장은 쓰지 않는다 —
 // 규칙 설명은 docs/design-backlog.md에 있다. 숫자는 모두 규칙서의 skillNumbers에서 읽는다. 피해가 공격력 × 계수라
 // 지금 장비의 공격력을 받는다 — 낫을 강화하면 툴팁 숫자도 같이 오른다.
-export function tooltipLines(skill, attackPower) {
-  const n = skillNumbers(attackPower)[skill]
+export function tooltipLines(skill, attackPower, talents = []) {
+  const n = skillNumbers(attackPower, talents)[skill]
   switch (skill) {
     case 'furiousThrust':
       return [[t('Rage +{n}', { n: points(n.rageGain) })], [t('Damage {n}', { n: n.damage })]]

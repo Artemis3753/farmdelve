@@ -147,6 +147,17 @@ const LUNCH_HEAL_PER_POINT = 0.06;
 // matters. 25 per target is half of Furious Thrust, so hitting 2 equals a
 // single-target builder.
 const SWING_ROWS = 1;
+// The brutal_swing_wide talent adds a third row (my row + 2 ahead, 3×3). It also
+// brings back hits on a chaser behind a retreating player, the hole that the
+// one-row reach closed (backlog, "Brutal Swing's reach"); accepted as its price.
+// The cap of 5 is the base skill's and stays.
+const WIDE_SWING_ROWS = 2;
+
+// Rows ahead of my own that Brutal Swing reaches. The only place that looks at the
+// talent, so the hit test, the painted area and the tooltip cannot disagree.
+function swingRows(talents) {
+  return talents.includes('brutal_swing_wide') ? WIDE_SWING_ROWS : SWING_ROWS;
+}
 const SWING_HALF_WIDTH = 1;
 const SWING_MAX_TARGETS = 5;
 
@@ -218,7 +229,7 @@ function spenderDamage(points, attackPower) {
 // shows what the current gear really deals, as WoW tooltips do.
 const MAX_POINTS = RAGE_MAX / RAGE_PER_POINT;
 
-export function skillNumbers(attackPower) {
+export function skillNumbers(attackPower, talents = []) {
   return {
     furiousThrust: {
       damage: SKILLS.furiousThrust.coefficient * attackPower,
@@ -229,9 +240,9 @@ export function skillNumbers(attackPower) {
       damage: Math.round(SKILLS.brutalSwing.coefficient * attackPower),
       rageGain: SKILLS.brutalSwing.rageGain,
       maxTargets: SWING_MAX_TARGETS,
-      // Area = width × depth (my row + SWING_ROWS ahead).
+      // Area = width × depth (my row + swingRows ahead).
       width: SWING_HALF_WIDTH * 2 + 1,
-      depth: SWING_ROWS + 1,
+      depth: swingRows(talents) + 1,
     },
     overheadSlam: {
       minPoints: 1,
@@ -1171,18 +1182,18 @@ function castSkill(state, skillId) {
 
 
 // Whether tile (x, y) is in the player's Brutal Swing area (3 tiles in my row + 3
-// in the row ahead). My row is included because the player can walk through
+// in each row ahead, one row or two with the talent). My row is included because the player can walk through
 // monsters, and without it only overlapping enemies would be missed. fwd gives
 // "tiles ahead" (depth, 0 for my row) and "tiles sideways" (side), so one formula
 // works in all four directions. The screen paints the area with this function too,
 // so painted and real tiles cannot differ.
-export function inSwingArea(player, x, y) {
+export function inSwingArea(player, x, y, talents = []) {
   const fwd = DIRECTIONS[player.facing];
   const rx = x - player.x;
   const ry = y - player.y;
   const depth = rx * fwd.dx + ry * fwd.dy;
   const side = Math.abs(rx * fwd.dy - ry * fwd.dx);
-  return depth >= 0 && depth <= SWING_ROWS && side <= SWING_HALF_WIDTH;
+  return depth >= 0 && depth <= swingRows(talents) && side <= SWING_HALF_WIDTH;
 }
 
 
@@ -1193,17 +1204,17 @@ export function inSwingArea(player, x, y) {
 // If the target is already in the area (my tile included) it does not turn, so the
 // skill never overrides a deliberate facing. Otherwise it turns along the larger
 // axis, horizontal on a tie.
-function facingToward(player, target) {
-  return swingReaches(player, target) ? player.facing : directionTo(player, target);
+function facingToward(player, target, talents) {
+  return swingReaches(player, target, talents) ? player.facing : directionTo(player, target);
 }
 
 
 // Whether any tile of the monster's body is in the Brutal Swing area.
-function swingReaches(player, monster) {
+function swingReaches(player, monster, talents) {
   const reach = monster.reach ?? 0;
   for (let y = monster.y - reach; y <= monster.y + reach; y++) {
     for (let x = monster.x - reach; x <= monster.x + reach; x++) {
-      if (inSwingArea(player, x, y)) return true;
+      if (inSwingArea(player, x, y, talents)) return true;
     }
   }
   return false;
@@ -1214,7 +1225,7 @@ function swingReaches(player, monster) {
 // in the area), then the nearest to the player. On a tie the lower id wins; the
 // array is in id order and sort keeps tie order, so ids need no comparison.
 function swingTargets(state) {
-  const inArea = state.monsters.filter((m) => swingReaches(state.player, m));
+  const inArea = state.monsters.filter((m) => swingReaches(state.player, m, state.talents));
 
   const isTarget = (m) => (m.id === state.targetId ? 0 : 1);
   inArea.sort(
@@ -1236,7 +1247,7 @@ function swingTargets(state) {
 function castAreaSkill(state, skill, skillId) {
   const target = state.monsters.find((m) => m.id === state.targetId);
   const turned = target
-    ? { ...state, player: { ...state.player, facing: facingToward(state.player, target) } }
+    ? { ...state, player: { ...state.player, facing: facingToward(state.player, target, state.talents) } }
     : state;
   const hit = swingTargets(turned);
 
