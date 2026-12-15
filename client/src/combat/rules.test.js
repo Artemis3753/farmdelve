@@ -3751,3 +3751,102 @@ describe('talent tilling_double_rage — Brutal Swing makes double Rage inside t
     expect(skillNumbers(10, ['tilling_double_rage']).brutalSwing.riftRageGain).toBe(10)
   })
 })
+
+
+// 특성 5 spender_always_crit(2026-12-16 합의): 5c Overhead Slam은 항상 치명타다. 범위는 Slam만이고 Whirling Slash는 빠진다.
+// 강제여도 시드 난수는 한 번 뽑고 결과만 덮어써서, 특성 유무와 상관없이 이후 난수열이 같다. 시드가 없으면 굴림 없이 강제만 적용된다.
+describe('talent spender_always_crit — Overhead Slam at 5c always crits (T5)', () => {
+  const slam = (state) => combatReducer(state, { type: 'useSkill', skill: 'overheadSlam' })
+  const withRage = (state, rage) => ({ ...state, rage })
+  const alwaysCritting = (state) => ({ ...state, talents: ['spender_always_crit'] })
+  // 자연 굴림이 절대 성공하지 않는다(확률이 음수). 강제 치명타가 아니면 치명타가 나올 수 없는 조건이다.
+  const neverRolls = (state) => ({ ...state, playerCrit: 0, playerCritBonus: -1, rngState: 1 })
+  const slamHit = (state) => state.events.find((e) => e.type === 'damage' && e.ability === 'overheadSlam')
+
+  test('T5-1: with the talent a 5c Slam crits even when the natural roll cannot — 1400 and crit:true', () => {
+    const after = slam(alwaysCritting(neverRolls(withRage(skillReady(2000), 50))))
+
+    expect(slamHit(after).crit).toBe(true)
+    expect(slamHit(after).amount).toBe(1400)
+    expect(after.monsters[0].hp).toBe(600)
+  })
+
+  test('T5-2: with the talent 1c to 4c Slams are not forced to crit', () => {
+    for (const rage of [10, 20, 30, 40]) {
+      const hit = slamHit(slam(alwaysCritting(neverRolls(withRage(skillReady(), rage)))))
+
+      expect(hit.crit).toBe(false)
+      expect(hit.amount).toBe((rage / 10) * 140)
+    }
+  })
+
+  test('T5-3: without the talent a 5c Slam is not forced to crit', () => {
+    const hit = slamHit(slam(neverRolls(withRage(skillReady(), 50))))
+
+    expect(hit.crit).toBe(false)
+    expect(hit.amount).toBe(700)
+  })
+
+  test('T5-4: without a seed a 5c Slam still crits with the talent, and never without it', () => {
+    const seedless = (state) => ({ ...state, rngState: null })
+
+    expect(slamHit(slam(alwaysCritting(seedless(withRage(skillReady(), 50))))).crit).toBe(true)
+    expect(slamHit(slam(seedless(withRage(skillReady(), 50)))).crit).toBe(false)
+  })
+
+  test('T5-5: the forced crit still draws once, so the random sequence matches a Slam without the talent', () => {
+    const base = neverRolls(withRage(skillReady(), 50))
+
+    expect(slam(alwaysCritting(base)).rngState).toBe(slam(base).rngState)
+    expect(slam(base).rngState).not.toBe(base.rngState)
+  })
+
+  test('T5-6: the crit deals exactly twice the plain damage, rounded once, with armor and the cooldown multiplier', () => {
+    const armored = (state) => ({
+      ...state,
+      playerAttackPower: 13,
+      monsters: state.monsters.map((m) => ({ ...m, armor: 300 })),
+    })
+    const plain = slamHit(slam(armored(neverRolls(withRage(skillReady(), 50))))).amount
+    const forced = slamHit(slam(alwaysCritting(armored(neverRolls(withRage(skillReady(), 50)))))).amount
+
+    // 반올림을 한 번만 하므로 비치명타의 2배와 최대 1 차이가 난다(두 번 반올림하면 더 벌어질 수 있다).
+    expect(plain).toBeGreaterThan(0)
+    expect(Math.abs(forced - plain * 2)).toBeLessThanOrEqual(1)
+  })
+
+  test('T5-7: together with overhead_slam_refund a 5c Slam both crits and gives back 2c', () => {
+    const both = { ...alwaysCritting(neverRolls(withRage(skillReady(), 50))), talents: ['spender_always_crit', 'overhead_slam_refund'] }
+    const after = slam(both)
+
+    expect(slamHit(after).crit).toBe(true)
+    expect(after.rage).toBe(20)
+  })
+
+  test('T5-8: Furious Thrust and Brutal Swing are not forced to crit', () => {
+    const base = alwaysCritting(neverRolls(withRage(skillReady(), 50)))
+    const thrust = combatReducer(base, { type: 'useSkill', skill: 'furiousThrust' })
+
+    expect(thrust.events.find((e) => e.type === 'damage' && e.ability === 'furiousThrust').crit).toBe(false)
+    expect(castSwing(alwaysCritting(neverRolls(swingWith([{ x: 6, y: 4 }])))).events.find((e) => e.type === 'damage').crit).toBe(false)
+  })
+
+  test('T5-9: another talent does not force a crit', () => {
+    const other = { ...neverRolls(withRage(skillReady(), 50)), talents: ['overhead_slam_refund'] }
+
+    expect(slamHit(slam(other)).crit).toBe(false)
+  })
+
+  test('T5-10: a 5c Whirling Slash is not forced to crit, neither its channel ticks nor its bleed', () => {
+    const state = alwaysCritting(neverRolls(spinWith([{ x: 6, y: 4, hp: 100000 }], { rage: 50, targetId: 0 })))
+    const hits = playerHitsOver(castSpin(state), 60)
+
+    expect(hits.length).toBeGreaterThan(0)
+    expect(hits.every((e) => e.crit === false)).toBe(true)
+  })
+
+  test('T5-11: the tooltip numbers tell whether the 5c Slam always crits', () => {
+    expect(skillNumbers(10).overheadSlam.alwaysCrit).toBe(false)
+    expect(skillNumbers(10, ['spender_always_crit']).overheadSlam.alwaysCrit).toBe(true)
+  })
+})

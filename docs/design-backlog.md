@@ -755,6 +755,18 @@ spec said only "damage scales with the points spent on a smooth curve, numbers T
   Thrusts and a Slam (178 per GCD) to three and a Slam (232), about +30%; a 1c refund
   would be +12%. The author kept 2c from the spec; the value is one constant to
   revisit in the balance pass, with all five talents owned.
+- **Tier 5a built (2026-12-16):** `spender_always_crit` makes Overhead Slam at the full
+  5c always crit; 1c to 4c roll as usual. Only Slam: Whirling Slash's channel ticks
+  and bleed keep their own rolls (the author's choice among three scopes). The
+  forced crit still draws once from the seed and overrides only the result, so the
+  random sequence is the same with or without the talent; without a seed it crits
+  with no draw. No WoW or Fellowship source for a guaranteed crit at max combo
+  points was found: Between the Eyes and Cold Blooded Killer only raise the chance.
+  A 5c Slam goes from 70 AP (about 73 on average at 5% crit) to 140 AP, about +90%,
+  and the step from 4c (56 AP) to 5c goes from 1.25x to 2.5x. That breaks the smooth
+  curve above, and together with 3a it makes holding to 5c close to the only
+  right play. The spec note's open question (3a and 5a both reward 5c) is settled
+  only as "built as written"; weigh it in the balance pass.
 
 ### Spender weight (2026-12-05)
 

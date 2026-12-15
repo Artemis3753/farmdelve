@@ -48,4 +48,15 @@ describe('tooltipLines', () => {
     expect(tooltipLines('brutalSwing', 10)[0]).toHaveLength(1)
     expect(tooltipLines('brutalSwing', 10, ['tilling_double_rage'])[0]).toHaveLength(2)
   })
+
+  it('T5-12: only the 5-point Overhead Slam row gets a crit cell, and only with the talent', () => {
+    const without = tooltipLines('overheadSlam', 10)
+    const withTalent = tooltipLines('overheadSlam', 10, ['spender_always_crit'])
+    const both = tooltipLines('overheadSlam', 10, ['spender_always_crit', 'overhead_slam_refund'])
+
+    expect(without[5]).toHaveLength(1)
+    expect(withTalent[5]).toHaveLength(2)
+    expect(withTalent[4]).toHaveLength(1)
+    expect(both[5]).toHaveLength(3)
+  })
 })

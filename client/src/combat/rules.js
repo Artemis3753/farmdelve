@@ -261,6 +261,13 @@ function slamRefund(points, talents) {
   return points === MAX_POINTS && talents.includes('overhead_slam_refund') ? SLAM_REFUND_RAGE : 0;
 }
 
+// The spender_always_crit talent: a Slam at the full 5c always crits. Only the
+// Slam, not Whirling Slash (its channel ticks and bleed roll as usual). Like the
+// refund it is a fixed condition, and the tooltip and castSkill both ask here.
+function spenderCrits(points, talents) {
+  return points === MAX_POINTS && talents.includes('spender_always_crit');
+}
+
 // The numbers the skill tooltip shows. They point at the constants above, since
 // separate tooltip values could drift and make it lie. Units are the rules' own
 // (ticks, rage units, factors); turning them into text is the screen's job
@@ -292,6 +299,8 @@ export function skillNumbers(attackPower, talents = []) {
       damageByPoints: Array.from({ length: MAX_POINTS }, (_, i) => spenderDamage(i + 1, attackPower)),
       // Rage given back by a Slam at the full 5 points (0 without the talent).
       refund: slamRefund(MAX_POINTS, talents),
+      // Whether the Slam at the full 5 points always crits.
+      alwaysCrit: spenderCrits(MAX_POINTS, talents),
     },
     whirlingSlash: {
       minPoints: 1,
@@ -1010,18 +1019,20 @@ function cycleTarget(state) {
 // Damages the target (auto-attack and skills both use this). If hp reaches 0 the
 // monster is removed and the nearest aggroed monster becomes the new target (none
 // if there is none).
-function hitTarget(state, target, rawDamage, ability) {
-  return retargetIfLost(damageMonster(state, target, rawDamage, ability));
+function hitTarget(state, target, rawDamage, ability, forceCrit = false) {
+  return retargetIfLost(damageMonster(state, target, rawDamage, ability, forceCrit));
 }
 
 // Damages one monster: reduced by armor, rounded, and removed at hp 0. The target
 // is left alone, so a skill hitting several retargets once after all hits
 // (retargetIfLost). ability is the event's name ('autoAttack' or a SKILLS key). The
 // event's amount is after armor; overkill is not recorded since nothing reads it.
-function damageMonster(state, monster, rawDamage, ability) {
+function damageMonster(state, monster, rawDamage, ability, forceCrit = false) {
   // Crit is rolled per hit: an area skill hitting five rolls five times (WoW does
-  // too).
-  const rolled = rollCrit(state);
+  // too). A forced crit (talent) still draws, so the random sequence is the same
+  // with or without the talent, and only the result is overridden.
+  const drawn = rollCrit(state);
+  const rolled = forceCrit ? { ...drawn, crit: true } : drawn;
   const critMultiplier = rolled.crit ? CRIT_MULTIPLIER : 1;
 
   // Cooldown multiplier, crit and armor are multiplied together and rounded once
@@ -1219,7 +1230,7 @@ function castSkill(state, skillId) {
   const cast = record(state, { type: 'cast', source: 'player', ability: skillId });
 
   return {
-    ...hitTarget(cast, target, rawDamage, skillId),
+    ...hitTarget(cast, target, rawDamage, skillId, skill.spender && spenderCrits(points, state.talents)),
     rage,
     gcdReadyTick: state.tick + GCD_TICKS,
   };

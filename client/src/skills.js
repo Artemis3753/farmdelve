@@ -94,6 +94,7 @@ export function tooltipLines(skill, attackPower, talents = []) {
         ...n.damageByPoints.map((damage, i) => [
           t('{points}  Damage {n}', { points: i + 1, n: damage }),
           ...(i + 1 === n.maxPoints && n.refund > 0 ? [t('Refund {n}', { n: points(n.refund) })] : []),
+          ...(i + 1 === n.maxPoints && n.alwaysCrit ? [t('Crit')] : []),
         ]),
       ]
     case 'whirlingSlash':
