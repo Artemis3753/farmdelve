@@ -747,6 +747,14 @@ spec said only "damage scales with the points spent on a smooth curve, numbers T
 - **Still open:** the 5c-rewarding talents (tier 3a refund and tier 5a always-crit)
   may tilt the choice back toward 5c. That tension was already listed under the talent
   tree and is not settled by this curve.
+- **Tier 3a built (2026-12-15):** `overhead_slam_refund` gives back 2c when Slam is
+  spent at the full 5c; 1c to 4c get nothing and the damage is unchanged. It is a
+  fixed condition, not a chance: WoW's Ruthlessness rolls 20% per point spent for a
+  combo point, and no source was found for an Eviscerate refund. At the current
+  numbers (Thrust 50, Slam 700, auto-attack 20 per GCD) the cycle goes from five
+  Thrusts and a Slam (178 per GCD) to three and a Slam (232), about +30%; a 1c refund
+  would be +12%. The author kept 2c from the spec; the value is one constant to
+  revisit in the balance pass, with all five talents owned.
 
 ### Spender weight (2026-12-05)
 

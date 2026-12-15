@@ -32,4 +32,14 @@ describe('tooltipLines', () => {
     expect(tooltipLines('whirlingSlash', 10)[1][1]).toBe('3×3')
     expect(tooltipLines('whirlingSlash', 10, ['whirling_slash_wide'])[1][1]).toBe('5×5')
   })
+
+  it('T3-9: only the 5-point Overhead Slam row gets a refund cell, and only with the talent', () => {
+    // 첫 줄은 분노 범위, 그 아래가 1~5포인트 줄이다(5포인트는 여섯째).
+    const without = tooltipLines('overheadSlam', 10)
+    const withTalent = tooltipLines('overheadSlam', 10, ['overhead_slam_refund'])
+
+    expect(without[5]).toHaveLength(1)
+    expect(withTalent[5]).toHaveLength(2)
+    expect(withTalent[4]).toHaveLength(1)
+  })
 })

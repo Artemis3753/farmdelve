@@ -235,6 +235,18 @@ function spenderDamage(points, attackPower) {
   return SPENDER_COEFFICIENT_PER_POINT * points * attackPower;
 }
 
+// The overhead_slam_refund talent: a Slam at the full 5c gives back 2c. A fixed
+// condition, not a chance (WoW's Ruthlessness rolls per point), so the rules keep
+// "same input, same result" without drawing from the seed. It shortens the cycle
+// from 5 Thrusts + Slam to 3 + Slam, about +30% sustained single-target damage at
+// the current numbers (balance pass, backlog 2026-12-15). Only the tooltip and
+// castSkill ask for it, so they cannot disagree.
+const SLAM_REFUND_RAGE = 2 * RAGE_PER_POINT;
+
+function slamRefund(points, talents) {
+  return points === MAX_POINTS && talents.includes('overhead_slam_refund') ? SLAM_REFUND_RAGE : 0;
+}
+
 // The numbers the skill tooltip shows. They point at the constants above, since
 // separate tooltip values could drift and make it lie. Units are the rules' own
 // (ticks, rage units, factors); turning them into text is the screen's job
@@ -262,6 +274,8 @@ export function skillNumbers(attackPower, talents = []) {
       maxPoints: MAX_POINTS,
       // Damage by points; [0] is 1 point.
       damageByPoints: Array.from({ length: MAX_POINTS }, (_, i) => spenderDamage(i + 1, attackPower)),
+      // Rage given back by a Slam at the full 5 points (0 without the talent).
+      refund: slamRefund(MAX_POINTS, talents),
     },
     whirlingSlash: {
       minPoints: 1,
@@ -1181,7 +1195,7 @@ function castSkill(state, skillId) {
     ? spenderDamage(points, state.playerAttackPower)
     : skill.coefficient * state.playerAttackPower;
   const rage = skill.spender
-    ? state.rage - points * RAGE_PER_POINT
+    ? state.rage - points * RAGE_PER_POINT + slamRefund(points, state.talents)
     : Math.min(RAGE_MAX, state.rage + skill.rageGain);
 
   // The cast is recorded only once the skill is certain to fire; a skill that

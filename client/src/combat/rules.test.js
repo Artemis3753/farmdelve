@@ -3611,3 +3611,71 @@ describe('talent whirling_slash_wide — Whirling Slash range 5×5 (T2)', () => 
     expect(skillNumbers(10, ['whirling_slash_wide']).whirlingSlash.size).toBe(5)
   })
 })
+
+
+// 특성 3 overhead_slam_refund(2026-12-15 합의): Overhead Slam을 5c로 쓰면 2c(20 단위)를 돌려받는다. 4c 이하는 환불이
+// 없다. 피해는 그대로고, 쏠 수 없을 때(대상 없음·거리 밖·1c 미만)는 분노를 쓰지 않으니 돌려받을 것도 없다.
+// 환불은 확률이 아니라 조건이라 시드 난수를 쓰지 않는다. 기댓값은 5c Slam 700, 분노 50 → 20이다.
+describe('talent overhead_slam_refund — Overhead Slam at 5c gives back 2c (T3)', () => {
+  const slam = (state) => combatReducer(state, { type: 'useSkill', skill: 'overheadSlam' })
+  const furious = (state) => combatReducer(state, { type: 'useSkill', skill: 'furiousThrust' })
+  const refunding = (state) => ({ ...state, talents: ['overhead_slam_refund'] })
+  const withRage = (state, rage) => ({ ...state, rage })
+
+  test('T3-1: without the talent a 5c Slam leaves no Rage', () => {
+    const after = slam(withRage(skillReady(), 50))
+
+    expect(after.rage).toBe(0)
+    expect(after.monsters[0].hp).toBe(300)
+  })
+
+  test('T3-2: with the talent a 5c Slam gives back 2c and still deals 700', () => {
+    const after = slam(refunding(withRage(skillReady(), 50)))
+
+    expect(after.rage).toBe(20)
+    expect(after.monsters[0].hp).toBe(300)
+  })
+
+  test('T3-3: with the talent 1c to 4c give nothing back', () => {
+    for (const rage of [10, 20, 30, 40]) {
+      expect(slam(refunding(withRage(skillReady(), rage))).rage).toBe(0)
+    }
+  })
+
+  test('T3-4: with the talent a 5c Slam that kills the target still gives back 2c', () => {
+    const after = slam(refunding(withRage(skillReady(700), 50)))
+
+    expect(after.monsters).toHaveLength(0)
+    expect(after.rage).toBe(20)
+  })
+
+  test('T3-5: with the talent a Slam that cannot fire gives nothing back — no target, out of range, under 1c', () => {
+    const ready = refunding(withRage(skillReady(), 50))
+    const noTarget = { ...ready, targetId: null }
+    const far = { ...ready, player: { ...ready.player, x: ready.player.x - 3 } }
+    const half = refunding(withRage(skillReady(), 5))
+
+    expect(slam(noTarget).rage).toBe(50)
+    expect(slam(far).rage).toBe(50)
+    expect(slam(half).rage).toBe(5)
+  })
+
+  test('T3-6: another talent gives no refund', () => {
+    const other = { ...withRage(skillReady(), 50), talents: ['brutal_swing_wide'] }
+
+    expect(slam(other).rage).toBe(0)
+  })
+
+  test('T3-7: a remembered Slam that fires at 5c gives back 2c as well', () => {
+    // Furious Thrust takes 40 to 50 and the GCD lasts to tick 10. Slam pressed on tick 7 is remembered and fires on tick 10.
+    const first = furious(refunding(withRage(skillReady(), 40)))
+    const queued = slam(runTicks(first, 7))
+
+    expect(runTicks(queued, 3).rage).toBe(20)
+  })
+
+  test('T3-8: the tooltip numbers give the refund, 0 without the talent and 2c (20 units) with it', () => {
+    expect(skillNumbers(10).overheadSlam.refund).toBe(0)
+    expect(skillNumbers(10, ['overhead_slam_refund']).overheadSlam.refund).toBe(20)
+  })
+})

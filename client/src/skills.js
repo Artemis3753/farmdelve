@@ -87,7 +87,11 @@ export function tooltipLines(skill, attackPower, talents = []) {
       // 포인트별 한 줄(2026-12-03 J). 몇 점에서 얼마인지 계산 없이 읽힌다.
       return [
         [t('Rage {min}–{max}', { min: n.minPoints, max: n.maxPoints })],
-        ...n.damageByPoints.map((damage, i) => [t('{points}  Damage {n}', { points: i + 1, n: damage })]),
+        // 환불은 5포인트 줄의 오른쪽에만 붙는다(특성이 있을 때만 refund가 0보다 크다).
+        ...n.damageByPoints.map((damage, i) => [
+          t('{points}  Damage {n}', { points: i + 1, n: damage }),
+          ...(i + 1 === n.maxPoints && n.refund > 0 ? [t('Refund {n}', { n: points(n.refund) })] : []),
+        ]),
       ]
     case 'whirlingSlash':
       return [

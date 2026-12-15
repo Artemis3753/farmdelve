@@ -69,6 +69,7 @@ const KO = {
   'Damage taken +{n}': '받는 피해 +{n}',
   'Max targets {n}': '최대 대상 {n}',
   'Range': '범위',
+  'Refund {n}': '환불 {n}',
   '{time} / Rage': '{time} / 분노',
   'Bleed {n} +{per} / Rage': '출혈 {n} +{per} / 분노',
   '{time} tick': '{time}마다',
