@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
 import {
-  bodyOffset, bossPose, bossSource, directionToward, idleRow, lungeOffset, monsterFacing, spinDirection, walkSource,
+  bodyOffset, bossPose, bossSource, directionToward, idleRow, pickupSource, pickupShown, lungeOffset, monsterFacing, spinDirection, walkSource,
   BOSS_FRAME_SIZE, BOSS_POSES, HERO_FRAME_HEIGHT, IDLE_STEPS, MONSTER_SHEETS,
 } from './sprites.js'
 
@@ -215,5 +215,33 @@ describe('bossSource', () => {
       expect(png.readUInt32BE(16)).toBeGreaterThanOrEqual((Math.max(...frames) + 1) * BOSS_FRAME_SIZE)
       expect(png.readUInt32BE(20)).toBe(BOSS_FRAME_SIZE)
     }
+  })
+})
+
+describe('pickupSource — the sprout lying on the floor', () => {
+  test('a new frame every 130 ms, back to the first after six', () => {
+    expect([0, 129, 130, 650, 780].map((now) => pickupSource(now, 0).sx)).toEqual([0, 0, 16, 80, 0])
+  })
+
+  test('two pickups do not move in step', () => {
+    expect(pickupSource(0, 1).sx).not.toBe(pickupSource(0, 0).sx)
+  })
+
+  test('the sheet holds exactly the six frames', () => {
+    // PNG 머리말의 16~23번째 바이트가 폭과 높이다.
+    const png = readFileSync(new URL('../public/art/sprites/Sprout.png', import.meta.url))
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([6 * 16, 16])
+  })
+})
+
+describe('pickupShown — the sprout waits for the light', () => {
+  const pickup = { id: 0, x: 6, y: 4, readyTick: 15 }
+
+  test('hidden while the light gathers, shown from the pop on', () => {
+    // 떨어진 틱은 10(readyTick - 0.5초). 빛은 0.28초에 모이므로 3틱 뒤부터 보인다.
+    expect(pickupShown(pickup, 10)).toBe(false)
+    expect(pickupShown(pickup, 12)).toBe(false)
+    expect(pickupShown(pickup, 13)).toBe(true)
+    expect(pickupShown(pickup, 15)).toBe(true)
   })
 })

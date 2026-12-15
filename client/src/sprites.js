@@ -4,7 +4,7 @@
 // 그림은 Ninja Adventure 팩(CC0)이고 client/public/art/sprites/에 있다. 팩의 시트는 열이 방향, 행이 걷기
 // 프레임인 격자다.
 
-import { MOVE_TICKS, TICKS_PER_SECOND } from './combat/rules.js'
+import { MOVE_TICKS, PICKUP_ARM_TICKS, TICKS_PER_SECOND } from './combat/rules.js'
 
 // 시트 한 칸의 크기(아트 픽셀).
 export const FRAME_SIZE = 16
@@ -63,6 +63,23 @@ export const IDLE_STEPS = {
 
 // 몬스터 id 하나마다 박자를 미는 길이(밀리초). 모두 한꺼번에 움직이면 무리가 한 덩어리로 보인다.
 export const IDLE_STAGGER_MS = 370
+
+// 바닥 회복템(새싹)의 6프레임. 개수마다 어긋나게 해서 여러 개가 한 몸처럼 살랑이지 않는다.
+const PICKUP_FRAMES = 6
+const PICKUP_FRAME_MS = 130
+
+// 새싹은 돋는 빛(EffectLayer)이 한 점에 모인 뒤에 나타난다. 빛은 0.28초에 모이고, 틱은 0.1초라 3틱이다.
+const PICKUP_SHOW_AFTER_TICKS = 3
+
+// 떨어진 틱은 readyTick에서 줍기까지의 기다림을 뺀 값이다.
+export function pickupShown(pickup, tick) {
+  return tick >= pickup.readyTick - PICKUP_ARM_TICKS + PICKUP_SHOW_AFTER_TICKS
+}
+
+export function pickupSource(now, id) {
+  const frame = Math.floor((now + id * IDLE_STAGGER_MS) / PICKUP_FRAME_MS) % PICKUP_FRAMES
+  return { sx: frame * FRAME_SIZE, sy: 0 }
+}
 
 // from에서 to를 볼 때의 방향. 칸 차이가 큰 축으로, 같으면 가로다. 규칙서의 추격(chaseStep)이 같은 축으로
 // 걸어서, 쫓아오는 몬스터는 걷는 쪽을 본다. 같은 칸이면 볼 쪽이 없어서 null이다.

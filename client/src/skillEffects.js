@@ -83,6 +83,13 @@ const RIFT_RUNE = {
   scale: 0.4,
 }
 
+// 바닥 회복템(J 결정 2026-12-15, 시안 E): 돋을 때 빛이 모여 팡, 주울 때 초록 반짝이 터짐. 터짐 원본은 한 칸에
+// 비해 커서 0.4배로 줄이고, 원본이 길어서 1.5배 빠르게 돌려 0.42초(화면 시간)에 멈춘다.
+const LEAF = ['#06140a', '#0E3A1E', '#1F6B33', '#2E8A3A', '#5CCB48', '#A8F07E', '#E2FFC8', '#ffffff']
+const COLLECT_SCALE = 0.4
+const COLLECT_SPEED = 1.5
+const COLLECT_STOP = 0.42 * COLLECT_SPEED
+
 const HALF = FRAME_SIZE / 2
 
 const FACINGS = {
@@ -90,6 +97,11 @@ const FACINGS = {
   down: { dx: 0, dy: 1 },
   left: { dx: -1, dy: 0 },
   right: { dx: 1, dy: 0 },
+}
+
+// 칸 번호 → 그 칸의 바닥 가운데(아트 픽셀).
+function floorOf({ x, y }) {
+  return { x: x * FRAME_SIZE + HALF, y: (y + 1) * FRAME_SIZE }
 }
 
 // 칸의 왼쪽 위 → 한가운데.
@@ -122,8 +134,9 @@ function anchor(point, height, angle = 0) {
 // body가 null이면 x, y는 복도의 자리이고, 아니면 그 몸의 왼쪽 위에서 잰 값이라 몸을 따라다닌다.
 // skip은 처음부터가 아니라 그만큼 흐른 데서 시작하는 시간(초)이다.
 // sound가 있으면 그리는 쪽이 이펙트가 soundAt초 흘렀을 때 그 소리를 낸다 — 사건 순간이 아니라 그림에 맞춰 나야 하는 소리다.
-function spec(effect, { x, y }, options = {}, { body = null, delay = 0, stopAfter = null, skip = 0, sound = null, soundAt = 0 } = {}) {
-  return { effect, x, y, body, delay, stopAfter, skip, sound, soundAt, options }
+// speed는 그림이 흐르는 빠르기(1이 원본)다. stopAfter와 soundAt은 그림의 시계로 잰다.
+function spec(effect, { x, y }, options = {}, { body = null, delay = 0, stopAfter = null, skip = 0, sound = null, soundAt = 0, speed = 1 } = {}) {
+  return { effect, x, y, body, delay, stopAfter, skip, sound, soundAt, speed, options }
 }
 
 // 맞은 자리에서 때린 방향으로 튀는 것(불꽃, 내려치기). 통째로 돌리면 바닥까지 돌아가서 튀는 방향(aim)만 준다.
@@ -165,6 +178,16 @@ function effectFor(event, player, positionOf) {
     return spec('burstOrb', { x: from.x - hero.x + HALF, y: from.y - hero.y + HALF }, {
       palette: EMBER, height: 0, reach: Math.hypot(dx, dy) / EFFECT_SCALE, angle: Math.atan2(dy, dx), seed: event.seq,
     }, { body: 'player', sound: 'burst', soundAt: BURST_ORB_HIT })
+  }
+
+  // 새싹이 돋는 자리와 줍는 자리는 몸이 아니라 칸이다 — 죽은 몬스터는 이미 지워졌고, 회복템은 제자리에 있다.
+  if (event.type === 'drop') {
+    return spec('sproutGather', floorOf(event))
+  }
+  if (event.type === 'heal' && event.ability === 'pickup') {
+    return spec('collect', floorOf(event), { scale: COLLECT_SCALE, palette: LEAF, seed: event.seq }, {
+      stopAfter: COLLECT_STOP, speed: COLLECT_SPEED,
+    })
   }
 
   if (event.type === 'death' && event.target !== 'player') {
@@ -227,6 +250,12 @@ function withSlamArcs(events) {
 //
 // 이펙트가 내는 소리도 같은 소리는 하나만 남긴다(sounds.js와 같은 규칙, J 결정 2026-12-01). 구슬 셋이 한꺼번에 닿아도
 // 터지는 소리는 한 번이다.
+// 같은 칸인지 가를 때 쓰는 자리. 칸에 그리는 이펙트(body도 대상도 없는 것)는 사건이 가진 칸 번호를 쓴다.
+function tileOf(made, event, positionOf) {
+  if (made.effect === 'sproutGather' || made.effect === 'collect') return { x: event.x * FRAME_SIZE, y: event.y * FRAME_SIZE }
+  return positionOf(made.effect === 'burstOrb' ? event.source : made.body ?? event.target)
+}
+
 export function effectsFor(events, player, positionOf) {
   const seen = new Set()
   const sounded = new Set()
@@ -235,7 +264,7 @@ export function effectsFor(events, player, positionOf) {
     let made = effectFor(event, player, positionOf)
     if (!made) continue
     // 자리가 소수(미끄러지는 중)일 수 있어서 가까운 칸으로 묶는다.
-    const tile = positionOf(made.effect === 'burstOrb' ? event.source : made.body ?? event.target)
+    const tile = tileOf(made, event, positionOf)
     const key = [made.effect, Math.round(tile.x / FRAME_SIZE), Math.round(tile.y / FRAME_SIZE), made.effect === 'bleed' ? made.body : ''].join()
     if (seen.has(key)) continue
     seen.add(key)

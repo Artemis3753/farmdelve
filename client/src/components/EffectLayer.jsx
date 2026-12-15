@@ -12,7 +12,7 @@ import { useEffect, useRef } from 'react'
 import { playSound } from '../audio.js'
 import { CORRIDOR_HEIGHT } from '../combat/rules.js'
 import { debrisFor, drawDebris } from '../debris.js'
-import { cameraLeft, slideAt } from '../motion.js'
+import { cameraLeft, slideAt, snap } from '../motion.js'
 import { clearFrame, composite, createFrame, createFx } from '../pixelfx/core/index.js'
 import * as critHit from '../pixelfx/fx/impacts/crit-hit.js'
 import * as hitSpark from '../pixelfx/fx/impacts/hit-spark.js'
@@ -23,6 +23,8 @@ import * as runeCircle from '../pixelfx/fx/arcane/rune-circle.js'
 import * as quake from '../pixelfx/fx/nature/quake.js'
 import * as thrust from '../pixelfx/fx/melee/thrust.js'
 import * as poof from '../pixelfx/fx/spawn/poof.js'
+import * as sproutGather from '../pixelfx/fx/spawn/sprout-gather.js'
+import * as collectBurst from '../pixelfx/fx/pickups/collect-burst.js'
 import * as bleeding from '../pixelfx/fx/status/bleeding.js'
 import * as burning from '../pixelfx/fx/status/burning.js'
 import * as rage from '../pixelfx/fx/status/rage.js'
@@ -34,7 +36,7 @@ import {
 } from '../skillEffects.js'
 import { visualNow } from '../hitStop.js'
 import { whiteFirst } from '../whiteFlash.js'
-import { FRAME_SIZE, MONSTER_SHEETS } from '../sprites.js'
+import { FRAME_SIZE, MONSTER_SHEETS, pickupShown, pickupSource } from '../sprites.js'
 
 // skillEffects.js의 이름 → 원본. 묶음(import *)을 통째로 넘기지 않고 쓰는 것만 꺼내 담으면, 안 쓰는 원본의 캐릭터
 // 자세(act)가 번들에서 빠진다.
@@ -47,6 +49,8 @@ const EFFECTS = {
   spin: { meta: spinSlash.meta, create: spinSlash.create },
   hit: { meta: hitSpark.meta, create: hitSpark.create },
   poof: { meta: poof.meta, create: poof.create },
+  sproutGather: { meta: sproutGather.meta, create: sproutGather.create },
+  collect: { meta: collectBurst.meta, create: collectBurst.create },
   bleed: { meta: bleeding.meta, draw: bleeding.draw, drawBack: bleeding.drawBack },
   rageBurst: { meta: manaBurst.meta, create: manaBurst.create },
   rageAura: { meta: rage.meta, draw: rage.draw, drawBack: rage.drawBack },
@@ -120,6 +124,18 @@ let critIconsRequested = false
 
 // 아이콘과 숫자 사이 틈(아트 픽셀).
 const CRIT_ICON_GAP = 1
+
+// 바닥 회복템의 새싹 시트. 처치 연기(poof)가 새싹을 덮어서 몸을 그리는 SpriteLayer가 아니라 연기 위인 이 층에서 그린다
+// (J 결정, 2026-12-15). 다 받기 전에는 그리지 않는다.
+let sproutSheet = null
+
+function loadSproutSheet() {
+  if (sproutSheet !== null) return
+  const image = new Image()
+  image.onload = () => { sproutSheet = image }
+  sproutSheet = false
+  image.src = '/art/sprites/Sprout.png'
+}
 
 function loadCritIcons() {
   if (critIconsRequested) return
@@ -211,7 +227,7 @@ function spreadNumbers(effects) {
   return effects
 }
 
-function EffectLayer({ events, monsters, nameOf, player, channel, tick, raging, bursting, rift, motionsRef, slowFromRef, stopsRef, width, heroLeft, tile }) {
+function EffectLayer({ events, monsters, nameOf, player, pickups, channel, tick, raging, bursting, rift, motionsRef, slowFromRef, stopsRef, width, heroLeft, tile }) {
   const canvasRef = useRef(null)
   // 지금 도는 이펙트 목록. 그리기는 React 렌더가 아니라 requestAnimationFrame이 하므로, 바뀌어도
   // 화면을 다시 렌더할 필요가 없는 ref에 둔다.
@@ -234,9 +250,15 @@ function EffectLayer({ events, monsters, nameOf, player, channel, tick, raging, 
   // 몬스터 id → 시트 이름. 죽은 몬스터는 죽는 사건이 온 상태에서 이미 목록에서 지워져 있어서, 살아 있을 때 적어 둔다
   // (파편 색을 시트로 고른다).
   const sheetsRef = useRef(new Map())
+  // 지금 바닥에 있는 회복템과 틱. 그리기 루프는 렌더가 아니라 rAF라서 ref로 읽는다.
+  const floorRef = useRef({ pickups, tick })
 
   const height = CORRIDOR_HEIGHT * tile
   const margin = (MARGIN * tile) / FRAME_SIZE
+
+  useEffect(() => {
+    floorRef.current = { pickups, tick }
+  }, [pickups, tick])
 
   useEffect(() => {
     for (const monster of monsters) sheetsRef.current.set(monster.id, MONSTER_SHEETS[nameOf(monster)])
@@ -329,6 +351,7 @@ function EffectLayer({ events, monsters, nameOf, player, channel, tick, raging, 
     const canvas = canvasRef.current
     const ctx = canvas.getContext('2d')
     loadCritIcons()
+    loadSproutSheet()
 
     // 화면 1px에 실제 화소가 2~3개인 디스플레이(레티나)에서는 canvas를 CSS 크기 그대로 만들면 늘려
     // 그려져 글자가 흐려진다. 속 크기를 배율만큼 키우고, 그릴 때는 CSS 픽셀 단위로 그리게 배율을 건다.
@@ -352,7 +375,7 @@ function EffectLayer({ events, monsters, nameOf, player, channel, tick, raging, 
         const { spec, fx } = skill
         const step = Math.max(0, dt - skill.wait)
         skill.wait = Math.max(0, skill.wait - dt)
-        if (step > 0) fx.update(step)
+        if (step > 0) fx.update(step * spec.speed)
         if (spec.stopAfter !== null && fx.t >= spec.stopAfter) fx.stop()
         // 그림에 맞춰 나는 소리(구슬이 닿는 순간). 이펙트의 시계를 따르므로 보스를 잡은 뒤 느려질 때도 그림과 맞는다.
         if (spec.sound && !skill.sounded && fx.t >= spec.soundAt) {
@@ -377,6 +400,19 @@ function EffectLayer({ events, monsters, nameOf, player, channel, tick, raging, 
       ctx.drawImage(art, frame.ox * scale - camera, -margin, frame.w * scale, frame.h * scale)
     }
 
+    // 바닥 회복템. 이펙트(연기)를 그린 다음, 숫자 앞에 그려서 연기에 가리지 않고 숫자도 새싹에 묻히지 않게 한다.
+    function drawPickups(now, camera) {
+      if (!sproutSheet) return
+      const { pickups: lying, tick: nowTick } = floorRef.current
+      for (const pickup of lying) {
+        if (!pickupShown(pickup, nowTick)) continue
+        const left = snap(pickup.x * tile, dpr) - camera
+        if (left < -tile || left > width) continue
+        const { sx, sy } = pickupSource(now, pickup.id)
+        ctx.drawImage(sproutSheet, sx, sy, FRAME_SIZE, FRAME_SIZE, left, snap(pickup.y * tile, dpr), tile, tile)
+      }
+    }
+
     let frameId
     // 시각은 모두 slowedNow를 거친다. 보스를 잡은 뒤 느려지는 동안 진행도와 dt가 같이 줄어 이펙트가 느리게 돈다.
     let last = visualNow(performance.now(), slowFromRef.current, stopsRef.current)
@@ -393,6 +429,7 @@ function EffectLayer({ events, monsters, nameOf, player, channel, tick, raging, 
       // 숫자보다 먼저 그려서 숫자가 이펙트에 묻히지 않게 한다.
       drawSkills(now, Math.min(MAX_STEP, Math.max(0, (now - last) / 1000)), camera)
       last = now
+      drawPickups(now, camera)
       effectsRef.current = effectsRef.current.filter((e) => now - e.start < e.duration)
 
       for (const e of effectsRef.current) {

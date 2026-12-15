@@ -29,6 +29,9 @@ const HIT_SOUNDS = {
 function soundFor(event) {
   if (event.type === 'cast') return CAST_SOUNDS[event.ability]
   if (event.type === 'enrage') return 'enrage'
+  // 도시락의 회복 사건은 cast에서 이미 소리가 났으므로 바닥 회복템만 낸다. 돋을 때와 주울 때 소리가 다르다(J 결정 2026-12-15).
+  if (event.type === 'drop') return 'sproutDrop'
+  if (event.type === 'heal' && event.ability === 'pickup') return 'pickup'
   if (event.type === 'death') return event.target === 'player' ? 'lose' : 'die'
   // 파열 틱은 맞는 소리 대신 제 소리 하나만 낸다 — 몬스터에게 맞은 것과 귀로 구분된다(J 결정, 2026-12-04).
   if (event.type === 'damage' && event.ability === 'bursting') return 'burstTick'

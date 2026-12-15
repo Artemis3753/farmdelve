@@ -978,6 +978,43 @@ LU8 pass on a skill that does nothing, so they rest on the breakages: 7 added, a
 heal, skips the GCD). The number, the greyed slot, the tooltip and the controls list were
 checked in headless Chrome against a mock API. The sound was not listened to.
 
+### AE. Floor pickups — `combatReducer` (2026-12-15)
+
+| # | Case | Why |
+|---|---|---|
+| PK1 | A kill that rolls a drop leaves a pickup where the monster died | The main path |
+| PK2 | A kill that rolls no drop leaves nothing, and still uses up its draw | A drop must not be certain |
+| PK3 | A bleed kill rolls too | Monsters die in two places |
+| PK4 | The boss drops nothing | Its death ends the run |
+| PK5 | No seed, no drops; one seed gives one drop sequence, apart from the crit one | Older tests keep their numbers |
+| PK6 | A drop roll does not move the crit sequence | Why there are two sequences |
+| PK7 | Within one tile it heals 20% and is gone | Pickup and the heal event |
+| PK8 | Two tiles away it stays | The range |
+| PK9 | At full health it waits, then is eaten | It must not be wasted |
+| PK10 | A small wound uses it and the event holds what was healed | The number on screen must be true |
+| PK11 | With several in reach, one per tick | No double spend, one event each |
+| PK12 | A new drop cannot be taken for half a second | In play every melee drop was eaten within a tick and never seen |
+| PK13 | A drop is announced with its tile | The screen draws the sprout and the light from the event |
+| PK14 | No drop, no announcement | |
+
+PK6 and PK8 passed before the code existed; the others were seen to fail. Ten breakages
+were added and all are caught (range 0 and 2, eats at full health, the boss drops, the crit
+sequence is shared, no bleed drop, not removed, no seed offset, always drops). The first
+version of the shared-sequence breakage survived because it only advanced the crit sequence
+on a miss; rewritten, PK6 catches it.
+
+PK12 was added after a browser run: 10 kills dropped four, all gone at once. It was seen to
+fail before the delay existed. PK13 was seen to fail before the event existed, and PK7 was
+changed to expect the tile on the heal event.
+
+The screen side has its own tests: the effect for a drop and for a taken pickup (on the tile,
+not on the hero, and one gather per tile), the two sounds, and when the sprout appears
+(`pickupShown`). Breaking `pickupShown` to always show and breaking the same-tile key for the
+two effects were both caught. In headless Chrome two natural drops were filmed: in the first,
+a group kill's smoke hid the sprout for the whole half second, so it is drawn above the smoke;
+in the second the sprout, the gather light, the green burst and the number were all seen. The
+sounds were not listened to.
+
 ## Mutation check
 
 Each rule in `rules.js` was broken on purpose, one at a time, and the suite was
