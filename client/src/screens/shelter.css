@@ -102,6 +102,17 @@ div.shelter-cell:hover::after { content: none; }
 
 .shelter-plate { background: url(/art/shelter/Plate.png) 0 0 / 100% 100%; }
 
+/* Trash는 'Bag' 라벨 옆에 놓는 토글이다. 라벨의 베이지 판은 방 그림에 들어 있어 이쪽은 같은 색 판을 CSS로 깐다.
+   켜지면 판이 붉어지고, 확인 대기 중인 칸은 붉은 테두리로 가른다. */
+.shelter .shelter-trash {
+  color: #3a1020;
+  background: #efe0b4;
+}
+.shelter .shelter-trash:hover { filter: brightness(1.08); }
+.shelter .shelter-trash:focus-visible { outline: calc(1px * var(--scale)) solid #fff3c0; }
+.shelter .shelter-trash-on { color: #4a0c0c; background: #f29a86; }
+.shelter .shelter-armed { outline: calc(1px * var(--scale)) solid #ff6a5a; }
+
 .shelter button {
   padding: 0;
   border: 0;

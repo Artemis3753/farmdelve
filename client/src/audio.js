@@ -34,6 +34,7 @@ const SOUND_FILES = {
   upOk: 'Success1',
   upFail: 'Cancel2',
   equip: 'Accept5',
+  discard: 'Cancel2',
   door: 'Menu12',
   reject: 'Menu11',
 }

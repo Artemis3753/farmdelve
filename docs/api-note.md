@@ -19,6 +19,7 @@ checked against `app.ts` and `server/services/*.ts` again on 2026-12-05.
 | `GET` | `/api/player` | everything that changes |
 | `POST` | `/api/gear/:gearInstanceId/upgrade` | rolls for +1 |
 | `PUT` | `/api/gear/:gearInstanceId/equip` | idempotent |
+| `DELETE` | `/api/gear/:gearInstanceId` | discards bag gear; refused while equipped |
 | `POST` | `/api/plots/:plotNumber/plant` | |
 | `POST` | `/api/plots/:plotNumber/harvest` | |
 | `POST` | `/api/craft/:recipeId` | |
@@ -204,6 +205,28 @@ body  none
 > Idempotent, which is what PUT is for. The slot is not sent — the server
 > reads it from `gear_template`, because which slot an item goes in belongs
 > to the definition, not to the instance.
+>
+> If the gear is discarded between the lookup and the write, the foreign key
+> rejects the write and the answer is the same 404 as for gear that never
+> existed.
+
+### `DELETE /api/gear/:gearInstanceId`
+
+```
+body  none
+200   { gearInstanceId }
+404   gear_not_found
+409   gear_equipped
+500   internal_error
+```
+
+> One `DELETE` statement, no check first. `player_gear_slot` references the
+> gear, so PostgreSQL itself refuses to delete gear that sits in a slot
+> (foreign key violation, `23503`), and the server maps that to 409. Zero rows
+> deleted is 404, the same answer for missing and someone else's gear.
+>
+> A second identical request gets 404, which is how DELETE normally behaves.
+> Discarded gear is gone for good: there are no drops yet to get it back.
 
 ---
 

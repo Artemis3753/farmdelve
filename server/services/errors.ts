@@ -1,3 +1,5 @@
+import { DatabaseError } from 'pg';
+
 // How a service tells its route which status code to answer with. A service only
 // throws an error carrying the code; res.status() stays in the route, so services
 // know nothing about HTTP.
@@ -28,4 +30,11 @@ export class ServiceError extends Error {
 // as they are.
 export function serviceError(status: number, reason: string, details?: unknown): ServiceError {
   return new ServiceError(status, reason, details);
+}
+
+// True when PostgreSQL rejected a write because of a foreign key (SQLSTATE
+// 23503). Checked with `instanceof` for the same reason as ServiceError: a caught
+// `err` is `unknown`, and reading `.code` off it needs proof it is a pg error.
+export function isForeignKeyViolation(err: unknown): boolean {
+  return err instanceof DatabaseError && err.code === '23503';
 }

@@ -50,6 +50,11 @@ function Shelter({ templates, player, onPlayerChange, onLeave }) {
   // 가리키고 있는 칸. 장비가 아니라 칸을 기억한다 — 장착하면 그 칸에 다른 장비가 밀려 들어오는데,
   // 명판은 지금 그 칸에 있는 것을 보여야 하기 때문이다. { slot: 'head' } 또는 { bag: 3 }.
   const [pointed, setPointed] = useState(null)
+  // Trash 모드. 켜 두면 가방 칸 클릭이 장착 대신 버리기 확인이 된다. 버리기는 되돌릴 수 없고 장비는 다시 못 얻어서,
+  // 평소의 왼쪽 클릭(장착)이 실수로 버리기가 되지 않게 모드로 가른다.
+  const [trashing, setTrashing] = useState(false)
+  // 버리기 확인을 기다리는 장비. 같은 칸을 한 번 더 눌러야 실제로 버려진다.
+  const [confirmingId, setConfirmingId] = useState(null)
 
   const templateOf = (gear) =>
     templates.gear.find((t) => t.gearTemplateId === gear.gearTemplateId)
@@ -70,7 +75,27 @@ function Shelter({ templates, player, onPlayerChange, onLeave }) {
   const bagGear = player.gear.filter((g) => !equippedIds.has(g.gearInstanceId))
 
   const pointedGear = pointed && (pointed.slot ? gearIn(pointed.slot) : bagGear[pointed.bag])
-  const plateText = message ?? (pointedGear ? label(pointedGear) : null)
+
+  // 확인 대기 중인 장비가 아직 가방에 있을 때만 쓴다(장착되었거나 이미 버려졌으면 대기는 무의미하다).
+  const confirmingGear = bagGear.find((g) => g.gearInstanceId === confirmingId)
+  // 다른 칸을 가리키는 동안에는 그 칸의 이름을 보여 준다. 마우스가 칸을 떠나면 확인 문구로 돌아온다.
+  const showConfirm = trashing && confirmingGear && (!pointedGear || pointedGear === confirmingGear)
+  const plateText = message ?? (showConfirm ? t('Discard {name}?', { name: label(confirmingGear) }) : pointedGear ? label(pointedGear) : null)
+
+  function toggleTrash() {
+    setTrashing(!trashing)
+    setConfirmingId(null)
+    setMessage(null)
+  }
+
+  // 가방 칸 클릭. Trash 모드에서는 첫 클릭이 확인 대기, 같은 칸의 두 번째 클릭이 버리기다.
+  function handleBagClick(gearInstanceId) {
+    if (!trashing) return handleEquip(gearInstanceId)
+
+    setMessage(null)
+    if (confirmingId === gearInstanceId) return handleDiscard(gearInstanceId)
+    setConfirmingId(gearInstanceId)
+  }
 
   // 다른 칸을 가리키면 지난 거절 메시지는 치운다. 그 메시지는 이전 장비의 것이다.
   function point(where) {
@@ -105,6 +130,33 @@ function Shelter({ templates, player, onPlayerChange, onLeave }) {
         equipped: { ...prev.equipped, [data.slot]: data.gearInstanceId },
       }))
       playSound('equip')
+    } catch (err) {
+      playSound('reject')
+      setMessage(t('Request failed: {message}', { message: err.message }))
+    }
+  }
+
+  async function handleDiscard(gearInstanceId) {
+    setMessage(null)
+    setConfirmingId(null)
+
+    try {
+      const res = await fetch(`/api/gear/${gearInstanceId}`, { method: 'DELETE' })
+      const data = await res.json()
+
+      if (!res.ok) {
+        playSound('reject')
+        setMessage(t('Rejected: {reason}', { reason: data.reason }))
+        return
+      }
+
+      // 서버가 지운 번호만 알려 준다. 장착 칸은 건드리지 않는다 — 장착 중인 장비는 서버가 거절하므로
+      // 버려진 것은 항상 가방에 있던 장비다.
+      onPlayerChange((prev) => ({
+        ...prev,
+        gear: prev.gear.filter((g) => g.gearInstanceId !== data.gearInstanceId),
+      }))
+      playSound('discard')
     } catch (err) {
       playSound('reject')
       setMessage(t('Request failed: {message}', { message: err.message }))
@@ -190,9 +242,9 @@ function Shelter({ templates, player, onPlayerChange, onLeave }) {
                 <button
                   key={i}
                   type="button"
-                  className="shelter-cell"
+                  className={`shelter-cell${confirmingId === g.gearInstanceId ? ' shelter-armed' : ''}`}
                   style={place(x, y, 18, 18)}
-                  onClick={() => handleEquip(g.gearInstanceId)}
+                  onClick={() => handleBagClick(g.gearInstanceId)}
                   onMouseEnter={() => point({ bag: i })}
                   onMouseLeave={() => setPointed(null)}
                   onFocus={() => point({ bag: i })}
@@ -258,6 +310,15 @@ function Shelter({ templates, player, onPlayerChange, onLeave }) {
             <span className="shelter-sign" style={place(315, 13, 26, 15)}>{player.gold}</span>
             <span className="shelter-label" style={place(225, 29, 39, 8)}>{t('Materials')}</span>
             <span className="shelter-label" style={place(174, 178, 40, 9)}>{t('Bag')}</span>
+            <button
+              type="button"
+              className={`shelter-label shelter-trash${trashing ? ' shelter-trash-on' : ''}`}
+              style={place(262, 178, 40, 9)}
+              onClick={toggleTrash}
+              aria-pressed={trashing}
+            >
+              {t('Trash')}
+            </button>
           </div>
         </div>
       </div>

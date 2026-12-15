@@ -6,10 +6,12 @@
 //     from gear_template; otherwise "scythe on the head" would be a valid
 //     request.
 //   - There is no unequip. Players start with default armor, so a slot is never
-//     empty and "entering a dungeon with no weapon" cannot happen.
+//     empty and "entering a dungeon with no weapon" cannot happen. Equipped gear
+//     cannot be discarded either (see discard.ts), so a slot never points at
+//     nothing.
 
 import pool from '../db/pool.js';
-import { serviceError } from './errors.js';
+import { isForeignKeyViolation, serviceError } from './errors.js';
 
 // The return type is inferred from the return statement below.
 export async function equipGear(playerId: number, gearInstanceId: number) {
@@ -44,16 +46,24 @@ export async function equipGear(playerId: number, gearInstanceId: number) {
   //
   // The replaced gear needs no move: once overwritten it is in no slot, which is
   // what "in the bag" means, so there is no bag table.
-  await pool.query(
-    `UPDATE player_gear_slot
-        SET gear_instance_id = $1
-      WHERE player_id = $2 AND slot = $3`,
-    [gearInstanceId, playerId, slot],
-  );
-
-  // No transaction: the only write is this one atomic UPDATE, and the worst race
-  // with the read above would be equipping just-sold gear, which cannot happen
-  // yet.
+  //
+  // No transaction: the only write is this one atomic UPDATE. The race with
+  // discardGear is left to the foreign key: if the gear was discarded after the
+  // SELECT above, the UPDATE fails with 23503, which is the same answer as
+  // "never existed".
+  try {
+    await pool.query(
+      `UPDATE player_gear_slot
+          SET gear_instance_id = $1
+        WHERE player_id = $2 AND slot = $3`,
+      [gearInstanceId, playerId, slot],
+    );
+  } catch (err) {
+    if (isForeignKeyViolation(err)) {
+      throw serviceError(404, 'gear_not_found');
+    }
+    throw err;
+  }
 
   // Only the changed slot goes back; the client swaps that slot in `equipped`.
   return { slot, gearInstanceId };
