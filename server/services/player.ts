@@ -15,7 +15,7 @@ import { ENTRY_MARGIN } from './dungeon.js';
 // type of each Promise.all position, so each destructured name gets its own
 // query's shape.
 export async function getPlayer(playerId: number) {
-  const [player, gear, slots, stacks, plots] = await Promise.all([
+  const [player, gear, slots, stacks, plots, talents] = await Promise.all([
     // nickname lets the clear screen prefill the name field; null if none.
     // openTiers is the highest open door, computed here so only the server holds
     // the entry rule (best clear + ENTRY_MARGIN), capped at the top tier (10).
@@ -82,6 +82,15 @@ export async function getPlayer(playerId: number) {
         ORDER BY p.plot_number`,
       [playerId, TIME_SCALE],
     ),
+
+    // Ids only, like gear: the client holds the definitions from /api/templates.
+    pool.query<{ talentTemplateId: number }>(
+      `SELECT talent_template_id AS "talentTemplateId"
+         FROM player_talent
+        WHERE player_id = $1
+        ORDER BY talent_template_id`,
+      [playerId],
+    ),
   ]);
 
   // Near impossible, but a 404 beats letting undefined leak into the response.
@@ -105,6 +114,7 @@ export async function getPlayer(playerId: number) {
     equipped,
     stacks: stacks.rows,
     plots: plots.rows,
+    talents: talents.rows.map((row) => row.talentTemplateId),
   };
 }
 
