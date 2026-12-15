@@ -114,12 +114,10 @@ describe('guest players', () => {
     );
     expect(stacks.rows).toEqual([
       { name: 'Chili Pepper Seed', amount: 10 },
-      { name: 'Harvest Crest', amount: 20 },
       { name: 'Ironroot Seed', amount: 10 },
       { name: 'Potato Seed', amount: 10 },
-      { name: 'Refined Ironroot', amount: 40 },
-      { name: 'Seed Crest', amount: 20 },
-      { name: 'Sprout Crest', amount: 20 },
+      { name: 'Refined Ironroot', amount: 10 },
+      { name: 'Seed Crest', amount: 5 },
       { name: 'Wheat Seed', amount: 10 },
     ]);
 
@@ -172,7 +170,7 @@ describe('guest players', () => {
     createdPlayerIds.push(playerId);
 
     // 행 하나만 INSERT한 빈 플레이어가 아니라 create_player()를 거친 플레이어인지.
-    expect(await countRows(playerId)).toMatchObject({ gear: 7, slots: 5, stacks: 8, plots: 25 });
+    expect(await countRows(playerId)).toMatchObject({ gear: 7, slots: 5, stacks: 6, plots: 25 });
   });
 
   it('GP4: touchGuest() returns the player id and moves last_seen_at forward', async () => {

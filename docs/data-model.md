@@ -94,7 +94,7 @@ points earned.
 
 | Table | Holds |
 |---|---|
-| `upgrade` | The rules for upgrading, ten rows for +1 through +10: success rate, which crest tier, how many, the refined-material cost, and the gold cost. Rates run 100% / 70% / 40% across the three bands; crest counts run 1-4 within a band and reset when the band changes. |
+| `upgrade` | The rules for upgrading, ten rows for +1 through +10: success rate, which crest tier, how many, the refined-material cost, and the gold cost. Rates fall from 90% to 75% over +1 to +4, then are 70% for +5 to +8 and 40% for +9 and +10; crest counts run 1-4 within a band and reset when the band changes. |
 
 ---
 

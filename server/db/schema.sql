@@ -146,7 +146,7 @@ CREATE TABLE player_gear_slot (
 CREATE TABLE upgrade (
   upgrade_level INTEGER PRIMARY KEY CHECK (upgrade_level BETWEEN 1 AND 10),
 
-  -- Whole percent: the design values are only 100 / 70 / 40, and decimals would
+  -- Whole percent: every design value is one, and decimals would
   -- raise floating-point worries in the comparison.
   success_rate INTEGER NOT NULL CHECK (success_rate BETWEEN 1 AND 100),
 
@@ -466,20 +466,17 @@ BEGIN
     JOIN gear_template t ON i.gear_template_id = t.gear_template_id
    WHERE i.player_id = new_player_id;
 
-  -- 4. Upgrade materials: a temporary grant, because the supply paths (drops,
-  --    crafting) are still thin. The amounts are generous enough to pass all
-  --    three rate bands (100/70/40%) in one go. Delete this once materials can
-  --    be earned.
+  -- 4. A small starting grant: enough for one item to reach +2 before the first
+  --    clear. A larger one let a new player upgrade without ever entering the
+  --    dungeon. Ironroot is here so the first upgrade does not wait on the farm.
   INSERT INTO player_stack (player_id, stack_template_id, amount)
   SELECT
     new_player_id,
     (SELECT stack_template_id FROM stack_template WHERE name = v.name),
     v.amount
   FROM (VALUES
-    ('Seed Crest',       20),
-    ('Sprout Crest',     20),
-    ('Harvest Crest',    20),
-    ('Refined Ironroot', 40)
+    ('Seed Crest',        5),
+    ('Refined Ironroot', 10)
   ) AS v(name, amount);
 
   -- 5. Two spare gear pieces in the bag. All five from step 2 are equipped, so
