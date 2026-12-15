@@ -145,6 +145,14 @@ describe('createInitialState — initial layout (seam A)', () => {
     expect(state.monsters[0]).toMatchObject({ hp: 199, maxHp: 199, armor: 250, attackDamage: 50 })
   })
 
+  test('A-talents: the owned effect keys are kept in state, and default to none', () => {
+    const owned = createInitialState(MONSTERS, [], true, 1, undefined, null, ['brutal_swing_wide'])
+    const none = createInitialState(MONSTERS, [])
+
+    expect(owned.talents).toEqual(['brutal_swing_wide'])
+    expect(none.talents).toEqual([])
+  })
+
   test('A5: the player starts at the left end of the corridor, in the middle row, facing right', () => {
     const state = createInitialState(MONSTERS, [])
 

@@ -150,7 +150,7 @@ function circleAt(spots, x, y) {
 //
 // training이면 연습장(허수아비 방)이다. 전투와 그림은 던전 그대로이고, 런·시간·처치 수·결과창이 없다. 그래서 run·tier·
 // onStart·onRetry·onRestart 같은 런의 props는 받지 않는다. 허수아비는 죽지도 때리지도 않아 cleared·defeated가 되지 않는다.
-function DungeonRun({ templates, run, tier, stats, foodId, heldStacks, training = false, nickname, onStart, onBack, onLeave, onRetry, onRestart, onPlayerChange }) {
+function DungeonRun({ templates, run, tier, stats, talents, foodId, heldStacks, training = false, nickname, onStart, onBack, onLeave, onRetry, onRestart, onPlayerChange }) {
   // 울타리 뒤에서 기다렸다 시작하는 판인가. 런 없이 뜬 판이 그렇다(첫 입장, Esc 창의 Try again). 카운트다운 뒤에
   // run이 채워져도 바뀌면 안 되므로 뜰 때 한 번만 정한다.
   const [waits] = useState(() => !training && run === null)
@@ -233,8 +233,8 @@ function DungeonRun({ templates, run, tier, stats, foodId, heldStacks, training 
     (t) => {
       const seed = Math.floor(Math.random() * 2 ** 32)
       const initial = training
-        ? createTrainingState(stats, seed)
-        : createInitialState(t.monsters, t.packs, !waits, tier.tier, stats, seed)
+        ? createTrainingState(stats, seed, talents)
+        : createInitialState(t.monsters, t.packs, !waits, tier.tier, stats, seed, talents)
       return { ...initial, meter: EMPTY_METER, recentCasts: [] }
     },
   )

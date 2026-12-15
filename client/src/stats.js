@@ -41,6 +41,14 @@ export function gearStats(player, templates) {
   return stats
 }
 
+// 보유 특성의 effectKey 목록. 서버는 보유 특성을 id로 주고(player.talents), 전투 규칙은 id가 아니라 이름으로 찾는다
+// (seed.sql의 순서에 기대지 않으려고). 순서는 templates.talents의 순서(단, id)를 따라 항상 같다.
+export function talentKeys(player, templates) {
+  return templates.talents
+    .filter((talent) => player.talents.includes(talent.talentTemplateId))
+    .map((talent) => talent.effectKey)
+}
+
 // 거처 능력치 판에 적는 값(2026-12-10, 플레이어 피드백). 확률과 감소율은 전투 규칙서의 식을 그대로 불러 쓴다.
 //
 // power는 "종합 공격력" 한 숫자: 치명타까지 넣은 평균 한 방이다. 공격 쪽만 보고, 체력·방어력은 들어가지 않는다.

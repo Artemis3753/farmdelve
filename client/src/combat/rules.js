@@ -436,7 +436,10 @@ function createBody(template, scale) {
 // which only tests do.
 // seed starts the random sequences (32-bit integer); the game passes a fresh one
 // per run. Without it neither crits nor drops are rolled, a test-only default.
-export function createInitialState(monsters, packs, gateOpen = true, tier = 1, stats = DEFAULT_STATS, seed = null) {
+// talents is the effect keys of the talents the player owns (stats.js talentKeys).
+// Like gear they cannot change mid-run, so they are kept as given and the skills
+// ask state.talents whether a key is there.
+export function createInitialState(monsters, packs, gateOpen = true, tier = 1, stats = DEFAULT_STATS, seed = null, talents = []) {
   const scale = tierScale(tier);
   const placed = [];
 
@@ -497,6 +500,8 @@ export function createInitialState(monsters, packs, gateOpen = true, tier = 1, s
     playerCrit: stats.crit,
     // Chance added directly by food (0–1); 0 if none or another food.
     playerCritBonus: stats.critBonus ?? 0,
+    // Effect keys of owned talents; skills check them with includes.
+    talents,
     // Current position in the crit random sequence; null means no rolls.
     rngState: seed,
     // Drops draw from their own sequence: sharing one would let each drop roll
