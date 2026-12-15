@@ -2746,7 +2746,7 @@ decided. A row says "planned" until it ships.
 | Upgrading is too fast when it starts at 100% | +1 to +4 now 90 / 85 / 80 / 75%; the starting grant cut to 5 Seed Crests and 10 Refined Ironroot |
 | Waiting to refill health is dull; recover by chance instead | Planned: regular monsters sometimes leave a healing pickup. This reverses the 2026-12-10 rejection under Packed Lunch |
 | Cooking needs more dishes, mixed ingredients and several stats | Planned: three two-ingredient dishes |
-| Gear should be discardable and have more variety | Planned: discard from the bag. Variety waits, since it needs drops first |
+| Gear should be discardable and have more variety | Discard from the bag is in (a Trash toggle in the Shelter, two clicks to confirm). Variety waits, since it needs drops first |
 | More ways to spend gold, such as a shop | Planned: talents are bought with gold. Shops stay deferred |
 | Talents that strengthen skills, such as a wider 4th skill | Planned: one talent per tier |
 | Mounted characters | Not planned: new art with nothing behind it |

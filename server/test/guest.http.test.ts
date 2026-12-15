@@ -61,13 +61,14 @@ describe('guest HTTP', () => {
     return result.rows[0].player_id;
   }
 
-  // 게임 라우트 8개. body가 필요한 라우트는 body까지 맞게 보낸다 — 이 테스트가 재는
+  // 게임 라우트 9개. body가 필요한 라우트는 body까지 맞게 보낸다 — 이 테스트가 재는
   // 건 검문소 하나뿐이어야 해서다. 지금은 검문소가 모든 라우트보다 앞이라 body가
   // 틀려도 401이 먼저 나온다. 하지만 어떤 라우트가 나중에 "body 검사 → 검문소" 순서로
   // 바뀌면, 틀린 body는 검문소가 멀쩡한데도 400을 받아 테스트를 실패시킨다(거짓 경보).
   const gameRoutes = [
     { method: 'post', path: '/api/gear/1/upgrade', body: undefined },
     { method: 'put', path: '/api/gear/1/equip', body: undefined },
+    { method: 'delete', path: '/api/gear/1', body: undefined },
     { method: 'post', path: '/api/plots/1/plant', body: { cropTemplateId: 1 } },
     { method: 'post', path: '/api/plots/1/harvest', body: undefined },
     { method: 'post', path: '/api/craft/1', body: undefined },

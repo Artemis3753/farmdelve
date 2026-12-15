@@ -8,6 +8,7 @@ import { getTemplates } from './services/templates.js';
 import { getPlayer, setNickname } from './services/player.js';
 import { getLeaderboard } from './services/leaderboard.js';
 import { equipGear } from './services/equip.js';
+import { discardGear } from './services/discard.js';
 import { plantSeed, harvestCrop } from './services/farm.js';
 import { craftItem } from './services/craft.js';
 import { enterDungeon, completeDungeon } from './services/dungeon.js';
@@ -305,6 +306,27 @@ export function createApp() {
         res.status(err.status).json({ reason: err.reason });
       } else {
         console.error('equip failed:', err);
+        res.status(500).json({ reason: 'internal_error' });
+      }
+    }
+  });
+
+  // 버리기. 같은 요청을 두 번 보내면 두 번째는 이미 없는 장비라 404가 온다. DELETE는
+  // 원래 그런 메서드라 상관없고, 화면은 첫 응답만 믿고 목록에서 뺀다.
+  app.delete('/api/gear/:gearInstanceId', async (req, res) => {
+    const gearInstanceId = Number(req.params.gearInstanceId);
+
+    if (!Number.isInteger(gearInstanceId)) {
+      return res.status(404).json({ reason: 'gear_not_found' });
+    }
+
+    try {
+      res.json(await discardGear(res.locals.playerId, gearInstanceId));
+    } catch (err) {
+      if (err instanceof ServiceError) {
+        res.status(err.status).json({ reason: err.reason });
+      } else {
+        console.error('discard failed:', err);
         res.status(500).json({ reason: 'internal_error' });
       }
     }

@@ -146,6 +146,8 @@ const KO = {
   'T{n}': '{n}단',
   Tiers: '단 선택',
   Total: '합계',
+  Trash: '버리기',
+  'Discard {name}?': '{name} 버리기?',
   'Try again': '다시 도전',
   Upgrade: '강화',
   'Upgrade failed': '강화 실패',
