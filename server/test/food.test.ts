@@ -94,4 +94,16 @@ describe('enterDungeon with food', () => {
     expect(await amountOf(refinedId)).toBe(before);
     expect(await readRuns()).toEqual([]);
   });
+
+  // 조합 음식도 단일 음식과 같은 경로다. 이 테스트가 보는 것은 food_template의 복합 PK에서 능력치가 둘인
+  // 음식이 "음식이다"로 통과하는가다.
+  it('FD9: enters with a Potato Pie, which raises two stats, and spends one', async () => {
+    const pieId = await stackTemplateIdOf('Potato Pie');
+    await give(pieId, 2);
+
+    const result = await enterDungeon(playerId, 1, pieId);
+
+    expect(result.stacks).toEqual([{ stackTemplateId: pieId, amount: 1 }]);
+    expect(await amountOf(pieId)).toBe(1);
+  });
 });

@@ -44,7 +44,7 @@ for Korean on-screen text; the signs on the buildings stay in English.
   the same seed and inputs replay the same fight
 - **Server** — Express in TypeScript under `strict`. One service file per
   feature, and none of them touches `req` or `res`
-- **Database** — PostgreSQL 17, 16 tables, no migration tool
+- **Database** — PostgreSQL 17, 17 tables, no migration tool
 - **Live village** — a WebSocket on the same HTTP server; who is in the
   village lives in memory
 - **Guests** — a cookie gives each browser its own save, and one IP address
@@ -219,7 +219,7 @@ React + Vite  :5173
 Express       :3001
      │   pg
      ▼
-PostgreSQL          16 tables
+PostgreSQL          17 tables
 ```
 
 - [`server/services/`](server/services/) — one file per feature. None of them know about `req` or

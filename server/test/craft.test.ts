@@ -112,7 +112,10 @@ describe('craftItem', () => {
     );
     const sproutBefore = await amountOf(sproutId);
     const recipe = await pool.query<{ recipe_id: number }>(
-      'SELECT recipe_id FROM recipe WHERE ingredient_stack_template_id = $1 AND crafted_stack_template_id = $2',
+      `SELECT r.recipe_id
+         FROM recipe r
+         JOIN recipe_ingredient ri ON ri.recipe_id = r.recipe_id
+        WHERE ri.stack_template_id = $1 AND r.crafted_stack_template_id = $2`,
       [harvestId, sproutId],
     );
 
@@ -120,5 +123,65 @@ describe('craftItem', () => {
 
     expect(await amountOf(harvestId)).toBe(2);
     expect(await amountOf(sproutId)).toBe(sproutBefore + 2);
+  });
+
+  // 조합 음식(2026-12-15). 재료가 둘인 레시피. 새 플레이어의 가방에 이미 있을 수 있어 upsert로 개수를 맞춘다.
+  async function setAmount(stackTemplateId: number, amount: number) {
+    await pool.query(
+      `INSERT INTO player_stack (player_id, stack_template_id, amount) VALUES ($1, $2, $3)
+       ON CONFLICT (player_id, stack_template_id) DO UPDATE SET amount = $3`,
+      [playerId, stackTemplateId, amount],
+    );
+  }
+
+  it('CF5: Potato Pie spends 3 Potato and 3 Wheat and adds 1 Potato Pie', async () => {
+    const potatoId = await stackTemplateIdOf('Potato');
+    const wheatId = await stackTemplateIdOf('Wheat');
+    const pieId = await stackTemplateIdOf('Potato Pie');
+    await setAmount(potatoId, 4);
+    await setAmount(wheatId, 5);
+    const recipe = await pool.query<{ recipe_id: number }>(
+      'SELECT recipe_id FROM recipe WHERE crafted_stack_template_id = $1',
+      [pieId],
+    );
+
+    const result = await craftItem(playerId, recipe.rows[0].recipe_id);
+
+    // 응답에는 줄어든 재료 둘과 결과물이 모두 실린다. 클라이언트가 이 줄들로 가방을 갈아끼운다.
+    expect(result.stacks).toEqual(
+      expect.arrayContaining([
+        { stackTemplateId: potatoId, amount: 1 },
+        { stackTemplateId: wheatId, amount: 2 },
+        { stackTemplateId: pieId, amount: 1 },
+      ]),
+    );
+    expect(result.stacks).toHaveLength(3);
+    expect(await amountOf(potatoId)).toBe(1);
+    expect(await amountOf(wheatId)).toBe(2);
+    expect(await amountOf(pieId)).toBe(1);
+  });
+
+  // 재료는 stack_template_id 순서로 차감한다(교착 방지). Wheat이 Potato보다 먼저라서, Potato가 모자라면
+  // Wheat은 이미 깎인 뒤다 — 롤백이 그걸 되돌려야 이 테스트가 통과한다.
+  it('CF6: rejects with 409 and spends no Wheat when Potato is one short', async () => {
+    const potatoId = await stackTemplateIdOf('Potato');
+    const wheatId = await stackTemplateIdOf('Wheat');
+    const pieId = await stackTemplateIdOf('Potato Pie');
+    await setAmount(potatoId, 2);
+    await setAmount(wheatId, 5);
+    const recipe = await pool.query<{ recipe_id: number }>(
+      'SELECT recipe_id FROM recipe WHERE crafted_stack_template_id = $1',
+      [pieId],
+    );
+
+    await expect(craftItem(playerId, recipe.rows[0].recipe_id)).rejects.toMatchObject({
+      status: 409,
+      reason: 'insufficient_materials',
+      details: { stackTemplateId: potatoId, need: 3, held: 2 },
+    });
+
+    expect(await amountOf(potatoId)).toBe(2);
+    expect(await amountOf(wheatId)).toBe(5);
+    expect(await amountOf(pieId)).toBe(0);
   });
 });

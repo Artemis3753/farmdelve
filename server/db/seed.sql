@@ -31,7 +31,10 @@ VALUES
 
   ('Mashed Potato',     99),
   ('Chili Stew',        99),
-  ('Bread',             99);
+  ('Bread',             99),
+  ('Potato Pie',        99),
+  ('Chili Toast',       99),
+  ('Spicy Mash',        99);
 
 
 -- 2. 시작 장비 5종의 정의. 2026-12-03 장비를 전투에 이으면서 체력·방어력을 정했다.
@@ -135,33 +138,24 @@ FROM (VALUES
 --     일이 없고, 마셔지지 않는 물약은 만들어봐야 확인이 안 된다.
 --
 --     한 행뿐이라 3번처럼 임시 표를 만들지 않고 VALUES에 바로 적는다.
-INSERT INTO recipe (
-  ingredient_stack_template_id, ingredient_amount,
-  crafted_stack_template_id, crafted_amount
-)
+--     레시피 표에는 만드는 쪽만 적는다. 무엇을 태우는지는 5-3의 recipe_ingredient에 레시피 전부를 모아 적는다.
+INSERT INTO recipe (crafted_stack_template_id, crafted_amount)
 VALUES (
-  (SELECT stack_template_id FROM stack_template WHERE name = 'Ironroot'),
-  5,
   (SELECT stack_template_id FROM stack_template WHERE name = 'Refined Ironroot'),
   1
 );
 
 
 -- 5-1. 음식 셋(2026-12-05). 작물 3개가 1인분이다(백로그의 물약 비율을 그대로 가져왔다). 수치는 잠정이다.
-INSERT INTO recipe (
-  ingredient_stack_template_id, ingredient_amount,
-  crafted_stack_template_id, crafted_amount
-)
+INSERT INTO recipe (crafted_stack_template_id, crafted_amount)
 SELECT
-  (SELECT stack_template_id FROM stack_template WHERE name = v.crop_name),
-  3,
   (SELECT stack_template_id FROM stack_template WHERE name = v.food_name),
   1
 FROM (VALUES
-  ('Potato',       'Mashed Potato'),
-  ('Chili Pepper', 'Chili Stew'),
-  ('Wheat',        'Bread')
-) AS v(crop_name, food_name);
+  ('Mashed Potato'),
+  ('Chili Stew'),
+  ('Bread')
+) AS v(food_name);
 
 -- 5-2. 문장 내림 변환(2026-12-06). 높은 문장 1개 → 한 단계 낮은 문장 2개다. 깊은 단수 보상(Harvest)이
 --     낮은 단계 강화(+1~+4의 Seed)에도 쓰이게 하려는 것이다. WoW는 1:1이지만(올림은 3:1) 여기는 클리어 보상이
@@ -169,19 +163,49 @@ FROM (VALUES
 --     두 단계를 건너뛰는 행은 만들지 않는다 — Harvest → Sprout → Seed로 눌러도 비율이 그대로 곱해질 뿐이다.
 --     올림 변환은 만들지 않는다. 그래서 비율을 올려도 되돌려 바꾸는 고리가 생기지 않는다.
 --     대장간 Craft 창은 "음식이 아닌 레시피 전부"를 보여 주므로 화면 코드는 건드리지 않는다.
-INSERT INTO recipe (
-  ingredient_stack_template_id, ingredient_amount,
-  crafted_stack_template_id, crafted_amount
-)
+INSERT INTO recipe (crafted_stack_template_id, crafted_amount)
 SELECT
-  (SELECT stack_template_id FROM stack_template WHERE name = v.from_name),
-  1,
   (SELECT stack_template_id FROM stack_template WHERE name = v.to_name),
   2
 FROM (VALUES
-  ('Harvest Crest', 'Sprout Crest'),
-  ('Sprout Crest',  'Seed Crest')
-) AS v(from_name, to_name);
+  ('Sprout Crest'),
+  ('Seed Crest')
+) AS v(to_name);
+
+-- 5-3. 조합 음식 셋(2026-12-15, 플레이테스트 1). 재료 둘이 각 3개이고 능력치 둘을 올린다. 각 수치(7·7·4)는 단일
+--     음식(10·10·5)보다 낮지만 합은 크다 — 둘을 같이 올리는 대가로 한 쪽의 몫이 줄어든다. 수치는 잠정이다.
+INSERT INTO recipe (crafted_stack_template_id, crafted_amount)
+SELECT
+  (SELECT stack_template_id FROM stack_template WHERE name = v.food_name),
+  1
+FROM (VALUES
+  ('Potato Pie'),
+  ('Chili Toast'),
+  ('Spicy Mash')
+) AS v(food_name);
+
+-- 5-4. 레시피마다 무엇을 얼마나 태우는가. 레시피는 만드는 것으로 찾는다 — recipe_id는 DB가 매기는 번호다.
+INSERT INTO recipe_ingredient (recipe_id, stack_template_id, amount)
+SELECT
+  r.recipe_id,
+  (SELECT stack_template_id FROM stack_template WHERE name = v.ingredient_name),
+  v.amount
+FROM (VALUES
+  ('Refined Ironroot', 'Ironroot',      5),
+  ('Mashed Potato',    'Potato',        3),
+  ('Chili Stew',       'Chili Pepper',  3),
+  ('Bread',            'Wheat',         3),
+  ('Sprout Crest',     'Harvest Crest', 1),
+  ('Seed Crest',       'Sprout Crest',  1),
+  ('Potato Pie',       'Potato',        3),
+  ('Potato Pie',       'Wheat',         3),
+  ('Chili Toast',      'Chili Pepper',  3),
+  ('Chili Toast',      'Wheat',         3),
+  ('Spicy Mash',       'Potato',        3),
+  ('Spicy Mash',       'Chili Pepper',  3)
+) AS v(crafted_name, ingredient_name, amount)
+JOIN recipe r
+  ON r.crafted_stack_template_id = (SELECT stack_template_id FROM stack_template WHERE name = v.crafted_name);
 
 INSERT INTO food_template (stack_template_id, stat, bonus_percent)
 SELECT
@@ -191,7 +215,13 @@ SELECT
 FROM (VALUES
   ('Mashed Potato', 'maxHp',       10),
   ('Chili Stew',    'attackPower', 10),
-  ('Bread',         'crit',         5)
+  ('Bread',         'crit',         5),
+  ('Potato Pie',    'maxHp',        7),
+  ('Potato Pie',    'crit',         4),
+  ('Chili Toast',   'attackPower',  7),
+  ('Chili Toast',   'crit',         4),
+  ('Spicy Mash',    'maxHp',        7),
+  ('Spicy Mash',    'attackPower',  7)
 ) AS v(food_name, stat, bonus);
 
 

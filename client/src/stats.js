@@ -57,19 +57,30 @@ export function sheetStats({ attackPower, maxHp, armor, crit }) {
 }
 
 // 음식 하나를 능력치에 얹는다(2026-12-05). food는 /api/templates의 foods 한 줄이고, 안 먹었으면 undefined다.
+// 조합 음식(2026-12-15)은 bonuses에 능력치를 둘 담아 오므로 하나씩 차례로 얹는다.
 //
 // 치명타만 갈래가 다르다. 장비의 crit은 확률이 아니라 수치라서(combat/rules.js critChance) 거기에 5를 더하면
 // 5%p가 아니다. 확률에 그대로 더할 몫을 critBonus 칸에 따로 싣는다.
 export function applyFood(stats, food) {
   if (!food) return stats
-  const bonus = food.bonusPercent / 100
-  if (food.stat === 'crit') return { ...stats, critBonus: bonus }
-  return { ...stats, [food.stat]: Math.round(stats[food.stat] * (1 + bonus)) }
+
+  let result = stats
+  for (const { stat, bonusPercent } of food.bonuses) {
+    const bonus = bonusPercent / 100
+    if (stat === 'crit') {
+      result = { ...result, critBonus: (result.critBonus ?? 0) + bonus }
+    } else {
+      // 원래 값(stats)에 곱한다. 한 음식의 능력치는 서로 다른 칸이라 순서가 결과를 바꾸지 않는다.
+      result = { ...result, [stat]: Math.round(stats[stat] * (1 + bonus)) }
+    }
+  }
+  return result
 }
 
 const STAT_LABELS = { maxHp: 'HP', attackPower: 'Attack', crit: 'Crit' }
 
-// 화면에 적는 짧은 글. 'HP +10%'
-export function foodBonusText(food) {
-  return `${t(STAT_LABELS[food.stat])} +${food.bonusPercent}%`
+// 화면에 적는 짧은 글. 'HP +10%'. 음식 하나가 아니라 bonuses의 한 줄({ stat, bonusPercent })을 받는다 — 능력치마다
+// 색이 달라서(.food-maxHp 등) 화면이 줄마다 따로 그린다.
+export function foodBonusText({ stat, bonusPercent }) {
+  return `${t(STAT_LABELS[stat])} +${bonusPercent}%`
 }

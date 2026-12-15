@@ -35,3 +35,45 @@ describe('getTemplates tiers', () => {
     expect(tiers.map((t) => t.rewardGold)).toEqual([100, 108, 117, 126, 141, 158, 177, 198, 222, 249]);
   });
 });
+
+// 조합 음식(2026-12-15). 재료와 능력치는 서버가 레시피·음식 한 줄 안에 배열로 묶어 보낸다. 정답은 손으로 적는다.
+describe('getTemplates recipes and foods', () => {
+  it('RC1: every recipe carries an ingredients array; Potato Pie needs 3 Potato and 3 Wheat, refining needs 5 Ironroot', async () => {
+    const { recipes, stacks } = await getTemplates();
+    const idOf = (name: string) => stacks.find((s) => s.name === name)?.stackTemplateId;
+    const recipeMaking = (name: string) => recipes.find((r) => r.craftedStackTemplateId === idOf(name));
+
+    for (const recipe of recipes) {
+      expect(recipe.ingredients.length).toBeGreaterThan(0);
+    }
+
+    const sortById = (list: { stackTemplateId: number; amount: number }[]) =>
+      [...list].sort((a, b) => a.stackTemplateId - b.stackTemplateId);
+    expect(sortById(recipeMaking('Potato Pie')!.ingredients)).toEqual(
+      sortById([
+        { stackTemplateId: idOf('Potato')!, amount: 3 },
+        { stackTemplateId: idOf('Wheat')!, amount: 3 },
+      ]),
+    );
+    expect(recipeMaking('Refined Ironroot')!.ingredients).toEqual([
+      { stackTemplateId: idOf('Ironroot'), amount: 5 },
+    ]);
+  });
+
+  it('FT1: each food is one row with a bonuses array: Potato Pie HP 7 then crit 4, Spicy Mash HP 7 then attack 7, Bread crit 5 only', async () => {
+    const { foods, stacks } = await getTemplates();
+    const foodNamed = (name: string) =>
+      foods.find((f) => f.stackTemplateId === stacks.find((s) => s.name === name)?.stackTemplateId);
+    expect(foods.filter((f) => f.stackTemplateId === foodNamed('Potato Pie')?.stackTemplateId)).toHaveLength(1);
+    // 화면이 줄 순서를 그대로 쓰므로 순서도 계약이다: HP, 공격력, 치명타.
+    expect(foodNamed('Potato Pie')!.bonuses).toEqual([
+      { stat: 'maxHp', bonusPercent: 7 },
+      { stat: 'crit', bonusPercent: 4 },
+    ]);
+    expect(foodNamed('Spicy Mash')!.bonuses).toEqual([
+      { stat: 'maxHp', bonusPercent: 7 },
+      { stat: 'attackPower', bonusPercent: 7 },
+    ]);
+    expect(foodNamed('Bread')!.bonuses).toEqual([{ stat: 'crit', bonusPercent: 5 }]);
+  });
+});

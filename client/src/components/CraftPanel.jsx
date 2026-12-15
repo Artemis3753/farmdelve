@@ -68,31 +68,46 @@ function CraftPanel({ title, recipes, templates, player, onPlayerChange, onClose
       <h2 className="run-result-title">{title}</h2>
       <ul className="craft-recipes">
         {recipes.map((recipe) => {
-          const ingredient = nameOf(recipe.ingredientStackTemplateId)
           const crafted = nameOf(recipe.craftedStackTemplateId)
-          const held = heldOf(recipe.ingredientStackTemplateId)
-          const short = held < recipe.ingredientAmount
+          // 재료가 하나라도 모자라면 버튼을 막는다. 모자란 재료는 그 줄의 숫자만 빨갛게 한다.
+          const short = recipe.ingredients.some((i) => heldOf(i.stackTemplateId) < i.amount)
           const food = templates.foods.find((f) => f.stackTemplateId === recipe.craftedStackTemplateId)
-          // 음식 줄은 올려 주는 능력치의 색을 입혀 줄끼리 구분되게 한다. 정제 줄은 색이 없다.
-          const color = food && `food-${food.stat}`
 
           return (
             <li key={recipe.recipeId} className="craft-recipe">
-              <ItemIcon of={ingredient} className="craft-icon" />
-              <span className={CREST_COLORS[ingredient]}>{t(ingredient)}</span>
-              {/* 보유/필요. 대장간의 재료 칸과 같은 표기다. */}
-              <span className={short ? 'craft-short' : undefined}>
-                {held}/{recipe.ingredientAmount}
+              {/* 재료는 한 칸 안에 세로로 쌓는다. 재료가 몇 개든 격자의 열 수가 같아서 레시피 줄끼리 열이 맞는다. */}
+              <span className="craft-stack">
+                {recipe.ingredients.map((ingredient) => {
+                  const name = nameOf(ingredient.stackTemplateId)
+                  const held = heldOf(ingredient.stackTemplateId)
+                  return (
+                    <span key={ingredient.stackTemplateId} className="craft-ingredient">
+                      <ItemIcon of={name} className="craft-icon" />
+                      <span className={CREST_COLORS[name]}>{t(name)}</span>
+                      {/* 보유/필요. 대장간의 재료 칸과 같은 표기다. */}
+                      <span className={held < ingredient.amount ? 'craft-short' : undefined}>
+                        {held}/{ingredient.amount}
+                      </span>
+                    </span>
+                  )
+                })}
               </span>
               <span>→</span>
-              <ItemIcon of={crafted} className="craft-icon" />
-              {/* 받는 양은 1개가 아닐 때만 적는다. */}
-              <span className={color ?? CREST_COLORS[crafted]}>
-                {t(crafted)}
-                {recipe.craftedAmount > 1 && ` ×${recipe.craftedAmount}`}
+              <span className="craft-ingredient">
+                <ItemIcon of={crafted} className="craft-icon" />
+                {/* 받는 양은 1개가 아닐 때만 적는다. */}
+                <span className={CREST_COLORS[crafted]}>
+                  {t(crafted)}
+                  {recipe.craftedAmount > 1 && ` ×${recipe.craftedAmount}`}
+                </span>
               </span>
-              {/* 정제 줄에는 적을 효과가 없지만, 격자의 열을 지키려고 칸은 남긴다. */}
-              <span className={color}>{food && foodBonusText(food)}</span>
+              {/* 능력치는 글자마다 자기 색을 입힌다(조합 음식은 둘을 올린다). 정제 줄에는 적을 효과가 없지만,
+                  격자의 열을 지키려고 칸은 남긴다. */}
+              <span className="craft-stack">
+                {food?.bonuses.map((bonus) => (
+                  <span key={bonus.stat} className={`food-${bonus.stat}`}>{foodBonusText(bonus)}</span>
+                ))}
+              </span>
               <span className="craft-owned">
                 {t('Owned {count}', { count: heldOf(recipe.craftedStackTemplateId) })}
               </span>

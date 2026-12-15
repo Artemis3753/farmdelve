@@ -60,26 +60,46 @@ describe('gear stats (Q)', () => {
   })
 })
 
-// 음식(2026-12-05, docs/test-plan.md X절). foods는 /api/templates의 모양이다.
+// 음식(2026-12-05, docs/test-plan.md X절). foods는 /api/templates의 모양이다. 2026-12-15부터 능력치는 bonuses
+// 배열에 담긴다(조합 음식은 둘을 올린다).
 describe('applyFood', () => {
   const BASE = { attackPower: 15, maxHp: 2000, armor: 112, crit: 50 }
-  const food = (stat, bonusPercent) => ({ stackTemplateId: 1, stat, bonusPercent })
+  const food = (...bonuses) => ({ stackTemplateId: 1, bonuses })
+  const bonus = (stat, bonusPercent) => ({ stat, bonusPercent })
 
   test('FD5: Mashed Potato raises health by 10% and nothing else', () => {
-    expect(applyFood(BASE, food('maxHp', 10))).toEqual({ ...BASE, maxHp: 2200 })
+    expect(applyFood(BASE, food(bonus('maxHp', 10)))).toEqual({ ...BASE, maxHp: 2200 })
   })
 
   test('FD6: Chili Stew raises attack power by 10%, rounded', () => {
     // 15 × 1.1 = 16.5 → 17
-    expect(applyFood(BASE, food('attackPower', 10))).toEqual({ ...BASE, attackPower: 17 })
+    expect(applyFood(BASE, food(bonus('attackPower', 10)))).toEqual({ ...BASE, attackPower: 17 })
   })
 
   test('FD7: Bread adds 5 points of crit chance, not crit rating', () => {
-    expect(applyFood(BASE, food('crit', 5))).toEqual({ ...BASE, critBonus: 0.05 })
+    expect(applyFood(BASE, food(bonus('crit', 5)))).toEqual({ ...BASE, critBonus: 0.05 })
   })
 
   test('FD8: without food the stats are unchanged', () => {
     expect(applyFood(BASE, undefined)).toEqual(BASE)
+  })
+
+  test('FD10: Potato Pie raises health by 7% and adds 4 points of crit chance', () => {
+    // 2000 × 1.07 = 2140
+    expect(applyFood(BASE, food(bonus('maxHp', 7), bonus('crit', 4)))).toEqual({
+      ...BASE,
+      maxHp: 2140,
+      critBonus: 0.04,
+    })
+  })
+
+  test('FD11: Spicy Mash raises health and attack power together, each rounded', () => {
+    // 2000 × 1.07 = 2140, 15 × 1.07 = 16.05 → 16
+    expect(applyFood(BASE, food(bonus('maxHp', 7), bonus('attackPower', 7)))).toEqual({
+      ...BASE,
+      maxHp: 2140,
+      attackPower: 16,
+    })
   })
 })
 
