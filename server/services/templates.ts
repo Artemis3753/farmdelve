@@ -92,20 +92,26 @@ export async function getTemplates() {
       [TIME_SCALE],
     ),
 
+    // Ingredients and bonuses are grouped here in SQL (json_agg) so the client gets
+    // one row per recipe and per food. pg parses json into objects; the keys are
+    // already camelCase because json_build_object names them.
     pool.query<{
       recipeId: number;
-      ingredientStackTemplateId: number;
-      ingredientAmount: number;
+      ingredients: { stackTemplateId: number; amount: number }[];
       craftedStackTemplateId: number;
       craftedAmount: number;
     }>(
-      `SELECT recipe_id                    AS "recipeId",
-              ingredient_stack_template_id AS "ingredientStackTemplateId",
-              ingredient_amount            AS "ingredientAmount",
-              crafted_stack_template_id    AS "craftedStackTemplateId",
-              crafted_amount               AS "craftedAmount"
-         FROM recipe
-        ORDER BY recipe_id`,
+      `SELECT r.recipe_id                 AS "recipeId",
+              (SELECT json_agg(
+                        json_build_object('stackTemplateId', ri.stack_template_id,
+                                          'amount', ri.amount)
+                        ORDER BY ri.stack_template_id)
+                 FROM recipe_ingredient ri
+                WHERE ri.recipe_id = r.recipe_id) AS ingredients,
+              r.crafted_stack_template_id AS "craftedStackTemplateId",
+              r.crafted_amount            AS "craftedAmount"
+         FROM recipe r
+        ORDER BY r.recipe_id`,
     ),
 
     // Tier 1 values. The client that runs the combat applies the tier multiplier
@@ -163,16 +169,18 @@ export async function getTemplates() {
         ORDER BY tier`,
     ),
 
-    // What each food raises; the client applies it (client/src/stats.js).
+    // What each food raises, one row per food; the client applies it
+    // (client/src/stats.js). The bonuses come in a fixed order (HP, attack, crit)
+    // because the screen prints them as they arrive.
     pool.query<{
       stackTemplateId: number;
-      stat: string;
-      bonusPercent: number;
+      bonuses: { stat: string; bonusPercent: number }[];
     }>(
       `SELECT stack_template_id AS "stackTemplateId",
-              stat,
-              bonus_percent     AS "bonusPercent"
+              json_agg(json_build_object('stat', stat, 'bonusPercent', bonus_percent)
+                       ORDER BY CASE stat WHEN 'maxHp' THEN 1 WHEN 'attackPower' THEN 2 ELSE 3 END) AS bonuses
          FROM food_template
+        GROUP BY stack_template_id
         ORDER BY stack_template_id`,
     ),
   ]);

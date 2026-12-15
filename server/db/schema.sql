@@ -1,4 +1,4 @@
--- FarmDelve schema: 16 tables. Reasons per table are in docs/data-model.md.
+-- FarmDelve schema: 17 tables. Reasons per table are in docs/data-model.md.
 --
 -- Run with `npm run db:reset`. It drops and recreates everything, which is fine
 -- only while there is no real data to keep.
@@ -16,6 +16,7 @@ DROP TABLE IF EXISTS gear_instance;
 DROP TABLE IF EXISTS player_stack;
 DROP TABLE IF EXISTS player_plot;
 DROP TABLE IF EXISTS upgrade;
+DROP TABLE IF EXISTS recipe_ingredient;
 DROP TABLE IF EXISTS recipe;
 DROP TABLE IF EXISTS food_template;
 DROP TABLE IF EXISTS gear_template;
@@ -230,34 +231,47 @@ CREATE TABLE player_plot (
 
 -- Crafting recipes, the same layer as upgrade: a table changed only for balance.
 --
--- One ingredient per recipe, as a column pair. If a recipe ever needs two, split
--- the ingredients into their own table then.
---
--- `ingredient` is the unrefined Ironroot; upgrade's `material` is Refined
--- Ironroot. Using one word would blur the before and after of refining.
+-- A recipe says what it makes; what it burns is in recipe_ingredient, one row per
+-- ingredient. A recipe with two ingredients (Potato Pie) is two rows there, not
+-- a second column pair here.
 CREATE TABLE recipe (
   recipe_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-
-  ingredient_stack_template_id INTEGER NOT NULL REFERENCES stack_template,
-  ingredient_amount INTEGER NOT NULL CHECK (ingredient_amount > 0),
 
   crafted_stack_template_id INTEGER NOT NULL REFERENCES stack_template,
   crafted_amount INTEGER NOT NULL CHECK (crafted_amount > 0)
 );
 
 
--- Food: using one on entering the dungeon raises a stat for that run. It sits in
+-- What a recipe burns. `stack_template_id` is the unrefined Ironroot for the
+-- refining recipe; upgrade's `material` is Refined Ironroot. Using one word would
+-- blur the before and after of refining.
+--
+-- The PK also forbids listing one material twice in a recipe. craft.ts spends
+-- ingredients in stack_template_id order so two crafts never wait on each other.
+CREATE TABLE recipe_ingredient (
+  recipe_id INTEGER NOT NULL REFERENCES recipe ON DELETE CASCADE,
+  stack_template_id INTEGER NOT NULL REFERENCES stack_template,
+  amount INTEGER NOT NULL CHECK (amount > 0),
+
+  PRIMARY KEY (recipe_id, stack_template_id)
+);
+
+
+-- Food: using one on entering the dungeon raises stats for that run. It sits in
 -- player_stack like other materials; this table only says which materials are
 -- food and what they raise, so the server can reject a non-food used as food.
+-- A food that raises two stats (Potato Pie) is two rows.
 CREATE TABLE food_template (
-  stack_template_id INTEGER PRIMARY KEY REFERENCES stack_template,
+  stack_template_id INTEGER NOT NULL REFERENCES stack_template,
 
   -- Same names as the client's stat bundle (stats.js).
   stat TEXT NOT NULL CHECK (stat IN ('maxHp', 'attackPower', 'crit')),
 
   -- maxHp and attackPower are multiplied up by this percent; crit adds it as
   -- percentage points to the crit chance.
-  bonus_percent INTEGER NOT NULL CHECK (bonus_percent > 0)
+  bonus_percent INTEGER NOT NULL CHECK (bonus_percent > 0),
+
+  PRIMARY KEY (stack_template_id, stat)
 );
 
 

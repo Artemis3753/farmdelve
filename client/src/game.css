@@ -1279,7 +1279,7 @@
 
 .craft-recipes {
   display: grid;
-  grid-template-columns: repeat(9, max-content);
+  grid-template-columns: repeat(6, max-content);
   align-items: center;
   gap: 12px;
   margin: 0;
@@ -1289,6 +1289,19 @@
 
 /* 줄(li)을 풀어야 여러 레시피가 같은 열을 나눠 써서 세로로 줄이 맞는다(특성 창과 같다). */
 .craft-recipe { display: contents; }
+
+/* 한 칸 안에 여러 줄을 쌓는다: 재료(레시피마다 1~2개)와 음식 능력치(1~2개). */
+.craft-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.craft-ingredient {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
 
 .craft-icon {
   width: 48px;

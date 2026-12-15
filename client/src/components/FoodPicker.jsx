@@ -28,7 +28,10 @@ function FoodPicker({ templates, heldStacks, value, onChange }) {
           >
             <ItemIcon of={nameOf(id)} className="craft-icon" />
             <span>{t(nameOf(id))}</span>
-            <span className={`food-${food.stat}`}>{foodBonusText(food)}</span>
+            {/* 능력치마다 자기 색. 조합 음식은 둘이다. */}
+            {food.bonuses.map((bonus) => (
+              <span key={bonus.stat} className={`food-${bonus.stat}`}>{foodBonusText(bonus)}</span>
+            ))}
             <span>×{heldOf(id)}</span>
           </button>
         )

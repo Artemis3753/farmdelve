@@ -808,20 +808,31 @@ also checks that no event was recorded.
 ### W. Crafting — `craftItem` (2026-12-05)
 
 `server/test/craft.test.ts`, against the real test database. Written after the service, when the craft
-window was added.
+window was added. CF5, CF6, RC1 and FT1 came with the combo dishes (2026-12-15); RC1 and FT1 are in
+`server/test/templates.test.ts`.
 
 | # | Case |
 |---|---|
 | CF1 | 5 Ironroot are spent and 1 Refined Ironroot is added |
 | CF2 | With 4 Ironroot the call is rejected with 409 and nothing changes |
 | CF3 | An unknown recipe is rejected with 404 and nothing changes |
+| CF4 | One Harvest Crest becomes two Sprout Crests (the seed row has the right ratio and direction) |
+| CF5 | Potato Pie spends 3 Potato and 3 Wheat and adds 1 Potato Pie; the response carries both spent stacks and the result |
+| CF6 | With Potato one short and Wheat enough, the call is rejected with 409 and the Wheat spent first is given back (rollback) |
+| RC1 | `/api/templates` gives every recipe an `ingredients` array: Potato Pie needs 3 Potato and 3 Wheat, refining needs 5 Ironroot |
 
-Turning the service's `COMMIT` into `ROLLBACK` made CF1 fail. The window was checked by hand and in
+The order in which a craft spends its ingredients (`ORDER BY stack_template_id`) is there to prevent a deadlock
+between two crafts. No test covers it: a deadlock needs two requests that interleave, and these tests send one
+at a time. It is held by the comment and the query alone.
+
+Turning the service's `COMMIT` into `ROLLBACK` made CF1 fail. For the combo dishes, three breakages were all
+caught: the rollback turned into a commit (CF6), spending only the first ingredient (CF5 and CF6), and dropping
+the `crit` bonus from the food query (FT1). The window was checked by hand and in
 headless Chrome against the test database: crafting, the disabled button when short, and Esc.
 
 ### X. Food — `enterDungeon` and `applyFood` (2026-12-05)
 
-FD1–FD4 are in `server/test/food.test.ts`, against the real test database. FD5–FD8 are in
+FD1–FD4 and FD9 are in `server/test/food.test.ts`, against the real test database. FD5–FD8, FD10 and FD11 are in
 `client/src/stats.test.js`, and FD7 is also checked inside combat in
 `client/src/combat/rules.test.js`.
 
@@ -835,6 +846,10 @@ FD1–FD4 are in `server/test/food.test.ts`, against the real test database. FD5
 | FD6 | Chili Stew raises attack power by 10%, rounded |
 | FD7 | Bread adds 5 points of crit chance, not crit rating, and combat adds it to the roll |
 | FD8 | Without food the stats are unchanged |
+| FD9 | Entering with a Potato Pie, which raises two stats, spends one |
+| FD10 | Potato Pie raises max health by 7% and adds 4 points of crit chance |
+| FD11 | Spicy Mash raises max health and attack power together, each rounded |
+| FT1 | `/api/templates` gives each food one row with a `bonuses` array: Potato Pie has HP 7 and crit 4, Bread only crit 5 |
 
 The food picker, the Cook button and the question before a retry have no automated test.
 

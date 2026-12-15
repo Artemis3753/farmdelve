@@ -1,11 +1,11 @@
-// Crafting: burn one kind of material to make one kind of result.
+// Crafting: burn one or more kinds of material to make one kind of result.
 //
 // Same two parts as upgrading (spendStack takes, gainStack gives), but with no
 // dice there is no fork: enough material always crafts, too little changes
 // nothing.
 //
-// A recipe has exactly one ingredient, as schema.sql says. If one ever needs two,
-// split `recipe` into two tables then.
+// A recipe's ingredients are rows in recipe_ingredient, so one burning step is a
+// loop over them.
 
 import pool from '../db/pool.js';
 import { serviceError } from './errors.js';
@@ -31,13 +31,10 @@ export async function craftItem(playerId: number, recipeId: number) {
     // below. All number because the columns are INTEGER (BIGINT or NUMERIC would
     // come back as strings).
     const recipe = await client.query<{
-      ingredient_stack_template_id: number;
-      ingredient_amount: number;
       crafted_stack_template_id: number;
       crafted_amount: number;
     }>(
-      `SELECT ingredient_stack_template_id, ingredient_amount,
-              crafted_stack_template_id, crafted_amount
+      `SELECT crafted_stack_template_id, crafted_amount
          FROM recipe
         WHERE recipe_id = $1`,
       [recipeId],
@@ -49,26 +46,41 @@ export async function craftItem(playerId: number, recipeId: number) {
       throw serviceError(404, 'recipe_not_found');
     }
 
-    const {
-      ingredient_stack_template_id: ingredientId,
-      ingredient_amount: ingredientNeed,
-      crafted_stack_template_id: craftedId,
-      crafted_amount: craftedAmount,
-    } = recipe.rows[0];
+    const { crafted_stack_template_id: craftedId, crafted_amount: craftedAmount } = recipe.rows[0];
+
+    // ORDER BY is the lock order: spendStack locks each stack row, and two crafts
+    // that took the same two materials in opposite orders could wait on each
+    // other forever. A fixed order makes the second one queue behind the first.
+    const ingredients = await client.query<{
+      stack_template_id: number;
+      amount: number;
+    }>(
+      `SELECT stack_template_id, amount
+         FROM recipe_ingredient
+        WHERE recipe_id = $1
+        ORDER BY stack_template_id`,
+      [recipeId],
+    );
 
     // Spend first, as in upgrading. Short material throws a 409 and the catch
-    // rolls back.
-    const ingredientLeft = await spendStack(client, playerId, ingredientId, ingredientNeed);
+    // rolls back, including any ingredient already spent in this loop.
+    const spent: { stackTemplateId: number; amount: number }[] = [];
+    for (const ingredient of ingredients.rows) {
+      const left = await spendStack(
+        client,
+        playerId,
+        ingredient.stack_template_id,
+        ingredient.amount,
+      );
+      spent.push({ stackTemplateId: ingredient.stack_template_id, amount: left });
+    }
     const craftedTotal = await gainStack(client, playerId, craftedId, craftedAmount);
 
     await client.query('COMMIT');
 
-    // Only the two changed stacks, the same shape as upgrading and harvesting.
+    // Only the changed stacks, the same shape as upgrading and harvesting.
     return {
-      stacks: [
-        { stackTemplateId: ingredientId, amount: ingredientLeft },
-        { stackTemplateId: craftedId, amount: craftedTotal },
-      ],
+      stacks: [...spent, { stackTemplateId: craftedId, amount: craftedTotal }],
     };
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});

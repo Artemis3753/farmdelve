@@ -240,6 +240,20 @@ again prints `UPDATE 0`:
 docker compose exec -T db psql -v ON_ERROR_STOP=1 -U farmdelve -d farmdelve < server/db/update-upgrade-odds-2026-12.sql
 ```
 
+The combo dishes (2026-12-15) change the shape of two tables, so the old and
+the new server cannot share one database: the old server reads the recipe's
+ingredient columns, the new one reads the new `recipe_ingredient` table. Run
+this file **right before** deploying the new server, and deploy straight after.
+Between the two, `/api/templates` and crafting answer 500 on the old server.
+The file moves the ingredients, drops the old columns, changes the primary key
+of `food_template` and adds the three dishes in one transaction. It prints
+`INSERT 0 3`, `INSERT 0 3`, `INSERT 0 6`, `INSERT 0 6`; running it again prints
+`INSERT 0 0` four times:
+
+```bash
+docker compose exec -T db psql -v ON_ERROR_STOP=1 -U farmdelve -d farmdelve < server/db/update-combo-food-2026-12.sql
+```
+
 ## Taking it down
 
 Not run yet. In this order:
