@@ -383,7 +383,7 @@ Whirling Slash, were drawn the same way in the pack's icon style. The hero's leg
 drawn the same way, in the colors of the hero's own sprite, and so were the straw
 hat, the scarf, the resting poses of the hero and the monsters, the dungeon's barn
 and the monsters' glowing eyes. The village on the main
-screen and its moving effects, the room with the tier doors, the fence, the smithy, the shelter, the greenhouse and its crops, and the item icons were drawn with Claude Code too, as were the training room's dummy and ladder and the boss's root circles. The monsters are brighter than in the pack.
+screen and its moving effects, the room with the tier doors, the fence, the smithy, the shelter, the greenhouse and its crops, and the item icons were drawn with Claude Code too, as were the training room's dummy and ladder and the boss's root circles, and the sprout that heals the hero. The monsters are brighter than in the pack.
 
 The skill effects are [pixelfx](https://github.com/patch-gg/pixelfx) by **Patch**
 and **Hugo Duprez**, under the [MIT License](client/src/pixelfx/LICENSE), copied

@@ -21,6 +21,8 @@ const SOUND_FILES = {
   burst: 'Explosion',
   burstTick: 'Fire3',
   heal: 'Heal',
+  sproutDrop: 'Bounce4',
+  pickup: 'Bonus2',
   die: 'Hit3',
   lose: 'GameOver3',
   win: 'LevelUp1',

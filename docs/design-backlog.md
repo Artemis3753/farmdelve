@@ -1830,6 +1830,38 @@ Every step in the village and the dungeon hall kicks up a small puff on the tile
 - Checked by the author on the local dev server: a long walk in the village, walking down (the body
   covers the puff), and cancelling at a hall door (no puff on the way back).
 
+### Floor pickups (2026-12-15)
+
+A regular monster that dies sometimes leaves a sprout on its tile. Standing next to it heals 20% of
+maximum health. This came out of the first playtest, whose report said waiting to refill health is dull.
+
+- **25% per kill, 20% of maximum health, boss excluded.** The numbers are starting values to tune. The
+  boss is left out because its death ends the run.
+- **Both kills roll.** A monster dies in two places (a hit and a bleed tick), and both call `dropPickup`.
+- **State is `pickups` (`{ id, x, y, readyTick }`).** `id` is the dead monster's id, which is already unique.
+  They never expire: a timer would punish a fight that moved on, and the sprout costs nothing to leave.
+- **Reach is the next tile, diagonals included**, not the same tile. Walking onto a tile to take something
+  would pull the hero out of position during a fight. One pickup is taken per tick, and nothing is taken
+  at full health, so it waits instead of being wasted.
+- **A new drop cannot be taken for half a second.** In the first browser run, ten kills rolled four drops
+  and none was ever seen: melee monsters die next to the hero, so the sprout was eaten within a tick.
+  The delay also covers the gather light, so a drop reads as something that appeared.
+- **Drops have their own random sequence (`dropRngState`).** If they shared the crit sequence, a kill that
+  rolled a drop would shift every later crit roll. The seed is XORed with a constant so the two sequences
+  do not start from the same number, and without a seed nothing drops, which keeps older tests unchanged.
+- **Comparison.** Fellowship has no pickup like this that I could find. WoW's closest are the Demon Hunter's
+  Soul Fragments (consumed by moving near them, gone after 20 seconds) and the Monk's Gift of the Ox
+  spheres (walk through to take). Here the sprout does not expire and is taken from one tile away,
+  because the corridor is narrow and a fight does not leave room to chase it.
+- **The sprout is drawn on the effect layer**, above the kill smoke. On the sprite layer a group kill
+  (Whirling Slash) hid it behind the smoke for the whole half second.
+- **Events.** `drop` (`x`, `y`) when it appears and `heal` with ability `pickup` (`x`, `y`, `amount`) when
+  it is taken. The amount is what was really healed, so the green number is true after a small wound.
+- **Art and sound.** The sprout and the gather light were drawn for the game; the burst is pixelfx's
+  `collect-burst`. The two sounds, `Bounce4` and `Bonus2`, are from the CC0 pack.
+- Checked in headless Chrome at 1440×800 on the local dev server: two natural drops, the sprout above the
+  smoke, taken from the next tile, and the green number. The sounds were not listened to.
+
 ### The boss (2026-12-02)
 
 **Rootmaw.** The boss was cut on 2026-11-22 and came back with a limit: one

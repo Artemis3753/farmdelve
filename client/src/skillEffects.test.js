@@ -187,6 +187,28 @@ describe('effectsFor', () => {
     expect(run(events, { 1: at(6, 5), 2: at(6, 5) }).map((s) => s.effect)).toEqual(['hit', 'poof'])
   })
 
+  // 새싹은 몬스터가 죽은 칸에 돋는다. 몬스터는 이미 지워졌으므로 몸이 아니라 사건의 칸으로 그린다(칸 바닥 가운데).
+  test('a drop gathers light on the tile where it lies', () => {
+    const [spec] = run([{ type: 'drop', x: 6, y: 4, seq: 1 }], {})
+    expect(spec).toMatchObject({ effect: 'sproutGather', x: 104, y: 80, body: null })
+  })
+
+  test('taking one bursts on the tile it lay on, not on the hero', () => {
+    const [spec] = run([{ type: 'heal', ability: 'pickup', target: 'player', amount: 400, x: 7, y: 3, seq: 2 }], {})
+    expect(spec).toMatchObject({ effect: 'collect', x: 120, y: 64, body: null })
+    expect(spec.speed).toBeGreaterThan(1)
+    expect(spec.stopAfter).toBeGreaterThan(0)
+  })
+
+  test('the lunch heal draws no burst', () => {
+    expect(run([{ type: 'heal', ability: 'packedLunch', target: 'player', amount: 600 }], {})).toEqual([])
+  })
+
+  test('two drops on one tile share one gather', () => {
+    const events = [1, 2].map((seq) => ({ type: 'drop', x: 6, y: 4, seq }))
+    expect(run(events, {})).toHaveLength(1)
+  })
+
   test('swing sparks wait for the blade', () => {
     expect(run([damage({ ability: 'brutalSwing' })], { 1: at(6, 5) })[0].delay).toBeGreaterThan(0)
     expect(run([damage()], { 1: at(6, 5) })[0].delay).toBe(0)

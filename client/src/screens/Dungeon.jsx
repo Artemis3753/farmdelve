@@ -761,6 +761,7 @@ function DungeonRun({ templates, run, tier, stats, foodId, heldStacks, training 
             monsters={state.monsters}
             nameOf={nameOf}
             player={state.player}
+            pickups={state.pickups}
             channel={state.channel}
             tick={state.tick}
             raging={buffed && !state.defeated}

@@ -3328,3 +3328,133 @@ describe('combatReducer — Packed Lunch (seam LU)', () => {
     expect(skillNumbers(10).packedLunch).toEqual({ minPoints: 1, maxPoints: 5, healRatioPerPoint: 0.06 })
   })
 })
+
+// 드랍 난수의 상태를 직접 넣는다. 7에서 처음 뽑는 값은 0.012라 25% 안이고, 1은 0.627이라 밖이다.
+const DROPS = 7
+const NO_DROP = 1
+
+describe('combatReducer — floor pickups (seam PK)', () => {
+  const rat = (dropRngState, hp = 25) => ({ ...swingWith([{ x: 6, y: 4, hp }, FAR_RAT]), dropRngState })
+
+  // 어그로 몬스터가 없어서 휴식 회복(틱당 10)이 먼저 들어가고 그 위에 회복템이 얹힌다.
+  const lying = (spots, changes) => ({
+    ...emptyCorridor(),
+    pickups: spots.map((spot, id) => ({ id, readyTick: 0, ...spot })),
+    playerHp: 1000,
+    ...changes,
+  })
+
+  test('PK1: a kill that rolls a drop leaves a pickup where the monster died', () => {
+    expect(castSwing(rat(DROPS)).pickups).toEqual([{ id: 0, x: 6, y: 4, readyTick: 5 }])
+  })
+
+  test('PK2: a kill that rolls no drop leaves nothing', () => {
+    const after = castSwing(rat(NO_DROP))
+
+    expect(after.pickups).toEqual([])
+    expect(after.dropRngState).not.toBe(NO_DROP)
+  })
+
+  test('PK3: a monster the bleed kills rolls a drop too', () => {
+    const start = {
+      ...swingWith([{ x: 3, y: 4, hp: 30, bleed: { endTick: 60, nextTickTick: 1, points: 5 } }, FAR_RAT]),
+      dropRngState: DROPS,
+    }
+
+    expect(runTicks(start, 1).pickups).toEqual([{ id: 0, x: 3, y: 4, readyTick: 6 }])
+  })
+
+  test('PK4: the boss drops nothing', () => {
+    const weak = bossAt(20, 4, { x: 22, y: 4 }, { hp: 10 })
+    const after = castFurious({ ...weak, targetId: weak.monsters[0].id, dropRngState: DROPS })
+
+    expect(after.cleared).toBe(true)
+    expect(after.pickups).toEqual([])
+    expect(after.dropRngState).toBe(DROPS)
+  })
+
+  test('PK5: without a seed nothing drops, and one seed always gives one drop sequence', () => {
+    const packs = [{ packNumber: 1, monsterTemplateId: 1, amount: 1 }]
+    const seeded = () => createInitialState(MONSTERS, packs, true, 1, undefined, 42)
+
+    expect(createInitialState(MONSTERS, packs).dropRngState).toBe(null)
+    expect(seeded().dropRngState).toBe(seeded().dropRngState)
+    // 치명타와 같은 값에서 시작하면 두 굴림이 늘 같은 숫자를 본다.
+    expect(seeded().dropRngState).not.toBe(seeded().rngState)
+    expect(castSwing(rat(null)).pickups).toEqual([])
+  })
+
+  test('PK6: rolling a drop does not move the crit sequence', () => {
+    const withDrops = castSwing({ ...rat(DROPS), rngState: 123 })
+    const without = castSwing({ ...rat(null), rngState: 123 })
+
+    expect(withDrops.rngState).toBe(without.rngState)
+  })
+
+  test('PK7: within one tile, diagonals included, it heals 20% of max health and is gone', () => {
+    const after = runTicks(lying([{ x: 1, y: 3 }]), 1)
+
+    expect(after.playerHp).toBe(1410)
+    expect(after.pickups).toEqual([])
+    expect(eventsOf(after)).toEqual([
+      { type: 'heal', source: 'player', target: 'player', ability: 'pickup', amount: 400, x: 1, y: 3 },
+    ])
+  })
+
+  test('PK8: two tiles away it stays', () => {
+    const after = runTicks(lying([{ x: 2, y: 4 }]), 1)
+
+    expect(after.playerHp).toBe(1010)
+    expect(after.pickups).toHaveLength(1)
+  })
+
+  test('PK9: at full health it waits, and is eaten once health drops', () => {
+    const full = runTicks(lying([{ x: 1, y: 4 }], { playerHp: 2000 }), 30)
+    expect(full.pickups).toHaveLength(1)
+
+    const hurt = runTicks({ ...full, playerHp: 1500 }, 1)
+    expect(hurt.playerHp).toBe(1910)
+    expect(hurt.pickups).toEqual([])
+  })
+
+  test('PK10: a small wound still uses it, and the event holds only what was healed', () => {
+    const after = runTicks(lying([{ x: 1, y: 4 }], { playerHp: 1900 }), 1)
+
+    expect(after.playerHp).toBe(2000)
+    expect(after.pickups).toEqual([])
+    expect(after.events.at(-1).amount).toBe(90)
+  })
+
+  test('PK11: with several in reach, one is eaten per tick', () => {
+    const first = runTicks(lying([{ x: 1, y: 4 }, { x: 0, y: 3 }], { playerHp: 500 }), 1)
+    expect(first.playerHp).toBe(910)
+    expect(first.pickups).toHaveLength(1)
+
+    const second = runTicks(first, 1)
+    expect(second.playerHp).toBe(1320)
+    expect(second.pickups).toEqual([])
+  })
+
+  test('PK12: a new drop cannot be taken for half a second', () => {
+    const dropped = { ...castSwing(rat(DROPS)), playerHp: 1000 }
+
+    const waiting = runTicks(dropped, 4)
+    expect(waiting.pickups).toHaveLength(1)
+
+    const taken = runTicks(waiting, 1)
+    expect(taken.pickups).toEqual([])
+    expect(taken.playerHp).toBe(waiting.playerHp + 400)
+  })
+
+  test('PK13: a drop is announced where it lies, so the screen can show it appear', () => {
+    const drops = castSwing(rat(DROPS)).events.filter((event) => event.type === 'drop')
+
+    expect(drops.map(({ type, x, y }) => ({ type, x, y }))).toEqual([{ type: 'drop', x: 6, y: 4 }])
+  })
+
+  test('PK14: no drop, no announcement', () => {
+    const drops = castSwing(rat(NO_DROP)).events.filter((event) => event.type === 'drop')
+
+    expect(drops).toEqual([])
+  })
+})

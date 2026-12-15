@@ -52,6 +52,17 @@ const DEFAULT_STATS = { attackPower: 10, maxHp: 2000, armor: 0, crit: 0 };
 // so resting trades record against safety.
 const REST_HEAL_PER_SECOND = 0.05;
 
+// Floor pickups: waiting out the rest heal was the playtest complaint, so a kill
+// sometimes leaves health behind. 22 regular monsters give about 5.5 of them. The
+// range of 1 matches melee, so without a delay a melee kill was eaten within a
+// tick and the drop was never seen.
+const PICKUP_DROP_CHANCE = 0.25;
+const PICKUP_HEAL_RATIO = 0.2;
+const PICKUP_RANGE = 1;
+export const PICKUP_ARM_TICKS = TICKS_PER_SECOND / 2;
+// Offsets the drop sequence from the crit one (see createInitialState).
+const DROP_SEED_SALT = 0x5bd1e995;
+
 // Auto-attack damage = attack power × coefficient (provisional). All player
 // damage has that shape, so upgrading the scythe strengthens every skill equally.
 const AUTO_ATTACK_COEFFICIENT = 4;
@@ -423,8 +434,8 @@ function createBody(template, scale) {
 // stats is { attackPower, maxHp, armor, crit } from gearStats (stats.js). Gear
 // cannot change mid-run, so it is taken once. Without it DEFAULT_STATS is used,
 // which only tests do.
-// seed starts the crit random sequence (32-bit integer); the game passes a fresh
-// one per run. Without it crits are never rolled (rollCrit), a test-only default.
+// seed starts the random sequences (32-bit integer); the game passes a fresh one
+// per run. Without it neither crits nor drops are rolled, a test-only default.
 export function createInitialState(monsters, packs, gateOpen = true, tier = 1, stats = DEFAULT_STATS, seed = null) {
   const scale = tierScale(tier);
   const placed = [];
@@ -488,6 +499,12 @@ export function createInitialState(monsters, packs, gateOpen = true, tier = 1, s
     playerCritBonus: stats.critBonus ?? 0,
     // Current position in the crit random sequence; null means no rolls.
     rngState: seed,
+    // Drops draw from their own sequence: sharing one would let each drop roll
+    // shift every later crit.
+    dropRngState: seed === null ? null : seed ^ DROP_SEED_SALT,
+    // Health lying on the floor: { id, x, y, readyTick }, id being the dead
+    // monster's. It can be taken from readyTick and never expires.
+    pickups: [],
     // This run's affixes (affixesFor). The tier itself is not kept; this is all
     // the rules need mid-fight.
     affixes: affixesFor(tier),
@@ -969,7 +986,7 @@ function damageMonster(state, monster, rawDamage, ability) {
   }
   return settleKills(
     {
-      ...addBurstStack(record(hit, { type: 'death', target: monster.id }), monster),
+      ...dropPickup(addBurstStack(record(hit, { type: 'death', target: monster.id }), monster), monster),
       monsters: state.monsters.filter((m) => m.id !== monster.id),
     },
     monster,
@@ -994,6 +1011,18 @@ function addBurstStack(state, monster) {
   // player. The boss and affix checks live here so the screen need not know the
   // rules.
   return record({ ...state, bursting }, { type: 'burst', source: monster.id, target: 'player' });
+}
+
+// Rolls whether a dead monster leaves a pickup on its tile. The boss is excluded:
+// its death ends the run. Called wherever addBurstStack is.
+function dropPickup(state, monster) {
+  if (state.dropRngState === null || monster.packNumber === null) return state;
+  const { value, rngState } = nextRandom(state.dropRngState);
+  if (value >= PICKUP_DROP_CHANCE) return { ...state, dropRngState: rngState };
+  const pickup = { id: monster.id, x: monster.x, y: monster.y, readyTick: state.tick + PICKUP_ARM_TICKS };
+  // The screen draws the sprout rising from this event, not from the list.
+  const dropped = record(state, { type: 'drop', x: monster.x, y: monster.y });
+  return { ...dropped, dropRngState: rngState, pickups: [...state.pickups, pickup] };
 }
 
 // The check after a monster is removed. If any remain, nothing changes; if none,
@@ -1310,7 +1339,7 @@ function bleedStep(state) {
       });
     }
     if (hp <= 0) {
-      next = addBurstStack(record(next, { type: 'death', target: m.id }), m);
+      next = dropPickup(addBurstStack(record(next, { type: 'death', target: m.id }), m), m);
       lastDead = m;
       continue;
     }
@@ -1415,6 +1444,21 @@ function regenStep(state) {
 }
 
 
+// Takes one pickup in reach, if wounded. One per tick keeps the heal events
+// honest without summing; at full health it stays for later.
+function pickupStep(state) {
+  if (state.defeated || state.playerHp >= state.playerMaxHp) return state;
+  const found = state.pickups.find(
+    (p) => state.tick >= p.readyTick && distanceBetween(p, state.player) <= PICKUP_RANGE,
+  );
+  if (!found) return state;
+  const playerHp = Math.min(state.playerMaxHp, state.playerHp + Math.round(state.playerMaxHp * PICKUP_HEAL_RATIO));
+  const healed = record(state, {
+    type: 'heal', source: 'player', target: 'player', ability: 'pickup', amount: playerHp - state.playerHp, x: found.x, y: found.y,
+  });
+  return { ...healed, playerHp, pickups: state.pickups.filter((p) => p.id !== found.id) };
+}
+
 // Uses the skill queued during the GCD on the tick the GCD ends. If it cannot be
 // used then (target gone or out of range) it is dropped silently without spending
 // the GCD. A player killed by a monster cannot use it.
@@ -1448,6 +1492,7 @@ function resetPractice(state) {
 
 
 // What the combat side does after a tick of time passes. In this order: aggro,
+// resting, floor pickups, monsters
 // walking every MOVE_TICKS, boss charge, Roots (from tier 5), monster attacks,
 // channel tick, bleed tick, Bursting tick, queued skill, and the player's
 // auto-attack last.
@@ -1464,7 +1509,7 @@ function resetPractice(state) {
 // same moment would bunch up damage. Monster attacks come before the player's, so a
 // dying monster still lands its last hit.
 function advanceCombat(state) {
-  const pulled = regenStep(pullPacks(state));
+  const pulled = pickupStep(regenStep(pullPacks(state)));
   const chased = pulled.tick % MOVE_TICKS === 0 ? spreadStep(chaseStep(pulled)) : pulled;
   return playerAttackStep(queuedSkillStep(burstingStep(bleedStep(channelStep(attackStep(rootsStep(chargeStep(chased))))))));
 }
