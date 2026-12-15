@@ -42,4 +42,10 @@ describe('tooltipLines', () => {
     expect(withTalent[5]).toHaveLength(2)
     expect(withTalent[4]).toHaveLength(1)
   })
+
+  it('T4-12: the Brutal Swing Rage row gets an in-rift cell only with the talent', () => {
+    // 첫 줄이 분노 줄이다(왼쪽 "분노 +0.5 / 대상", 오른쪽에 균열 안의 값).
+    expect(tooltipLines('brutalSwing', 10)[0]).toHaveLength(1)
+    expect(tooltipLines('brutalSwing', 10, ['tilling_double_rage'])[0]).toHaveLength(2)
+  })
 })

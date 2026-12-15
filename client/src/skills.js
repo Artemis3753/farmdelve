@@ -79,7 +79,10 @@ export function tooltipLines(skill, attackPower, talents = []) {
       return [[t('Rage +{n}', { n: points(n.rageGain) })], [t('Damage {n}', { n: n.damage })]]
     case 'brutalSwing':
       return [
-        [t('Rage +{n} / target', { n: points(n.rageGain) })],
+        [
+          t('Rage +{n} / target', { n: points(n.rageGain) }),
+          ...(n.riftRageGain === null ? [] : [t('In rift +{n}', { n: points(n.riftRageGain) })]),
+        ],
         [t('Damage {n} / target', { n: n.damage }), `${n.width}×${n.depth}`],
         [t('Max targets {n}', { n: n.maxTargets })],
       ]

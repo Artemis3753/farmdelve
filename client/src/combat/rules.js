@@ -141,6 +141,20 @@ const SKILLS = {
 // the price of the damage that rage would have dealt.
 const LUNCH_HEAL_PER_POINT = 0.06;
 
+// The tilling_double_rage talent: while the player stands in Tilling's rift, each
+// target Brutal Swing hits gives double Rage. "Standing" is the player's tile, not
+// the monster's. The cap of 5 targets is unchanged, but doubled it means 5 targets
+// give a full 5c in one swing, which the spec's "always two swings" assumed away;
+// that now holds only outside the rift (balance pass, backlog 2026-12-15).
+const RIFT_RAGE_MULTIPLIER = 2;
+
+// Rage one target of an area skill gives right now. Only the swing is an area
+// builder, so the talent check sits here and not in the skill table.
+function swingRageGain(state, skill) {
+  const doubled = state.talents.includes('tilling_double_rage') && inRift(state, state.player);
+  return skill.rageGain * (doubled ? RIFT_RAGE_MULTIPLIER : 1);
+}
+
 // Brutal Swing's area: my row plus one row ahead, 3 wide. Two rows ahead reached
 // monsters behind the player, so backing off while swinging hit everything.
 // Monsters overlap on a tile, so more than 5 can stand in the area and the cap
@@ -264,6 +278,8 @@ export function skillNumbers(attackPower, talents = []) {
       // 2.5 leaves a .5 for odd attack power; rounded like the real damage.
       damage: Math.round(SKILLS.brutalSwing.coefficient * attackPower),
       rageGain: SKILLS.brutalSwing.rageGain,
+      // Rage per target while standing in the rift; null without the talent.
+      riftRageGain: talents.includes('tilling_double_rage') ? SKILLS.brutalSwing.rageGain * RIFT_RAGE_MULTIPLIER : null,
       maxTargets: SWING_MAX_TARGETS,
       // Area = width × depth (my row + swingRows ahead).
       width: SWING_HALF_WIDTH * 2 + 1,
@@ -1294,7 +1310,7 @@ function castAreaSkill(state, skill, skillId) {
 
   return {
     ...retargetIfLost(next),
-    rage: Math.min(RAGE_MAX, state.rage + hit.length * skill.rageGain),
+    rage: Math.min(RAGE_MAX, state.rage + hit.length * swingRageGain(state, skill)),
     gcdReadyTick: state.tick + GCD_TICKS,
   };
 }

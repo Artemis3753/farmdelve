@@ -14,7 +14,7 @@ Range: 1 tile, diagonals included. Distances are tiles now - meters are gone
 7. mobility - Sprint: Movement speed increased by 30%. Lasts 10 seconds, 20s cd
 
 Notes
-- Brutal Swing caps at 5 targets, which settles the old worry that a big enough pack would fill all 5 combo points in one swing. 5 targets is 2.5c, so it always takes two swings. The cap lives on the base skill, not on the talent that widens the area
+- Brutal Swing caps at 5 targets, which settles the old worry that a big enough pack would fill all 5 combo points in one swing. 5 targets is 2.5c, so it always takes two swings (outside Tilling's rift: tier 4b doubles the Rage per target while standing in it, so 5 targets give 5c there, decided 2026-12-15). The cap lives on the base skill, not on the talent that widens the area
 - Brutal Swing is three wide, not two, because an even width has no centre tile for the player to stand on. Two wide would need a rule about which side it favours, and would hit the monster on one flank but not the other
 - Auto-attacks generating no Rage is what finally kills haste as an equipment stat. A faster auto-attack that feeds nothing cannot change the rotation, and a talent that only changes numbers is arithmetic
 - Tier 2a spreads the bleed from the primary target, so with no target selected there is nothing to spread. Targeting is not optional for that build

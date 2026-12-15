@@ -3679,3 +3679,75 @@ describe('talent overhead_slam_refund — Overhead Slam at 5c gives back 2c (T3)
     expect(skillNumbers(10, ['overhead_slam_refund']).overheadSlam.refund).toBe(20)
   })
 })
+
+
+// 특성 4 tilling_double_rage(2026-12-15 합의): 플레이어가 Tilling의 균열 안에 서 있는 동안 Brutal Swing이 맞힌 한 명당
+// 분노가 2배(5 → 10)다. 서 있는 것은 플레이어의 칸이고 몬스터가 아니다. 한 번에 맞는 수의 상한 5는 그대로지만, 2배라서
+// 균열 안에서는 5명이 한 번에 5c를 채운다(스펙 노트의 "항상 두 번"은 균열 밖의 이야기가 된다). 분노 상한 5c는 그대로 적용된다.
+describe('talent tilling_double_rage — Brutal Swing makes double Rage inside the rift (T4)', () => {
+  // 플레이어는 (5, 4). 균열은 (x, y) 중심 3×3으로 틱 0~150 동안 켜져 있다.
+  const riftAt = (state, x, y) => ({ ...state, tilling: { endTick: 150, readyTick: 300, x, y } })
+  const doubling = (state) => ({ ...state, talents: ['tilling_double_rage'] })
+  const SIX = [[5, 3], [5, 4], [5, 5], [6, 3], [6, 4], [6, 5]]
+  const specsOf = (count) => SIX.slice(0, count).map(([x, y]) => ({ x, y }))
+  const rageOf = (state) => castSwing(state).rage
+
+  test('T4-1: without the talent a swing inside the rift makes 0.5c per target', () => {
+    expect(rageOf(riftAt(swingWith(specsOf(1)), 5, 4))).toBe(5)
+  })
+
+  test('T4-2: with the talent inside the rift each target gives 1c — 1, 3 and 5 targets make 1c, 3c and 5c', () => {
+    for (const [count, rage] of [[1, 10], [3, 30], [5, 50]]) {
+      expect(rageOf(doubling(riftAt(swingWith(specsOf(count)), 5, 4)))).toBe(rage)
+    }
+  })
+
+  test('T4-3: with the talent but no rift each target gives 0.5c', () => {
+    expect(rageOf(doubling(swingWith(specsOf(3))))).toBe(15)
+  })
+
+  test('T4-4: with the talent a swing on the tick the rift ends is single', () => {
+    const ended = { ...doubling(riftAt(swingWith(specsOf(3)), 5, 4)), tick: 150 }
+
+    expect(rageOf(ended)).toBe(15)
+  })
+
+  test('T4-5: the rift edge counts — a rift centered one tile away doubles, two tiles away does not', () => {
+    expect(rageOf(doubling(riftAt(swingWith(specsOf(2)), 6, 4)))).toBe(20)
+    expect(rageOf(doubling(riftAt(swingWith(specsOf(2)), 7, 4)))).toBe(10)
+  })
+
+  test('T4-6: monsters standing in the rift do not count when the player stands outside it', () => {
+    // 균열 (7, 4)는 x 6~8을 덮는다. 쥐는 (6, 4)에 있지만 플레이어 (5, 4)는 균열 밖이다.
+    expect(rageOf(doubling(riftAt(swingWith([{ x: 6, y: 4 }]), 7, 4)))).toBe(5)
+  })
+
+  test('T4-7: Rage stops at 5c — 3.5c plus two doubled targets would be 5.5c and gives 5c (single would give 4.5c)', () => {
+    const state = { ...doubling(riftAt(swingWith(specsOf(2)), 5, 4)), rage: 35 }
+
+    expect(rageOf(state)).toBe(50)
+  })
+
+  test('T4-8: a swing that hits nobody makes no Rage, even in the rift', () => {
+    expect(rageOf(doubling(riftAt(swingWith([{ x: 9, y: 4 }]), 5, 4)))).toBe(0)
+  })
+
+  test('T4-9: only Brutal Swing doubles — Furious Thrust in the rift still makes 1c', () => {
+    // skillReady는 플레이어를 (9, 4)에 세운다. 균열도 거기에 둔다.
+    const state = doubling(riftAt(skillReady(), 9, 4))
+    const after = combatReducer(state, { type: 'useSkill', skill: 'furiousThrust' })
+
+    expect(after.rage).toBe(10)
+  })
+
+  test('T4-10: another talent gives no doubling', () => {
+    const other = { ...riftAt(swingWith(specsOf(3)), 5, 4), talents: ['overhead_slam_refund'] }
+
+    expect(rageOf(other)).toBe(15)
+  })
+
+  test('T4-11: the tooltip numbers give the rift Rage per target, null without the talent and 10 with it', () => {
+    expect(skillNumbers(10).brutalSwing.riftRageGain).toBeNull()
+    expect(skillNumbers(10, ['tilling_double_rage']).brutalSwing.riftRageGain).toBe(10)
+  })
+})

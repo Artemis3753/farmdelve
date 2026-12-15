@@ -70,6 +70,7 @@ const KO = {
   'Max targets {n}': '최대 대상 {n}',
   'Range': '범위',
   'Refund {n}': '환불 {n}',
+  'In rift +{n}': '균열 안 +{n}',
   '{time} / Rage': '{time} / 분노',
   'Bleed {n} +{per} / Rage': '출혈 {n} +{per} / 분노',
   '{time} tick': '{time}마다',

@@ -923,6 +923,19 @@ rows of reach.
   choice); with the wide swing it makes kiting strong, so revisit in the
   balance pass. Searched WoW: no talent that widens Whirlwind's radius was
   found, only damage and target-count talents; nothing was found for Fellowship.
+- **`tilling_double_rage` breaks the "always two swings" arithmetic inside the
+  rift (2026-12-15).** Brutal Swing's Rage per target doubles while the player's
+  own tile is in Tilling's rift, so 5 targets give 5c in one swing, against 2.5c
+  outside. Rage per swing for 1 to 5 targets: 0.5, 1, 1.5, 2, 2.5c outside and 1,
+  2, 3, 4, 5c inside. The author chose the plain doubling with no per-swing cap
+  (the alternative capped the gain at 2.5c, which made the doubling vanish from
+  3 targets up). On a five-target pack a swing plus a Slam is about 412 damage
+  per GCD against 317, about +30%. It overlaps with `overhead_slam_refund`: a 2c
+  refund followed by a 5-target swing hits the 5c cap, so part of it is wasted.
+  WoW had a close precedent and dropped it: Rapid Decomposition gave Runic Power
+  only inside Death and Decay and lost it in Battle for Azeroth, while Cleaving
+  Strikes (more Heart Strike targets inside Death and Decay) still exists. Revisit
+  `RIFT_RAGE_MULTIPLIER` in the balance pass.
 
 ### Whirling Slash in code (2026-11-17)
 
