@@ -2638,12 +2638,13 @@ the time is `end_time - start_time`, both stamped by the server.
   *and* level.
 - Monster scaling therefore rides on the tier multiplier alone.
 - **Talent points: one per dungeon tier cleared for the first time, ten in
-  total.** The count is simply `highest_tier_cleared` — clearing tier 5
+  total.** *(Replaced 2026-12-15: talents are bought once with gold and need
+  their tier cleared; there are no points and no reset. See Playtest 1.)* The count is simply `highest_tier_cleared` — clearing tier 5
   having skipped 4 still gives five, and going back for 4 later gives
   nothing extra.
 - **Dungeon entry: highest cleared + 2**, capped at tier 10. Cleared tiers
   stay open for farming. Entry costs nothing.
-- **Talents reset for free, any time outside a dungeon.** Changing them
+- ~~**Talents reset for free, any time outside a dungeon.**~~ *(Dropped 2026-12-15: a bought talent stays.)* Changing them
   mid-fight is blocked so cooldowns and running effects cannot desync.
 - **Starting gear: one lowest-rarity scythe at +0.** The four armor slots
   start empty and fill from drops.
@@ -2747,8 +2748,8 @@ decided. A row says "planned" until it ships.
 | Waiting to refill health is dull; recover by chance instead | Planned: regular monsters sometimes leave a healing pickup. This reverses the 2026-12-10 rejection under Packed Lunch |
 | Cooking needs more dishes, mixed ingredients and several stats | Planned: three two-ingredient dishes |
 | Gear should be discardable and have more variety | Discard from the bag is in (a Trash toggle in the Shelter, two clicks to confirm). Variety waits, since it needs drops first |
-| More ways to spend gold, such as a shop | Planned: talents are bought with gold. Shops stay deferred |
-| Talents that strengthen skills, such as a wider 4th skill | Planned: one talent per tier |
+| More ways to spend gold, such as a shop | Talents are bought with gold (server side in: five talents, 100 to 500 gold, each needing its dungeon tier cleared; the effects and the screen come next). Shops stay deferred |
+| Talents that strengthen skills, such as a wider 4th skill | One talent per tier; the purchase is built (`talent_template`, `player_talent`, `POST /api/talents/:id/buy`), the skill changes are not |
 | Mounted characters | Not planned: new art with nothing behind it |
 
 ---

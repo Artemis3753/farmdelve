@@ -351,7 +351,17 @@ SELECT d.dungeon_template_id, v.pack_number, m.monster_template_id, v.amount
  WHERE d.name = 'The Fallow Deep';
 
 
--- 10. 개발용 플레이어 한 명. 시작 상태(장비·재료·밭·씨앗)를 넣는 일은
+-- 10. 특성 5개. 단마다 하나, 가격 100~500골드에 해당 단 클리어가 조건이다(2026-12-15 계획표).
+--     effect_key는 클라이언트 전투 규칙이 효과를 찾는 열쇠라 PR 6에서 같은 이름으로 쓴다.
+INSERT INTO talent_template (effect_key, tier, gold_cost, required_tier_cleared) VALUES
+  ('brutal_swing_wide',    1, 100, 1),
+  ('whirling_slash_wide',  2, 200, 2),
+  ('overhead_slam_refund', 3, 300, 3),
+  ('tilling_double_rage',  4, 400, 4),
+  ('spender_always_crit',  5, 500, 5);
+
+
+-- 11. 개발용 플레이어 한 명. 시작 상태(장비·재료·밭·씨앗)를 넣는 일은
 --     schema.sql의 create_player()가 맡는다 — 서버가 방문자에게 게스트를 만들어 줄
 --     때도 같은 함수를 불러서, 개발용 플레이어와 실제 게스트가 같은 상태로 시작한다.
 --

@@ -14,10 +14,10 @@ import { seedOdds } from './farm.js';
 // schema.sql: INTEGER → number, TEXT → string, the two INTERVALs → number via
 // ::float8, and no column is nullable.
 export async function getTemplates() {
-  // The nine queries are independent, so Promise.all runs them together. They
+  // The ten queries are independent, so Promise.all runs them together. They
   // only read, so pool.query() is fine: there is no transaction to keep on one
   // connection.
-  const [stacks, gear, upgrades, crops, recipes, monsters, packs, tiers, foods] = await Promise.all([
+  const [stacks, gear, upgrades, crops, recipes, monsters, packs, tiers, foods, talents] = await Promise.all([
     // The alias needs double quotes or PostgreSQL folds it to lowercase.
     pool.query<{ stackTemplateId: number; name: string; maxStack: number }>(
       `SELECT stack_template_id AS "stackTemplateId", name,
@@ -183,6 +183,24 @@ export async function getTemplates() {
         GROUP BY stack_template_id
         ORDER BY stack_template_id`,
     ),
+
+    // The talent shop: price and the dungeon tier needed, shown before buying.
+    // Tree order (tier, then id) so the screen prints rows as they arrive.
+    pool.query<{
+      talentTemplateId: number;
+      effectKey: string;
+      tier: number;
+      goldCost: number;
+      requiredTierCleared: number;
+    }>(
+      `SELECT talent_template_id    AS "talentTemplateId",
+              effect_key            AS "effectKey",
+              tier,
+              gold_cost             AS "goldCost",
+              required_tier_cleared AS "requiredTierCleared"
+         FROM talent_template
+        ORDER BY tier, talent_template_id`,
+    ),
   ]);
 
   return {
@@ -195,6 +213,7 @@ export async function getTemplates() {
     packs: packs.rows,
     tiers: tiers.rows,
     foods: foods.rows,
+    talents: talents.rows,
     seedOdds: seedOdds(),
   };
 }

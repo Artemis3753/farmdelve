@@ -9,6 +9,7 @@ import { getPlayer, setNickname } from './services/player.js';
 import { getLeaderboard } from './services/leaderboard.js';
 import { equipGear } from './services/equip.js';
 import { discardGear } from './services/discard.js';
+import { buyTalent } from './services/talent.js';
 import { plantSeed, harvestCrop } from './services/farm.js';
 import { craftItem } from './services/craft.js';
 import { enterDungeon, completeDungeon } from './services/dungeon.js';
@@ -327,6 +328,29 @@ export function createApp() {
         res.status(err.status).json({ reason: err.reason });
       } else {
         console.error('discard failed:', err);
+        res.status(500).json({ reason: 'internal_error' });
+      }
+    }
+  });
+
+  // 특성 구매. 강화·제작처럼 골드가 나가는 POST다 — PUT으로 "이 특성을 가진 상태로 만들어라"고
+  // 하면 두 번째 요청이 조용히 200이 되어, 이중 결제를 숨길 수 있다. 이미 가진 특성은 409다.
+  // body는 없다. 가격·단수 조건은 서버가 talent_template에서 읽는다.
+  app.post('/api/talents/:talentTemplateId/buy', async (req, res) => {
+    const talentTemplateId = Number(req.params.talentTemplateId);
+
+    if (!Number.isInteger(talentTemplateId)) {
+      return res.status(404).json({ reason: 'talent_not_found' });
+    }
+
+    try {
+      res.json(await buyTalent(res.locals.playerId, talentTemplateId));
+    } catch (err) {
+      if (err instanceof ServiceError) {
+        // need/held·need/cleared를 reason과 함께 내보낸다. 클라이언트가 추가 조회 없이 안내할 수 있다.
+        res.status(err.status).json({ reason: err.reason, details: err.details });
+      } else {
+        console.error('talent purchase failed:', err);
         res.status(500).json({ reason: 'internal_error' });
       }
     }

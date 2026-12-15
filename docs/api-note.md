@@ -23,6 +23,7 @@ checked against `app.ts` and `server/services/*.ts` again on 2026-12-05.
 | `POST` | `/api/plots/:plotNumber/plant` | |
 | `POST` | `/api/plots/:plotNumber/harvest` | |
 | `POST` | `/api/craft/:recipeId` | |
+| `POST` | `/api/talents/:talentTemplateId/buy` | spends gold; once per talent |
 | `POST` | `/api/dungeon/enter` | body `{ tier, foodId? }`; closes a leftover run first |
 | `POST` | `/api/dungeon/:runId/complete` | body `{ cleared }`; the client asserts it |
 | `PUT` | `/api/player/nickname` | body `{ nickname }` |
@@ -85,7 +86,7 @@ body  none
 
 ```
 body  none
-200   { stacks, gear, upgrades, crops, recipes, monsters, packs, tiers, foods }
+200   { stacks, gear, upgrades, crops, recipes, monsters, packs, tiers, foods, talents }
 500   internal_error
 ```
 
@@ -109,12 +110,16 @@ body  none
 > `gear` carries each item's base stats (`baseAttackPower`, `baseHealth`,
 > `baseArmor`, `baseCrit`); the client applies the upgrade level. `foods` is
 > `stackTemplateId`, `stat` and `bonusPercent` per food.
+>
+> `talents` is `talentTemplateId`, `effectKey`, `tier`, `goldCost` and
+> `requiredTierCleared`, in tree order. `effectKey` is the name the client's
+> combat rules look a talent up by.
 
 ### `GET /api/player`
 
 ```
 body  none
-200   { ...player, gear, equipped, stacks, plots }
+200   { ...player, gear, equipped, stacks, plots, talents }
 404   player_not_found
 500   internal_error
 ```
@@ -122,7 +127,8 @@ body  none
 `player` spreads `gold`, `highestTierCleared`, `openTiers` and `nickname` at
 the top level. `openTiers` is the highest tier the player may enter: best clear
 plus two, capped at the last tier. `nickname` is `null` until one is set.
-`equipped` is an object keyed by slot, not an array.
+`equipped` is an object keyed by slot, not an array. `talents` is the ids of the
+talents the player has bought (`[]` for a new guest), like `gear` ids only.
 
 > The middleware has just found this player, so the 404 needs the row to be
 > deleted between the two queries. Returning `undefined` fields would be
@@ -227,6 +233,30 @@ body  none
 >
 > A second identical request gets 404, which is how DELETE normally behaves.
 > Discarded gear is gone for good: there are no drops yet to get it back.
+
+---
+
+## Talents
+
+### `POST /api/talents/:talentTemplateId/buy`
+
+```
+body  none
+200   { gold, talents }          gold left; every talent owned, as ids
+404   talent_not_found           also a non-numeric id
+409   already_owned
+409   tier_not_cleared           details { need, cleared }
+409   insufficient_gold          details { need, held }
+500   internal_error
+```
+
+> POST and not PUT: gold leaves, so a repeat must be refused (`already_owned`),
+> not answered with a quiet 200 that hides a double charge. The checks run in
+> the order of the list above, and nothing is written before the last passes.
+> The player row is locked (`FOR UPDATE`) like an upgrade, so two requests
+> from one player cannot both pass the gold or the already-owned check. The
+> price and the tier needed come from `talent_template`; the client says only
+> which talent.
 
 ---
 

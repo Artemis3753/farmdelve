@@ -44,7 +44,8 @@ Four column rules, settled 2026-08-27 while naming the first slice:
 | Table | Holds |
 |---|---|
 | `player` | Gold, highest tier cleared, and since 2026-11-23 the guest's cookie token (`guest_token`) and when they were last seen (`last_seen_at`). Account details land here later if login is ever added. **No level or XP column** — gear is the only growth axis, and talent points derive from `highest_tier_cleared`. **Gold is a column here, not a row in `player_stack`** (2026-08-27): it has no max stack, it does not take a bag slot the way potions do, and upgrading, repairing, and shops all read and write it inside transactions where a join would only add a lock to take. A second currency would be the day to reconsider — the same call made for `recipe`. |
-| `player_talent` | Which talents this player has taken. |
+| `talent_template` | One talent: its `effect_key` (the name the client's combat rules look it up by), its row in the tree, its gold price and the dungeon tier that must be cleared first (2026-12-15). Changed only on a balance patch, like `upgrade`. |
+| `player_talent` | Which talents this player has bought, one row each; the primary key `(player_id, talent_template_id)` forbids buying one twice. |
 
 ## Items
 
@@ -63,13 +64,12 @@ questions. "A scythe has 50 base attack" is true of every scythe forever;
 Merging them would duplicate the base stats once per owned copy and would
 turn a balance change into an update across every row in the game.
 
-**Two values follow this rule:** crop growth (from `planted_at`) and talent
-points (total from `highest_tier_cleared`, spent from `player_talent`
-rows). A stored copy can
-end up disagreeing with whatever produced it; a computed one cannot. Note
-what this does and does not buy: deriving keeps the *database* honest, not
-the client. The server still has to check that talents taken never exceed
-points earned.
+**One value follows this rule:** crop growth (from `planted_at`). A stored
+copy can end up disagreeing with whatever produced it; a computed one cannot.
+Note what this does and does not buy: deriving keeps the *database* honest, not
+the client. (Talent points were the second such value until 2026-12-15, when
+talents became a gold purchase gated by `highest_tier_cleared`; no point total
+exists any more.)
 
 ## Farm
 

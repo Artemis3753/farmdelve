@@ -254,6 +254,15 @@ of `food_template` and adds the three dishes in one transaction. It prints
 docker compose exec -T db psql -v ON_ERROR_STOP=1 -U farmdelve -d farmdelve < server/db/update-combo-food-2026-12.sql
 ```
 
+The talents (2026-12-15) add two tables the new server reads, so run this one
+**before** deploying that server; the old server ignores them. It prints
+`CREATE TABLE` twice and `INSERT 0 5`; running it again prints notices that the
+tables exist and `INSERT 0 0`:
+
+```bash
+docker compose exec -T db psql -v ON_ERROR_STOP=1 -U farmdelve -d farmdelve < server/db/update-talent-2026-12.sql
+```
+
 ## Taking it down
 
 Not run yet. In this order:

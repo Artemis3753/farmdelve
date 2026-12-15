@@ -1,4 +1,4 @@
--- FarmDelve schema: 17 tables. Reasons per table are in docs/data-model.md.
+-- FarmDelve schema: 19 tables. Reasons per table are in docs/data-model.md.
 --
 -- Run with `npm run db:reset`. It drops and recreates everything, which is fine
 -- only while there is no real data to keep.
@@ -6,6 +6,8 @@
 -- Drop referencing tables first so foreign keys do not block the drops. The
 -- function goes first too so CREATE FUNCTION below can reuse the name.
 DROP FUNCTION IF EXISTS create_player();
+DROP TABLE IF EXISTS player_talent;
+DROP TABLE IF EXISTS talent_template;
 DROP TABLE IF EXISTS dungeon_run;
 DROP TABLE IF EXISTS monster_pack;
 DROP TABLE IF EXISTS dungeon_tier_template;
@@ -159,6 +161,38 @@ CREATE TABLE upgrade (
 
   -- Charged on every attempt, like the materials. The main gold sink.
   gold_cost INTEGER NOT NULL CHECK (gold_cost >= 0)
+);
+
+
+-- Talent definitions, the same layer as upgrade: a table changed only for balance.
+-- A talent is bought once with gold; nothing refunds or resets it.
+CREATE TABLE talent_template (
+  talent_template_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+
+  -- What the client's combat rules look up to apply the talent. A name and not
+  -- the id, so the rules do not depend on the order seed.sql inserts rows.
+  effect_key TEXT NOT NULL UNIQUE,
+
+  -- Row of the talent tree (1-5). Not UNIQUE: a tier may later hold several
+  -- talents. Apart from required_tier_cleared because the two can drift.
+  tier INTEGER NOT NULL CHECK (tier BETWEEN 1 AND 5),
+
+  gold_cost INTEGER NOT NULL CHECK (gold_cost > 0),
+
+  -- Dungeon tier the player must have cleared (player.highest_tier_cleared).
+  -- It is a second gate beside gold: the farm alone can earn the gold.
+  required_tier_cleared INTEGER NOT NULL CHECK (required_tier_cleared BETWEEN 1 AND 10)
+);
+
+
+-- Which talents a player owns. One row per talent bought. The PK also forbids
+-- buying one twice; buyTalent checks first so the player gets already_owned
+-- instead of a constraint error.
+CREATE TABLE player_talent (
+  player_id INTEGER NOT NULL REFERENCES player ON DELETE CASCADE,
+  talent_template_id INTEGER NOT NULL REFERENCES talent_template,
+
+  PRIMARY KEY (player_id, talent_template_id)
 );
 
 
