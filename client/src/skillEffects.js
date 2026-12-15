@@ -5,6 +5,7 @@
 // 좌표는 아트 픽셀이다(칸 하나가 16). 배율은 그리는 쪽이 곱한다.
 
 import { FRAME_SIZE } from './sprites.js'
+import { skillNumbers } from './combat/rules.js'
 
 // 이펙트 모양을 줄이는 비율. 원본은 키 38픽셀인 캐릭터에 맞춰져 있어서 그대로 두면 주인공과 옆 칸까지 덮는다.
 // 픽셀 하나의 크기는 그대로다 — 크기가 다른 픽셀이 한 화면에 섞이지 않는다.
@@ -284,10 +285,12 @@ export function spinCue(channel, tick) {
   return channel.nextTickTick
 }
 
-// 주인공을 따라다니며 3×3칸을 도는 고리.
-export function spinEffect() {
+// 주인공을 따라다니며 3×3칸(whirling_slash_wide가 있으면 5×5칸)을 도는 고리. 반지름은 칸 수에 비례한다 — 크기는
+// 규칙서의 skillNumbers에서 읽어서, 고리와 실제 범위가 어긋나지 않는다.
+export function spinEffect(talents = []) {
+  const size = skillNumbers(0, talents).whirlingSlash.size
   return spec('spin', anchor({ x: HALF, y: HALF }, SPIN_HEIGHT), {
-    radius: AREA_RADIUS / EFFECT_SCALE, palette: WHEAT,
+    radius: (AREA_RADIUS * size) / 3 / EFFECT_SCALE, palette: WHEAT,
   }, { body: 'player' })
 }
 

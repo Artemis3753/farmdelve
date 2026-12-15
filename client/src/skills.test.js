@@ -26,4 +26,10 @@ describe('tooltipLines', () => {
     expect(tooltipLines('brutalSwing', 10)[1][1]).toBe('3×2')
     expect(tooltipLines('brutalSwing', 10, ['brutal_swing_wide'])[1][1]).toBe('3×3')
   })
+
+  it('T2-9: the Whirling Slash size cell reads 3×3, and 5×5 with the talent', () => {
+    // 둘째 줄의 둘째 칸이 크기다(왼쪽은 이름, 오른쪽은 크기).
+    expect(tooltipLines('whirlingSlash', 10)[1][1]).toBe('3×3')
+    expect(tooltipLines('whirlingSlash', 10, ['whirling_slash_wide'])[1][1]).toBe('5×5')
+  })
 })

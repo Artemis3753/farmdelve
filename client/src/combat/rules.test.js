@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { affixesFor, bossMechanicsFor, combatReducer, createInitialState, critChance, inRoots, inSwingArea, skillNumbers, tierScale } from './rules.js'
+import { affixesFor, bossMechanicsFor, combatReducer, createInitialState, critChance, inRoots, inSpinArea, inSwingArea, skillNumbers, tierScale } from './rules.js'
 
 // 케이스 목록과 각 케이스를 왜 두는지는 docs/test-plan.md에 있다(A1~A5, B1~B7).
 // 이 파일은 그 목록에 승인된 케이스만 담는다.
@@ -3537,5 +3537,77 @@ describe('talent brutal_swing_wide — Brutal Swing area 3×3 (T1)', () => {
   test('T1-8: the tooltip numbers read 3 wide and 2 deep, and 3 deep with the talent; the cap is 5 either way', () => {
     expect(skillNumbers(10).brutalSwing).toMatchObject({ width: 3, depth: 2, maxTargets: 5 })
     expect(skillNumbers(10, ['brutal_swing_wide']).brutalSwing).toMatchObject({ width: 3, depth: 3, maxTargets: 5 })
+  })
+})
+
+
+// 특성 2 whirling_slash_wide(2026-12-15 합의): Whirling Slash의 회전과 출혈이 닿는 범위가 사거리 1(3×3)에서 사거리 2(5×5)가
+// 된다. 피해와 한 바퀴의 시간은 그대로다. 플레이어는 (5, 4)에 서니 범위는 x 3~7, y 2~6의 스물다섯 칸이다.
+//
+// 몬스터는 dummy로 세운다: 어그로가 켜져 있으면 7틱 사이에 쫓아와 거리 2의 쥐도 거리 1에서 맞아서, 사거리를 못 잰다.
+// dummy는 체력을 지키므로(훈련장 허수아비) 체력이 아니라 그 틱의 피해 사건으로 누가 맞았는지 본다.
+describe('talent whirling_slash_wide — Whirling Slash range 5×5 (T2)', () => {
+  const wide = (state) => ({ ...state, talents: ['whirling_slash_wide'] })
+  const still = (specs, { rage = 10 } = {}) => {
+    const state = spinWith(specs, { rage })
+    return { ...state, monsters: state.monsters.map((m) => ({ ...m, dummy: true })) }
+  }
+  // 1c를 쓰면 틱 7에 한 번 100이 들어간다. 출혈 틱(2초)은 그 뒤라 섞이지 않는다. 그 틱에 회전을 맞은 몬스터의 id 목록.
+  const spunAt7 = (state) =>
+    runTicks(castSpinOnly(state), 7).events
+      .filter((e) => e.type === 'damage' && e.ability === 'whirlingSlash')
+      .map((e) => e.target)
+
+  const ALL_25 = []
+  for (let y = 2; y <= 6; y++) for (let x = 3; x <= 7; x++) ALL_25.push([x, y])
+
+  test('T2-1: without the talent the spin reaches range 1 only — (6, 4) is hit and (7, 4) is not', () => {
+    expect(spunAt7(still([{ x: 6, y: 4 }]))).toEqual([0])
+    expect(spunAt7(still([{ x: 7, y: 4 }]))).toEqual([])
+  })
+
+  test('T2-2: with the talent all twenty-five tiles are hit, one monster per spin', () => {
+    for (const [x, y] of ALL_25) {
+      expect(spunAt7(wide(still([{ x, y }])))).toEqual([0])
+    }
+  })
+
+  test('T2-3: with the talent the tiles at range 3 are still missed', () => {
+    for (const [x, y] of [[8, 4], [2, 4], [5, 1], [5, 7], [8, 7]]) {
+      expect(spunAt7(wide(still([{ x, y }])))).toEqual([])
+    }
+  })
+
+  test('T2-4: the bleed reaches range 2 with the talent, and only range 1 without it', () => {
+    const bleeds = (state) => castSpin(state).monsters.map((m) => m.bleed !== null)
+
+    expect(bleeds(wide(still([{ x: 7, y: 4 }, { x: 8, y: 4 }])))).toEqual([true, false])
+    expect(bleeds(still([{ x: 7, y: 4 }, { x: 6, y: 4 }]))).toEqual([false, true])
+  })
+
+  test('T2-5: the range is checked again on every tick — a monster that left to range 3 wastes the tick', () => {
+    const cast = castSpinOnly(wide(still([{ x: 7, y: 4 }])))
+    const left = { ...cast, monsters: cast.monsters.map((m) => ({ ...m, x: 8 })) }
+
+    expect(runTicks(left, 7).events.filter((e) => e.type === 'damage')).toEqual([])
+  })
+
+  test('T2-6: another talent leaves the spin at range 1', () => {
+    const other = { ...still([{ x: 7, y: 4 }]), talents: ['brutal_swing_wide'] }
+
+    expect(spunAt7(other)).toEqual([])
+  })
+
+  test('T2-7: inSpinArea gives the painted tiles — (7, 4) only with the talent, (8, 4) never', () => {
+    const player = { x: 5, y: 4, facing: 'right' }
+
+    expect(inSpinArea(player, 7, 4, [])).toBe(false)
+    expect(inSpinArea(player, 7, 4, ['whirling_slash_wide'])).toBe(true)
+    expect(inSpinArea(player, 8, 4, ['whirling_slash_wide'])).toBe(false)
+  })
+
+  test('T2-8: the tooltip numbers give the size, 3 and 5 with the talent', () => {
+    expect(skillNumbers(10).whirlingSlash.size).toBe(3)
+    expect(skillNumbers(10, ['whirling_slash_wide']).whirlingSlash.size).toBe(5)
   })
 })

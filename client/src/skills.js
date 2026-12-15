@@ -92,6 +92,7 @@ export function tooltipLines(skill, attackPower, talents = []) {
     case 'whirlingSlash':
       return [
         [t('Rage {min}–{max}', { min: n.minPoints, max: n.maxPoints }), t('{time} / Rage', { time: seconds(n.tickTicks) })],
+        [t('Range'), `${n.size}×${n.size}`],
         // 포인트 하나가 채널 한 바퀴다. 오른쪽은 1~5포인트를 다 썼을 때의 회전 피해 합(적 한 명당)이다. 출혈도
         // 범위 안 모든 적에게 걸리지만(2026-12-06 J) 합에 넣지 않고 아래 두 줄에 따로 둔다 — 틱 피해가 포인트에 따라
         // 달라져서 한 숫자로 못 줄이고, 지속시간도 따로 늘기 때문이다.

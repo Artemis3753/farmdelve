@@ -227,7 +227,7 @@ function spreadNumbers(effects) {
   return effects
 }
 
-function EffectLayer({ events, monsters, nameOf, player, pickups, channel, tick, raging, bursting, rift, motionsRef, slowFromRef, stopsRef, width, heroLeft, tile }) {
+function EffectLayer({ events, monsters, nameOf, player, talents, pickups, channel, tick, raging, bursting, rift, motionsRef, slowFromRef, stopsRef, width, heroLeft, tile }) {
   const canvasRef = useRef(null)
   // 지금 도는 이펙트 목록. 그리기는 React 렌더가 아니라 requestAnimationFrame이 하므로, 바뀌어도
   // 화면을 다시 렌더할 필요가 없는 ref에 둔다.
@@ -296,7 +296,7 @@ function EffectLayer({ events, monsters, nameOf, player, pickups, channel, tick,
     const cue = spinCue(channel, tick)
     if (cue !== null && cue !== lastSpinRef.current) {
       lastSpinRef.current = cue
-      specs.push(spinEffect())
+      specs.push(spinEffect(talents))
       playSound('spin')
     }
     // 오라는 사건이 아니라 상태(버프가 도는가)를 따른다. 켜질 때 한 번 만들고, 꺼지면 멈춰서 0.3초에 걸쳐 사라진다.
@@ -344,7 +344,7 @@ function EffectLayer({ events, monsters, nameOf, player, pickups, channel, tick,
       if (spec.skip > 0) fx.update(spec.skip)
       skillsRef.current.push({ spec, fx, wait: spec.delay, sounded: false })
     }
-  }, [events, player, channel, tick, raging, bursting, rift, motionsRef, slowFromRef, stopsRef, tile])
+  }, [events, player, talents, channel, tick, raging, bursting, rift, motionsRef, slowFromRef, stopsRef, tile])
 
   // canvas 크기와 그리기 루프.
   useEffect(() => {

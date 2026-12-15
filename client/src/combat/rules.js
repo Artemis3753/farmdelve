@@ -169,7 +169,20 @@ const SWING_MAX_TARGETS = 5;
 const SPIN_TICK_INTERVAL = secondsToTicks(0.7);
 const SPIN_TICK_COEFFICIENT = 10;
 
-// Whirling Slash's bleed hits every enemy within range 1 when the channel starts.
+// How far the spin and its bleed reach. The brutal_swing_wide talent has a twin,
+// whirling_slash_wide: range 2 (5×5). Monsters all chase to range 1, so on a
+// standing player it adds almost nothing (3.95 → 4.00 of 4 in range, measured); it
+// pays off when retreating, as a chaser trails two tiles behind (1.0 → 3.0 of 4).
+// That kiting is accepted as the price, like the wide swing's (backlog, 2026-12-15).
+// The only place that looks at the talent, so the channel tick, the bleed, the
+// painted tiles and the tooltip cannot disagree.
+const WIDE_SPIN_RANGE = 2;
+
+function spinRange(talents) {
+  return talents.includes('whirling_slash_wide') ? WIDE_SPIN_RANGE : MELEE_RANGE;
+}
+
+// Whirling Slash's bleed hits every enemy within the spin range when the channel starts.
 // Duration is 4 s + 2 s per point, a multiple of the 2 s tick so ticks fit
 // exactly. Tick damage ignores armor.
 const BLEED_BASE_TICKS = secondsToTicks(4);
@@ -262,6 +275,8 @@ export function skillNumbers(attackPower, talents = []) {
       bleedIntervalTicks: BLEED_TICK_INTERVAL,
       bleedBaseTicks: BLEED_BASE_TICKS,
       bleedTicksPerPoint: BLEED_TICKS_PER_POINT,
+      // The area is a square centered on the player, like Tilling's rift.
+      size: spinRange(talents) * 2 + 1,
     },
     packedLunch: {
       minPoints: 1,
@@ -1197,6 +1212,15 @@ export function inSwingArea(player, x, y, talents = []) {
 }
 
 
+// Whether tile (x, y) is in Whirling Slash's area, a square around the player. The
+// screen paints the spin with this function, so painted and real tiles cannot
+// differ. Monsters are tested with distanceBetween directly, which also counts a
+// boss's body.
+export function inSpinArea(player, x, y, talents = []) {
+  return distanceBetween({ x, y }, player) <= spinRange(talents);
+}
+
+
 // The direction to face when using Brutal Swing. Since the player walks through
 // monsters, an arrow key cannot turn in place (it walks), so the skill turns toward
 // the target.
@@ -1286,7 +1310,7 @@ function castChannelSkill(state, skillId) {
 
 
 // Returns the monster list with a bleed applied or refreshed on every monster
-// within 1 tile (unchanged if none). No target is needed: the area test matches the
+// within the spin range (unchanged if none). No target is needed: the area test matches the
 // channel tick's (channelStep), so it is everyone the channel would hit. Range is
 // checked only at application. If a bleed is already on, pandemic: the remaining
 // time carries into the new duration up to 30%, and the next tick time is untouched
@@ -1297,7 +1321,7 @@ function applyBleed(state, points) {
   const duration = BLEED_BASE_TICKS + points * BLEED_TICKS_PER_POINT;
 
   return state.monsters.map((m) => {
-    if (distanceBetween(m, state.player) > MELEE_RANGE) return m;
+    if (distanceBetween(m, state.player) > spinRange(state.talents)) return m;
 
     const bleed = m.bleed
       ? {
@@ -1406,7 +1430,7 @@ function burstingStep(state) {
 }
 
 
-// Channel ticks: when due it hits every enemy within 1 tile at that moment (no
+// Channel ticks: when due it hits every enemy within the spin range at that moment (no
 // cap). The area is rechecked each tick, so walking out wastes that tick and coming
 // back resumes it. The channel does not block movement or auto-attack. Monster
 // attacks run first, so a player killed this tick cannot spin.
@@ -1414,7 +1438,7 @@ function channelStep(state) {
   const channel = state.channel;
   if (state.defeated || !channel || state.tick < channel.nextTickTick) return state;
 
-  const inRange = state.monsters.filter((m) => distanceBetween(m, state.player) <= MELEE_RANGE);
+  const inRange = state.monsters.filter((m) => distanceBetween(m, state.player) <= spinRange(state.talents));
   let next = state;
   for (const monster of inRange) next = damageMonster(next, monster, SPIN_TICK_COEFFICIENT * state.playerAttackPower, 'whirlingSlash');
   next = retargetIfLost(next);

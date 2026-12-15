@@ -230,6 +230,8 @@ Last updated: 2026-11-26
   Whirling Slash and Tilling both cover range 1. The tier-1 talent
   `brutal_swing_wide` widens the swing to the player's own row plus two rows
   ahead (3×3, nine tiles); the cap of five and the damage stay (2026-12-15).
+  The tier-2 talent `whirling_slash_wide` takes the spin and its bleed to range 2
+  (5×5), damage unchanged.
 - Crossbow and Watering Can ranges stay open — both are paper-only. Rough
   anchor: ranged wants something near 4-6 for "shoots from afar" to read
   at all against a melee range of 1.
@@ -898,6 +900,21 @@ rows of reach.
   it. Accepted as the talent's price; revisit in the balance pass if
   retreating chasers die too easily. The spec's "plus a damage increase" was
   left out: the playtest said the game is already too easy.
+- **`whirling_slash_wide` has the same side effect (2026-12-15).** Every monster
+  chases to range 1, so range 2 adds almost nothing to a standing player. It
+  pays off when retreating, since a chaser trails two tiles behind. Measured
+  with the real rules, four rats, 60 ticks, average number in range:
+
+  | Player | Range 1 | Range 2 |
+  |---|---|---|
+  | Standing | 3.95 | 4.00 |
+  | Retreating | 1.00 | 3.00 |
+
+  The channel does not root the player, so the talent buys spinning while
+  walking away. Accepted for both the channel and the bleed (the author's
+  choice); with the wide swing it makes kiting strong, so revisit in the
+  balance pass. Searched WoW: no talent that widens Whirlwind's radius was
+  found, only damage and target-count talents; nothing was found for Fellowship.
 
 ### Whirling Slash in code (2026-11-17)
 
