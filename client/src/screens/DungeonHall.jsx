@@ -47,7 +47,7 @@ const HALL_ART = { width: HALL_WIDTH * FRAME_SIZE, height: WALL_ABOVE + HALL_HEI
 // fromTier는 방금 물러난 문의 단수(없으면 null), error는 런을 열지 못한 이유다. openTiers는 들어갈 수 있는
 // 가장 높은 단수로, 서버가 계산해 준 값을 App이 넘긴다. attackPower는 스킬 툴팁의 피해 숫자용이다.
 // fromTraining이면 연습장에서 올라온 것이라 사다리 칸에 선다.
-function DungeonHall({ templates, openTiers, attackPower, talents, heldStacks, lastFoodId, fromTier, fromTraining, error, onStart, onTrain, onLeave }) {
+function DungeonHall({ templates, profile, onPlayerChange, openTiers, attackPower, talents, heldStacks, lastFoodId, fromTier, fromTraining, error, onStart, onTrain, onLeave }) {
   // 확인을 기다리는 단수. 문 칸에 서 있는 동안만 값이 있다.
   const [askedTier, setAskedTier] = useState(null)
   const timerRef = useRef(null)
@@ -79,7 +79,7 @@ function DungeonHall({ templates, openTiers, attackPower, talents, heldStacks, l
     if (controlsOpen) markControlsSeen()
   }, [controlsOpen])
 
-  // 특성 창(Coming soon)이 열려 있는가. 홈 기념비의 순위판처럼 받침대 옆에서 E로 열고 닫는다.
+  // 특성 창이 열려 있는가. 홈 기념비의 순위판처럼 받침대 옆에서 E로 열고 닫는다.
   const [talentsOpen, setTalentsOpen] = useState(false)
   const atStand = nearTalentStand(player.x, player.y)
   useEffect(() => {
@@ -221,7 +221,7 @@ function DungeonHall({ templates, openTiers, attackPower, talents, heldStacks, l
 
         {talentsOpen && (
           <div className="run-result-place hall-talent-place">
-            <TalentPanel onClose={() => setTalentsOpen(false)} />
+            <TalentPanel templates={templates} profile={profile} onPlayerChange={onPlayerChange} onClose={() => setTalentsOpen(false)} />
           </div>
         )}
 

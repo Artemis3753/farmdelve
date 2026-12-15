@@ -254,6 +254,8 @@ function App() {
       return (
         <DungeonHall
           templates={templates}
+          profile={player}
+          onPlayerChange={setPlayer}
           openTiers={player.openTiers}
           attackPower={gearStats(player, templates).attackPower}
           talents={talentKeys(player, templates)}

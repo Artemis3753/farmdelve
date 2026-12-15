@@ -2088,6 +2088,14 @@ Stepping on the dungeon's door used to open the run at once, so the clock was al
   (2, 2, 3, 3, 3) and "Coming soon". The slots are empty because the thirteen talents have no names
   yet, and talent points are not shown because nothing can spend them. A button in the shelter was
   built first and dropped the same day for this.
+- **The lectern sells the five talents (2026-12-16).** *(Replaces the placeholder above.)* One row
+  per tier: `Tier n`, the talent name, the same short number its skill tooltip shows (`3×3`,
+  `5×5`, `Refund 2`, `In rift +1`, `Crit`), then the price and a Buy button. A row is owned, locked
+  (`Clear tier n`), short of gold (price in red) or buyable, judged in `talentRows.js` in the same
+  order the server checks (owned, tier, gold). One click buys, with no confirmation: each tier has
+  one talent, so there is no wrong pick, and a bought talent stays. The screen's block is only
+  a hint; the server checks again. The names (Wide Swing, Wide Spin, Slam Refund, Rift Fury, Sure
+  Crit) are the assistant's first draft for the author to change.
 
 ### Training room (2026-12-05)
 

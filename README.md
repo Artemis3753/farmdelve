@@ -354,9 +354,9 @@ The finish line is fixed in the Definition of Done at the end of
 - 🎨 A pixel UI kit across every screen, and icons that match the pack
 - 🧪 A playtest of the public URL
 
-Deliberately not planned: the talent tree (the lectern beside the tier doors
-only says "Coming soon") and the Crossbow and Watering Can specializations —
-all designed, none built.
+Deliberately not planned: the full thirteen-talent tree and the Crossbow and
+Watering Can specializations — all designed, none built. The lectern beside the
+tier doors sells five talents, one per tier, bought once with gold.
 
 ## 🤖 Working with Claude Code
 

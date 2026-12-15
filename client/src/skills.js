@@ -68,6 +68,30 @@ const seconds = (ticks) => t('{n}s', { n: ticks / TICKS_PER_SECOND })
 const points = (rage) => `${rage / RAGE_PER_POINT}`
 const percent = (multiplier) => `${Math.round((multiplier - 1) * 100)}%`
 
+// 특성 창의 효과 칸 글자(2026-12-16). 툴팁이 같은 특성에서 보여 주는 칸과 같은 숫자를 규칙서에서 읽어 와서,
+// 두 곳의 표기가 어긋나지 않는다. 아는 특성이 아니면 빈 글자라서, 표에 먼저 들어온 특성도 줄은 선다.
+export function talentEffectText(effectKey) {
+  const own = [effectKey]
+  switch (effectKey) {
+    case 'brutal_swing_wide': {
+      const n = skillNumbers(0, own).brutalSwing
+      return `${n.width}×${n.depth}`
+    }
+    case 'whirling_slash_wide': {
+      const n = skillNumbers(0, own).whirlingSlash
+      return `${n.size}×${n.size}`
+    }
+    case 'overhead_slam_refund':
+      return t('Refund {n}', { n: points(skillNumbers(0, own).overheadSlam.refund) })
+    case 'tilling_double_rage':
+      return t('In rift +{n}', { n: points(skillNumbers(0, own).brutalSwing.riftRageGain) })
+    case 'spender_always_crit':
+      return t('Crit')
+    default:
+      return ''
+  }
+}
+
 // 스킬 툴팁의 줄들(이름 줄은 빼고). 줄 하나는 칸 1~2개의 배열이고, 칸이 둘이면 왼쪽·오른쪽 끝에 붙는다(WoW
 // 툴팁의 "자원 | 쿨" 줄 모양). 위 줄에 자원·쿨·지속을, 아래 줄에 효과 숫자를 둔다. 문장은 쓰지 않는다 —
 // 규칙 설명은 docs/design-backlog.md에 있다. 숫자는 모두 규칙서의 skillNumbers에서 읽는다. 피해가 공격력 × 계수라

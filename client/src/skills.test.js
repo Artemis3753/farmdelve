@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bleedRatio, tooltipLines } from './skills.js'
+import { bleedRatio, talentEffectText, tooltipLines } from './skills.js'
 import { TICKS_PER_SECOND } from './combat/rules.js'
 
 // 출혈 줄의 길이는 5c 출혈(14초)을 꽉 찬 줄로 잡는다.
@@ -58,5 +58,19 @@ describe('tooltipLines', () => {
     expect(withTalent[5]).toHaveLength(2)
     expect(withTalent[4]).toHaveLength(1)
     expect(both[5]).toHaveLength(3)
+  })
+})
+
+describe('talentEffectText', () => {
+  it('TE1: each talent shows the same short number its tooltip cell shows', () => {
+    expect(talentEffectText('brutal_swing_wide')).toBe('3×3')
+    expect(talentEffectText('whirling_slash_wide')).toBe('5×5')
+    expect(talentEffectText('overhead_slam_refund')).toBe('Refund 2')
+    expect(talentEffectText('tilling_double_rage')).toBe('In rift +1')
+    expect(talentEffectText('spender_always_crit')).toBe('Crit')
+  })
+
+  it('TE2: an unknown effect key gives an empty text, so a talent added to the table before the screen knows it still lists', () => {
+    expect(talentEffectText('not_a_talent')).toBe('')
   })
 })

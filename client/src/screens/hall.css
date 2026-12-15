@@ -120,11 +120,11 @@
   z-index: 2;
 }
 
-/* 특성 창(Coming soon)의 다섯 단. 단 이름 열의 폭은 가장 긴 이름에 맞춘다. 줄(li)을 display: contents로 풀어야
-   다섯 줄이 같은 두 열을 나눠 써서 칸들이 세로로 줄을 맞춘다. */
+/* 특성 창의 다섯 단. 열은 단 / 이름 / 효과 / 가격·상태 / 구매 버튼이다. 줄(li)을 display: contents로 풀어야
+   다섯 줄이 같은 열을 나눠 써서 칸들이 세로로 줄을 맞춘다. */
 .talent-tiers {
   display: grid;
-  grid-template-columns: max-content auto;
+  grid-template-columns: repeat(5, max-content);
   align-items: center;
   gap: 12px 24px;
   margin: 0;
@@ -135,25 +135,15 @@
 
 .talent-tier { display: contents; }
 
-.talent-cells {
-  display: flex;
-  gap: 12px;
-}
-
-/* 잠긴 특성 칸. 던전 스킬창 칸과 같은 크기·색이다. */
-.talent-cell {
-  width: 48px;
-  height: 48px;
-  background: #26201c;
-  outline: 1px solid #000;
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.08);
-}
-
-.talent-soon {
+.talent-gold {
   margin: 0;
   font-size: 24px;
-  color: #bfb0bf;
+  color: #ffd24a;
 }
+
+.talent-owned { color: #7ddc7a; }
+
+.talent-locked { color: #bfb0bf; }
 
 /* 단수 방의 아래 띠. 던전 띠(.hud)를 그대로 쓰되 스킬 칸만 가운데에 둔다. 40px은 던전 띠 가운데 기둥에서
    스킬 줄 위에 놓이는 분노 칸(12 + 테두리 2) + 간격(3) + 체력 막대(20) + 간격(3)이라, 두 화면에서 칸이 같은
