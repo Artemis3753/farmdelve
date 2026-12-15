@@ -3,6 +3,14 @@
 import { describe, it, expect } from 'vitest';
 import { getTemplates } from '../services/templates.js';
 
+describe('getTemplates upgrades', () => {
+  it('UG2: success rates fall from 90 to 75 over the first four steps, then 70 and 40', async () => {
+    const { upgrades } = await getTemplates();
+
+    expect(upgrades.map((u) => u.successRate)).toEqual([90, 85, 80, 75, 70, 70, 70, 70, 40, 40]);
+  });
+});
+
 describe('getTemplates tiers', () => {
   it('TT1: ten tiers in order, and tier 1 is 300 seconds for 100 gold and 5 Seed Crests', async () => {
     const { tiers, stacks } = await getTemplates();

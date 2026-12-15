@@ -231,6 +231,15 @@ column. It prints `UPDATE 10`; running it again prints `UPDATE 0`:
 docker compose exec -T db psql -v ON_ERROR_STOP=1 -U farmdelve -d farmdelve < server/db/update-upgrade-gold-2026-12.sql
 ```
 
+The upgrade odds change (2026-12-15) ships as one file and no code depends on
+it. It lowers the +1 to +4 rates and replaces `create_player()` with the
+smaller starting grant. It prints `UPDATE 4` and `CREATE FUNCTION`; running it
+again prints `UPDATE 0`:
+
+```bash
+docker compose exec -T db psql -v ON_ERROR_STOP=1 -U farmdelve -d farmdelve < server/db/update-upgrade-odds-2026-12.sql
+```
+
 ## Taking it down
 
 Not run yet. In this order:

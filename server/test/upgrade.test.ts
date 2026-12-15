@@ -104,6 +104,14 @@ describe('attemptUpgrade', () => {
     // 시드 플레이어는 골드가 0이라 그대로면 모든 강화가 거부된다. 넉넉히 넣고 끝나면 되돌린다.
     goldSnapshot = await readGold();
     await setGold(1000);
+
+    // 시작 지급량은 밸런스라 바뀐다. 강화 테스트가 거기에 기대지 않게 문장(1~3번)과 정제 재료(4번)를 직접 넣는다.
+    await pool.query(
+      `INSERT INTO player_stack (player_id, stack_template_id, amount)
+       VALUES ($1, 1, 20), ($1, 2, 20), ($1, 3, 20), ($1, 4, 40)
+       ON CONFLICT (player_id, stack_template_id) DO UPDATE SET amount = EXCLUDED.amount`,
+      [playerId],
+    );
   });
 
   // 테스트가 실패해도 실행된다. 이 테스트가 만든 것은 이 테스트가 치운다.
@@ -198,6 +206,23 @@ describe('attemptUpgrade', () => {
     // 골드도 재료와 같이 사라진다. +5의 비용은 40이다.
     expect(await readGold()).toBe(960);
     expect(result.gold).toBe(960);
+  });
+
+  it('UG1: fails the first step on a roll of 91, spending the materials', async () => {
+    // +0 → +1은 90%다. 난수 0.91은 90 이상이라 실패해야 한다.
+    const gearId = await createGear(0);
+    vi.spyOn(Math, 'random').mockReturnValue(0.91);
+    const stacksBefore = await readStacks();
+
+    const result = await attemptUpgrade(playerId, gearId);
+
+    expect(result.upgraded).toBe(false);
+    expect(await readUpgradeLevel(gearId)).toBe(0);
+    expect(await readStacks()).toEqual(
+      stacksBefore.map((stack) =>
+        [1, 4].includes(stack.stack_template_id) ? { ...stack, amount: stack.amount - 1 } : stack,
+      ),
+    );
   });
 
   it('charges the gold cost of the target level and returns the new balance', async () => {

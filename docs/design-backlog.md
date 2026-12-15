@@ -109,8 +109,10 @@ Last updated: 2026-11-26
     abandoned. The client applies the bonus, since it already runs the combat.
   - The training room and the skill tooltips ignore food.
   - The two potions under Consumables are still not built.
-- New guests still get 40 Refined Ironroot (kept 2026-12-05): without it a
-  playtester would wait an hour for Ironroot before upgrading again.
+- New guests get 10 Refined Ironroot and 5 Seed Crests (2026-12-15, down from
+  40 and 20 of each crest). The old grant let a new player upgrade without
+  entering the dungeon; some Ironroot stays so the first upgrade does not wait
+  on the farm.
 
 ### Gear upgrading (2026-08-26, specified)
 
@@ -122,7 +124,7 @@ Last updated: 2026-11-26
 
   | Upgrade | Crest | Crests needed | Refined material | Success |
   |---|---|---|---|---|
-  | +1 → +4 | Seed Crest (T1) | 1, 2, 3, 4 | 1 each | 100% |
+  | +1 → +4 | Seed Crest (T1) | 1, 2, 3, 4 | 1 each | 90, 85, 80, 75% |
   | +5 → +8 | Sprout Crest (T2) | 1, 2, 3, 4 | 1 each | 70% |
   | +9 → +10 | Harvest Crest (T3) | 1, 2 | 1 each | 40% |
 
@@ -175,8 +177,8 @@ Last updated: 2026-11-26
 - Stats: `base_stat × (1 + 0.1 × upgrade_level)` — +10 doubles the base.
   Combat uses it since 2026-12-03; see "Gear in combat" under Stats.
 - Server-authoritative.
-- **Expected cost to +10**, failure rates included: 10 T1 crests, ~14.3 T2,
-  ~7.5 T3, and ~14.7 refined materials — roughly **74 Ironroot**. The knob
+- **Expected cost to +10**, failure rates included: ~12.5 T1 crests, ~14.3 T2,
+  ~7.5 T3, and ~15.6 refined materials — roughly **78 Ironroot**. The knob
   to turn when balancing is the 5-Ironroot recipe ratio, not the per-level
   material count.
 - **Implementation note: a failed upgrade is not a rollback.** The material
@@ -2701,6 +2703,21 @@ Playtest feedback: standing still to refill health was dull.
   over the 22 regular monsters is about 11 s of resting per run. The healing potion is still
   unbuilt; at one per 180 s it would not remove the waiting.
 - The 6% is a first value and has not been balanced by play.
+
+### Playtest 1 (2026-12-15)
+
+The first outside playtest, one player ("Tester 1"). Seven reports and what was
+decided. A row says "planned" until it ships.
+
+| Report | Decision |
+|---|---|
+| Upgrading is too fast when it starts at 100% | +1 to +4 now 90 / 85 / 80 / 75%; the starting grant cut to 5 Seed Crests and 10 Refined Ironroot |
+| Waiting to refill health is dull; recover by chance instead | Planned: regular monsters sometimes leave a healing pickup. This reverses the 2026-12-10 rejection under Packed Lunch |
+| Cooking needs more dishes, mixed ingredients and several stats | Planned: three two-ingredient dishes |
+| Gear should be discardable and have more variety | Planned: discard from the bag. Variety waits, since it needs drops first |
+| More ways to spend gold, such as a shop | Planned: talents are bought with gold. Shops stay deferred |
+| Talents that strengthen skills, such as a wider 4th skill | Planned: one talent per tier |
+| Mounted characters | Not planned: new art with nothing behind it |
 
 ---
 
