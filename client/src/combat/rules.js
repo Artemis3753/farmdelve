@@ -413,8 +413,9 @@ const VOLLEY_WINDUP_TICKS = secondsToTicks(0.5);
 const VOLLEY_SHOT_TICKS = secondsToTicks(0.3);
 const VOLLEY_DAMAGE = 25;
 
-// Root Drain, the boss's cast from tier 3: it heals every second, and a channel
-// that runs out makes every boss hit stronger for the rest of the fight. The 20 s
+// Root Drain, the boss's cast from tier 3: every second it heals and every boss
+// hit gets stronger for the rest of the fight, so a late interrupt still costs
+// the stacks already gained. Four ticks of 6% keep a missed cast near +25%. The 20 s
 // beat is longer than Cork It's cooldown, so every cast can be stopped, and the
 // first leaves time for a Cork It spent on the last pack to come back.
 const DRAIN_MIN_TIER = 3;
@@ -423,8 +424,8 @@ const DRAIN_INTERVAL_TICKS = secondsToTicks(20);
 export const DRAIN_DURATION_TICKS = secondsToTicks(4);
 const DRAIN_HEAL_TICKS = secondsToTicks(1);
 const DRAIN_HEAL_RATIO = 0.03;
-export const EMPOWER_PER_STACK = 0.25;
-const EMPOWER_MAX_STACKS = 4;
+export const EMPOWER_PER_STACK = 0.06;
+export const EMPOWER_MAX_STACKS = 16;
 
 // Cork It, the interrupt. WoW's Pummel is 15 s; 10 s here so it can stop every
 // other volley and every drain.
@@ -1073,15 +1074,16 @@ function drainStep(state) {
 
   const hp = Math.min(boss.maxHp, boss.hp + Math.round(boss.maxHp * DRAIN_HEAL_RATIO));
   const healed = record(state, { type: 'drain', source: boss.id, amount: hp - boss.hp });
-  if (state.tick < boss.drain.endTick) {
-    return changeMonster(healed, boss.id, { hp, drain: { ...boss.drain, nextHealTick: state.tick + DRAIN_HEAL_TICKS } });
-  }
-
   const empower = Math.min(EMPOWER_MAX_STACKS, boss.empower + 1);
-  return changeMonster(record(healed, { type: 'empower', source: boss.id, stacks: empower }), boss.id, {
+  // first marks the cast's first tick, so the screen warns once per cast.
+  const first = state.tick === boss.drain.startTick + DRAIN_HEAL_TICKS;
+  const drain = state.tick < boss.drain.endTick
+    ? { ...boss.drain, nextHealTick: state.tick + DRAIN_HEAL_TICKS }
+    : null;
+  return changeMonster(record(healed, { type: 'empower', source: boss.id, stacks: empower, first }), boss.id, {
     hp,
     empower,
-    drain: null,
+    drain,
   });
 }
 
@@ -1304,7 +1306,7 @@ function spawnBoss(state, spot) {
       roots: null,
       ...(state.boss.hasRoots ? { nextRootsTick: state.tick + ROOTS_FIRST_TICKS } : {}),
       // drain is null or { startTick, nextHealTick, endTick }; empower counts the
-      // channels that ran out. Like Roots, tiers without it have no nextDrainTick.
+      // ticks it got off. Like Roots, tiers without it have no nextDrainTick.
       drain: null,
       empower: 0,
       ...(state.boss.hasDrain ? { nextDrainTick: state.tick + DRAIN_FIRST_TICKS } : {}),

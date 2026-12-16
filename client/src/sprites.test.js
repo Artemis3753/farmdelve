@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, test } from 'vitest'
 import {
-  bodyOffset, bossPose, bossSource, directionToward, idleRow, pickupSource, pickupShown, lungeOffset, monsterFacing, spinDirection, walkSource,
+  bodyOffset, bossPose, bossSource, directionToward, empowerAuraIntensity, empowerTintAlpha, idleRow, pickupSource, pickupShown, lungeOffset, monsterFacing, spinDirection, walkSource,
   BOSS_FRAME_SIZE, BOSS_POSES, HERO_FRAME_HEIGHT, IDLE_STEPS, MONSTER_SHEETS,
 } from './sprites.js'
 
@@ -243,5 +243,21 @@ describe('pickupShown — the sprout waits for the light', () => {
     expect(pickupShown(pickup, 12)).toBe(false)
     expect(pickupShown(pickup, 13)).toBe(true)
     expect(pickupShown(pickup, 15)).toBe(true)
+  })
+})
+
+describe('empowerTintAlpha — the boss grows redder with each drain', () => {
+  test('EP1: no stack, no red', () => {
+    expect(empowerTintAlpha(0)).toBe(0)
+  })
+
+  test('EP2: the red deepens every four stacks, never solid', () => {
+    expect([1, 4, 5, 8, 9, 12, 13, 16].map(empowerTintAlpha)).toEqual([0.2, 0.2, 0.35, 0.35, 0.5, 0.5, 0.65, 0.65])
+  })
+})
+
+describe('empowerAuraIntensity — the aura swells with the tint', () => {
+  test('EP4: none without a stack, then a quarter more every four stacks', () => {
+    expect([0, 1, 4, 5, 9, 13, 16].map(empowerAuraIntensity)).toEqual([0, 0.25, 0.25, 0.5, 0.75, 1, 1])
   })
 })

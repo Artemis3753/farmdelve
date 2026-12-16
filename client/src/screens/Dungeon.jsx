@@ -238,7 +238,7 @@ function DungeonRun({ templates, run, tier, stats, talents, foodId, heldStacks, 
       const initial = training
         ? createTrainingState(stats, seed, talents)
         : createInitialState(t.monsters, t.packs, !waits, tier.tier, stats, seed, talents)
-      return { ...initial, meter: EMPTY_METER, recentCasts: [] }
+      return { ...initial, meter: EMPTY_METER, recentCasts: [], stoppedCasts: [] }
     },
   )
 
@@ -540,6 +540,8 @@ function DungeonRun({ templates, run, tier, stats, talents, foodId, heldStacks, 
 
   // 나와 있는 보스. 나오기 전이거나 죽었으면 undefined다.
   const boss = state.monsters.find((m) => m.reach)
+  // 방금 시전이 끊긴 몬스터들.
+  const stoppedIds = new Set(state.stoppedCasts.map((s) => s.target))
   // 돌진 예고가 얼마나 찼는가(0~1). 진해질수록 곧 나간다.
   const chargeRatio = boss?.charge ? 1 - (boss.charge.releaseTick - state.tick) / CHARGE_WINDUP_TICKS : 0
   // 뿌리 폭발 예고도 같은 모양이다(0~1). 돌진과 같은 --charge 값을 쓰는 이유: 칸은 하나의 CSS 변수로 칠하고, 두 예고는
@@ -695,6 +697,7 @@ function DungeonRun({ templates, run, tier, stats, talents, foodId, heldStacks, 
               monsters={monsters}
               templateOf={templateOf}
               targetId={state.targetId}
+              stoppedIds={stoppedIds}
               tick={state.tick}
               withPlayer={isPlayer}
               scale={scale}
@@ -789,7 +792,7 @@ function DungeonRun({ templates, run, tier, stats, talents, foodId, heldStacks, 
               ratio={boss.hp / boss.maxHp}
               left={
                 boss.empower > 0
-                  ? `${t(nameOf(boss))}  ${t('ATK +{n}%', { n: boss.empower * EMPOWER_PER_STACK * 100 })}`
+                  ? `${t(nameOf(boss))}  ${t('ATK +{n}%', { n: Math.round(boss.empower * EMPOWER_PER_STACK * 100) })}`
                   : t(nameOf(boss))
               }
               right={percent(boss.hp / boss.maxHp)}
@@ -801,6 +804,10 @@ function DungeonRun({ templates, run, tier, stats, talents, foodId, heldStacks, 
                 ratio={(boss.drain.endTick - state.tick) / DRAIN_DURATION_TICKS}
                 left={t('Root Drain')}
               />
+            )}
+            {/* 끊긴 시전 막대는 초록으로 가득 채워 잠깐 남긴다. */}
+            {!boss.drain && stoppedIds.has(boss.id) && (
+              <HudBar className="hud-bar-cast hud-bar-stopped" ratio={1} left={t('Interrupted!')} />
             )}
           </section>
         )}

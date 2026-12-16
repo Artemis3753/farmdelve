@@ -2891,8 +2891,11 @@ interrupt (the author's decisions; the numbers are first values, not balanced by
 ### Root Drain and less resting (2026-12-16)
 
 - **Root Drain (tier 3+):** the boss channels for 4 s, first 13 s after it appears and then every
-  20 s. It heals 3% of its health each second. A channel that runs out adds a stack: every boss hit
-  deals 25% more, four stacks at most. Cork It stops both.
+  20 s. Each second it heals 3% of its health and adds a stack: every boss hit deals 6% more,
+  sixteen stacks at most. Cork It stops the channel; stacks already gained stay, so a late interrupt
+  still costs something. A full cast is worth about what one stack was before the per-tick change.
+- **The stacks show on the body:** a red tint and a crimson aura that both grow every four stacks, so
+  the danger reads without looking at the number.
 - **The patterns take turns.** The boss stands still while draining. The charge and Roots wait for it,
   it waits for their warnings, and Roots also waits for a charge warning.
 - **The beat is longer than Cork It's cooldown,** so every drain can be stopped.

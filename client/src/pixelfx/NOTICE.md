@@ -13,4 +13,4 @@ https://github.com/rehan-remade/hollow-crown, Copyright (c) 2026 rehan-remade, M
 **FarmDelve.** Copied from https://github.com/patch-gg/pixelfx at 5294518 (0.3.1). Only the files FarmDelve
 uses are here. Changes are marked `FarmDelve` in the code: `core/index.js` and `core/fx.js` leave out the stock
 character, `core/painter.js` and `core/fx.js` add a scale, `sword-slash` and `spin-slash` are redrawn to
-match the tiles they hit, and `status/rage` leaves out the parts that redraw the character. `pickups/collect-burst` is copied as is (only its import paths changed), and `spawn/sprout-gather` is written for FarmDelve. Hollow Crown's `act.js` and the gallery's font, named above, are not copied.
+match the tiles they hit, and `status/rage` leaves out the parts that redraw the character. `pickups/collect-burst` is copied as is (only its import paths changed), and `spawn/sprout-gather` and `status/fury-aura` are written for FarmDelve. Hollow Crown's `act.js` and the gallery's font, named above, are not copied.

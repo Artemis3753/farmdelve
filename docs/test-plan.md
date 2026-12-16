@@ -1094,16 +1094,37 @@ at tick 130.
 | RD1 | only tier 3 and above drains |
 | RD2 | the first cast comes 13 s after the boss appears, lasts 4 s and repeats every 20 s |
 | RD3 | it heals 3% of its health each second, up to the maximum |
-| RD4 | a channel that runs out adds a stack, four at most |
-| RD5 | Cork It beside the body stops the heal and the stack, and the beat stays; a tile farther it misses |
-| RD6 | each stack adds 25% to every hit of the boss |
+| RD4 | each second of the channel adds a stack, sixteen at most, the first one marked |
+| RD5 | Cork It beside the body stops the heal, keeps the stacks already gained and the beat stays; a tile farther it misses |
+| RD6 | each stack adds 6% to every hit of the boss |
 | RD7 | while draining it neither walks nor swings |
 | RD8, RD8b | the charge and Roots wait for the channel, and do not then warn together |
 | RD9 | the channel waits for a charge or Roots warning to land |
-| SD1, SV3 | a drain bursts on the boss and warns like a volley; a missed one growls |
+| SD1, SV3 | a drain bursts on the boss and warns like a volley; its first tick growls |
 
 Eighteen rule mutations of the volley's beat, the drain, the boss patterns' turns, the rest rate and
 the cooldown were each caught.
+
+### AH. Interrupt feedback and the boss's stacks — `meteredReducer`, screen helpers (2026-12-16)
+
+| Case | Checks |
+| --- | --- |
+| IF1 | a stopped volley marks that monster, once |
+| IF2 | a stopped drain marks the boss |
+| IF3 | Cork It with nothing casting marks nothing |
+| IF4 | a cast that runs out marks nothing |
+| IF5 | the mark lasts one second |
+| EP1 | with no stack the boss is not tinted |
+| EP2 | the tint deepens every four stacks, never solid |
+| EP3 | the first stack of a cast puts the enrage mark above the boss's head, later ones do not |
+| EP4 | the aura's strength is zero with no stack and rises every four stacks |
+
+Eleven mutations of the mark's event, target and lifetime, the tint levels and the mark's place, nine of
+the per-tick stack rule and three of the aura's strength were each caught. The green bars, the text,
+the tint, the aura and the mark were looked at in headless Chrome against a mock API, including the
+boss on the top row, where the mark was cut off until the effect canvas was given more room. The aura's
+drawing and its place behind the bodies have no automated test. Not checked: the real server, the
+aura's frame time in the browser, and other window sizes.
 
 ## Mutation check
 

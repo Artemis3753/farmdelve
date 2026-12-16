@@ -4113,7 +4113,7 @@ describe('combatReducer — Cork It (seam CI)', () => {
 })
 
 // 보스의 뿌리 흡수 (2026-12-16 J). 3단부터, 등장 13초 뒤 첫 시전, 20초마다 4초 채널. 1초마다 최대 체력의 3%를
-// 회복하고, 끝까지 가면 보스 피해가 25%씩 쌓인다(최대 4). 시각은 보스가 등장한 틱을 0으로 센다.
+// 회복하면서 보스 피해가 6%씩 쌓인다(최대 16). 끊어도 쌓인 것은 남는다. 시각은 보스가 등장한 틱을 0으로 센다.
 //
 // 3단 보스: 체력 2400 × 1.08² = 2799, 한 번 회복 2799 × 3% = 84, 평타 20 × 1.08² = 23, 돌진 300 × 1.08² = 350.
 function drainBossAt(player, { tier = 3, overrides = {} } = {}) {
@@ -4157,22 +4157,28 @@ describe('combatReducer — the boss drains (seam RD)', () => {
     expect(runTicks(drainBossAt(beside, { overrides: { hp: 2790 } }), 140).monsters[0].hp).toBe(2799)
   })
 
-  test('RD4: a channel that runs out adds a stack, four at most', () => {
+  test('RD4: each second of the channel adds a stack, sixteen at most', () => {
     const state = drainBossAt(beside)
 
-    expect(runTicks(state, 169).monsters[0].empower).toBe(0)
-    expect(runTicks(state, 170).monsters[0].empower).toBe(1)
-    expect(runTicks(state, 370).monsters[0].empower).toBe(2)
-    expect(runTicks(state, 170).events.filter((e) => e.type === 'empower')).toMatchObject([{ source: 1, stacks: 1 }])
-    expect(runTicks(drainBossAt(beside, { overrides: { empower: 4 } }), 170).monsters[0].empower).toBe(4)
+    expect(runTicks(state, 139).monsters[0].empower).toBe(0)
+    expect(runTicks(state, 140).monsters[0].empower).toBe(1)
+    expect(runTicks(state, 170).monsters[0].empower).toBe(4)
+    expect(runTicks(state, 370).monsters[0].empower).toBe(8)
+    // 첫 틱만 first다. 화면이 시전마다 느낌표와 소리를 한 번만 내는 데 쓴다.
+    expect(eventsOver(state, 170, 'empower')).toMatchObject(
+      [1, 2, 3, 4].map((stacks) => ({ source: 1, stacks, first: stacks === 1 })),
+    )
+    expect(runTicks(drainBossAt(beside, { overrides: { empower: 15 } }), 170).monsters[0].empower).toBe(16)
   })
 
-  test('RD5: Cork It beside the body stops the heal and the stack, and the beat stays', () => {
+  test('RD5: Cork It beside the body stops the heal and keeps the stacks already gained', () => {
     const stopped = corkIt(runTicks(drainBossAt(beside), 145))
 
     expect(stopped.monsters[0].drain).toBeNull()
     expect(stopped.events.filter((e) => e.type === 'interrupt')).toMatchObject([{ target: 1 }])
-    expect(runTicks(stopped, 100).monsters[0]).toMatchObject({ hp: 1084, empower: 0 })
+    expect(runTicks(stopped, 100).monsters[0]).toMatchObject({ hp: 1084, empower: 1 })
+    // 첫 틱 전에 끊으면 하나도 안 쌓인다.
+    expect(runTicks(corkIt(runTicks(drainBossAt(beside), 135)), 100).monsters[0]).toMatchObject({ hp: 1000, empower: 0 })
     expect(eventsOver(stopped, 200, 'cast', 'drain').map((e) => e.tick)).toEqual([330])
 
     // 시전이 시작된 뒤에 한 칸 물러선다. 처음부터 떨어져 서면 보스가 걸어와 붙는다.
@@ -4180,12 +4186,12 @@ describe('combatReducer — the boss drains (seam RD)', () => {
     expect(tooFar.monsters[0].drain).not.toBeNull()
   })
 
-  test('RD6: each stack adds 25% to every hit of the boss', () => {
-    const swing = drainBossAt(beside, { overrides: { empower: 2, nextAttackTick: 0, nextDrainTick: 100000 } })
-    expect(eventsOver(swing, 1, 'damage', 'autoAttack').map((e) => e.amount)).toEqual([35])
+  test('RD6: each stack adds 6% to every hit of the boss', () => {
+    const swing = drainBossAt(beside, { overrides: { empower: 10, nextAttackTick: 0, nextDrainTick: 100000 } })
+    expect(eventsOver(swing, 1, 'damage', 'autoAttack').map((e) => e.amount)).toEqual([37])
 
-    const charge = drainBossAt(beside, { overrides: { empower: 1, nextChargeTick: 1, nextDrainTick: 100000 } })
-    expect(eventsOver(charge, 21, 'damage', 'charge').map((e) => e.amount)).toEqual([438])
+    const charge = drainBossAt(beside, { overrides: { empower: 5, nextChargeTick: 1, nextDrainTick: 100000 } })
+    expect(eventsOver(charge, 21, 'damage', 'charge').map((e) => e.amount)).toEqual([455])
   })
 
   test('RD7: while draining it neither walks nor swings', () => {

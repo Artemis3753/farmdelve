@@ -33,7 +33,7 @@ const HIT_SOUNDS = {
 function soundFor(event) {
   if (event.type === 'cast') return CAST_SOUNDS[event.ability]
   // 흡수가 끝까지 가서 보스가 세진 것도 분노와 같은 소리다.
-  if (event.type === 'enrage' || event.type === 'empower') return 'enrage'
+  if (event.type === 'enrage' || (event.type === 'empower' && event.first)) return 'enrage'
   // Cork It은 끊었을 때만 소리가 난다. 헛누른 것은 조용해서 성공이 귀로 갈린다.
   if (event.type === 'interrupt') return 'cork'
   // 도시락의 회복 사건은 cast에서 이미 소리가 났으므로 바닥 회복템만 낸다. 돋을 때와 주울 때 소리가 다르다(J 결정 2026-12-15).

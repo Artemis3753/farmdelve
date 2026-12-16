@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest'
 import { createInitialState } from './combat/rules.js'
-import { RECENT_CASTS_MAX, addToRecentCasts } from './casts.js'
+import { RECENT_CASTS_MAX, STOPPED_CAST_TICKS, addToRecentCasts } from './casts.js'
 import { EMPTY_METER, meteredReducer } from './meter.js'
 import { createTrainingState } from './training.js'
 
@@ -98,5 +98,46 @@ describe('cast tracker (CT)', () => {
     const used = press({ ...base, recentCasts: [{ seq: 0, ability: 'furiousThrust' }] }, 'brutalSwing')
     expect(abilities(used)).toEqual(['furiousThrust', 'brutalSwing'])
     expect(abilities(meteredReducer(used, { type: 'reset' }))).toEqual([])
+  })
+})
+
+// 케이스는 docs/test-plan.md의 IF1~IF5다. 리듀서를 거치는 이유는 트래커와 같다.
+const VOLLEY = { startTick: 0, nextShotTick: 5, endTick: 30 }
+const casting = (extra) => {
+  const base = fighting()
+  return { ...base, stoppedCasts: [], monsters: base.monsters.map((m) => ({ ...m, ...extra })) }
+}
+const spitter = () => casting({ ranged: true, volley: VOLLEY, nextVolleyTick: 1000, volleyDamage: 25 })
+const stopped = (state) => state.stoppedCasts.map((s) => s.target)
+const ticks = (state, count) => Array.from({ length: count }).reduce(tick, state)
+
+describe('interrupt feedback (IF)', () => {
+  test('IF1: stopping a volley marks that monster', () => {
+    const state = press(spitter(), 'corkIt')
+    expect(stopped(state)).toEqual([0])
+    // 같은 틱의 다른 액션이 같은 사건을 다시 읽어도 늘지 않는다.
+    expect(stopped(meteredReducer(state, { type: 'moveStart', direction: 'up' }))).toEqual([0])
+  })
+
+  test('IF2: stopping the boss drain marks the boss', () => {
+    const drain = { startTick: 0, nextHealTick: 10, endTick: 40 }
+    expect(stopped(press(casting({ drain, nextDrainTick: 1000, empower: 0 }), 'corkIt'))).toEqual([0])
+  })
+
+  test('IF3: Cork It with nothing casting marks nothing', () => {
+    expect(stopped(press(casting({}), 'corkIt'))).toEqual([])
+  })
+
+  test('IF4: a cast that runs out marks nothing', () => {
+    const state = ticks(spitter(), VOLLEY.endTick)
+    expect(state.monsters[0].volley).toBeNull()
+    expect(stopped(state)).toEqual([])
+  })
+
+  test('IF5: the mark lasts one second', () => {
+    expect(STOPPED_CAST_TICKS).toBe(10)
+    const state = ticks(press(spitter(), 'corkIt'), STOPPED_CAST_TICKS - 1)
+    expect(stopped(state)).toEqual([0])
+    expect(stopped(tick(state))).toEqual([])
   })
 })
