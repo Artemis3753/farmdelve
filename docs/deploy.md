@@ -263,6 +263,14 @@ tables exist and `INSERT 0 0`:
 docker compose exec -T db psql -v ON_ERROR_STOP=1 -U farmdelve -d farmdelve < server/db/update-talent-2026-12.sql
 ```
 
+The bigger packs (2026-12-16) change counts only, so the order against the
+deploy does not matter. It prints `UPDATE 7`; running it again prints
+`UPDATE 0`:
+
+```bash
+docker compose exec -T db psql -v ON_ERROR_STOP=1 -U farmdelve -d farmdelve < server/db/update-packs-2026-12.sql
+```
+
 ## Taking it down
 
 Not run yet. In this order:

@@ -1043,6 +1043,16 @@ sounds were not listened to.
 The smaller, same-tile pickup (2026-12-16): PK7, PK8, PK9, PK11, PK12 and PK15 were seen to fail
 under the old rule. Putting the range back to 1 or the heal back to 20% is caught.
 
+### Bigger packs — `getTemplates` (2026-12-16)
+
+| # | Case | Why |
+|---|---|---|
+| PA1 | Eight packs of four, 32 monsters, pack 3 with two Threshers | The seed is the only place the counts live for a new database |
+
+PA1 was seen to fail on the old seed. The update file for a running database has no automated test;
+it was run twice on the local development database, which held the old counts (`UPDATE 7`, then
+`UPDATE 0`).
+
 ## Mutation check
 
 Each rule in `rules.js` was broken on purpose, one at a time, and the suite was

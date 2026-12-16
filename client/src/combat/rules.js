@@ -53,7 +53,7 @@ const DEFAULT_STATS = { attackPower: 10, maxHp: 2000, armor: 0, crit: 0 };
 const REST_HEAL_PER_SECOND = 0.05;
 
 // Floor pickups: waiting out the rest heal was the playtest complaint, so a kill
-// sometimes leaves health behind. 22 regular monsters give about 5.5 of them. The
+// sometimes leaves health behind. 32 regular monsters give about 8 of them. The
 // player has to stand on the tile: at range 1 a melee kill was eaten on the spot,
 // whether wanted or not. The delay lets the drop be seen before it can be taken.
 const PICKUP_DROP_CHANCE = 0.25;
@@ -140,7 +140,7 @@ const SKILLS = {
 // the rest heal was dull, and 5 points (30%) stand in for 6 s of standing still, at
 // the price of the damage that rage would have dealt. That price alone was too small:
 // without a cooldown it healed about 5% a second, four times what a pack deals.
-// Kills do not reset it, or 22 of them would cancel the limit.
+// Kills do not reset it, or 32 of them would cancel the limit.
 const LUNCH_HEAL_PER_POINT = 0.06;
 export const LUNCH_COOLDOWN_TICKS = secondsToTicks(25);
 
@@ -493,7 +493,7 @@ function createBody(template, scale) {
 }
 
 
-// Builds the first state: 22 monsters placed in the corridor from the server's
+// Builds the first state: the pack monsters placed in the corridor from the server's
 // monsters and packs. Passed to useReducer as its init argument.
 //
 // tier scales health and damage once at setup; it does not change mid-fight. The
