@@ -135,7 +135,7 @@ export function tooltipLines(skill, attackPower, talents = []) {
     case 'packedLunch':
       // 회복량이 최대 체력의 비율이라 장비 숫자 없이 %로 적는다. 오른쪽은 1~5포인트를 다 썼을 때의 범위다.
       return [
-        [t('Rage {min}–{max}', { min: n.minPoints, max: n.maxPoints })],
+        [t('Rage {min}–{max}', { min: n.minPoints, max: n.maxPoints }), t('Cooldown {time}', { time: seconds(n.cooldownTicks) })],
         [
           t('Heal {n} / Rage', { n: `${Math.round(n.healRatioPerPoint * 100)}%` }),
           `${Math.round(n.healRatioPerPoint * n.minPoints * 100)}–${Math.round(n.healRatioPerPoint * n.maxPoints * 100)}%`,

@@ -3,6 +3,7 @@
 // 것이다(2026-12-03 J 결정).
 import {
   COOLDOWN_SKILLS,
+  LUNCH_COOLDOWN_TICKS,
   GCD_TICKS,
   QUEUE_WINDOW_TICKS,
   RAGE_PER_POINT,
@@ -80,6 +81,10 @@ function SkillBar({ state, attackPower, talents }) {
           // 회복은 체력이 가득이면 눌러도 나가지 않는다.
           const noNeed = skill === 'packedLunch' && state.playerHp >= state.playerMaxHp
 
+          // Packed Lunch는 쿨이 있지만 GCD도 쓰는 스킬이라 쿨기 목록(COOLDOWN_SKILLS)에 없다. 쿨이 도는
+          // 동안만 자기 쿨을 그리고, 끝나면 다른 스킬처럼 GCD를 그린다.
+          const lunchCooling = skill === 'packedLunch' && state.tick < state.packedLunch.readyTick
+
           // 칸을 덮는 부채꼴이 걷힌 비율(0~1). null이면 덮지 않는다.
           //
           // GCD가 끝나기 QUEUE_WINDOW_TICKS 전부터는 눌러도 받아 주고(끝나는 틱에 나간다) 연타와 같은
@@ -95,6 +100,8 @@ function SkillBar({ state, attackPower, talents }) {
               const { cooldownTicks, durationTicks } = COOLDOWN_SKILLS[skill]
               swept = 1 - (cooldown.readyTick - state.tick) / (cooldownTicks - durationTicks)
             }
+          } else if (lunchCooling) {
+            swept = 1 - (state.packedLunch.readyTick - state.tick) / LUNCH_COOLDOWN_TICKS
           } else if (gcdLeft > QUEUE_WINDOW_TICKS) {
             swept = Math.max(0, 1 - (gcdLeft - QUEUE_WINDOW_TICKS) / (GCD_TICKS - QUEUE_WINDOW_TICKS))
           }
@@ -106,9 +113,10 @@ function SkillBar({ state, attackPower, talents }) {
           let timer = null
           if (active) timer = secondsLeft(state.tick, cooldown.endTick)
           else if (onCooldown) timer = secondsLeft(state.tick, cooldown.readyTick)
+          else if (lunchCooling) timer = secondsLeft(state.tick, state.packedLunch.readyTick)
           // 회색판은 "지금 눌러도 안 나간다"는 뜻이다. 켜져 있는 동안도 쿨이라 못 누르지만, 그때 회색이면
           // 빛나는 테두리와 반대 뜻이 한 칸에 겹친다 — 켜진 동안은 원래 색을 두고, 꺼진 뒤 쿨만 남았을 때 회색으로 바꾼다.
-          const greyIcon = noRage || noNeed || (onCooldown && !active)
+          const greyIcon = noRage || noNeed || lunchCooling || (onCooldown && !active)
 
           return (
             <li

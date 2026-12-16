@@ -54,11 +54,11 @@ const REST_HEAL_PER_SECOND = 0.05;
 
 // Floor pickups: waiting out the rest heal was the playtest complaint, so a kill
 // sometimes leaves health behind. 22 regular monsters give about 5.5 of them. The
-// range of 1 matches melee, so without a delay a melee kill was eaten within a
-// tick and the drop was never seen.
+// player has to stand on the tile: at range 1 a melee kill was eaten on the spot,
+// whether wanted or not. The delay lets the drop be seen before it can be taken.
 const PICKUP_DROP_CHANCE = 0.25;
-const PICKUP_HEAL_RATIO = 0.2;
-const PICKUP_RANGE = 1;
+const PICKUP_HEAL_RATIO = 0.1;
+const PICKUP_RANGE = 0;
 export const PICKUP_ARM_TICKS = TICKS_PER_SECOND / 2;
 // Offsets the drop sequence from the crit one (see createInitialState).
 const DROP_SEED_SALT = 0x5bd1e995;
@@ -138,8 +138,11 @@ const SKILLS = {
 
 // Packed Lunch: each rage point held becomes this share of max health. Waiting out
 // the rest heal was dull, and 5 points (30%) stand in for 6 s of standing still, at
-// the price of the damage that rage would have dealt.
+// the price of the damage that rage would have dealt. That price alone was too small:
+// without a cooldown it healed about 5% a second, four times what a pack deals.
+// Kills do not reset it, or 22 of them would cancel the limit.
 const LUNCH_HEAL_PER_POINT = 0.06;
+export const LUNCH_COOLDOWN_TICKS = secondsToTicks(25);
 
 // The tilling_double_rage talent: while the player stands in Tilling's rift, each
 // target Brutal Swing hits gives double Rage. "Standing" is the player's tile, not
@@ -321,6 +324,7 @@ export function skillNumbers(attackPower, talents = []) {
       minPoints: 1,
       maxPoints: MAX_POINTS,
       healRatioPerPoint: LUNCH_HEAL_PER_POINT,
+      cooldownTicks: LUNCH_COOLDOWN_TICKS,
     },
     marketPriceRage: {
       ...COOLDOWN_SKILLS.marketPriceRage,
@@ -604,6 +608,8 @@ export function createInitialState(monsters, packs, gateOpen = true, tier = 1, s
     // is the player's tile when cast.
     marketPriceRage: { endTick: 0, readyTick: 0 },
     tilling: { endTick: 0, readyTick: 0, x: 0, y: 0 },
+    // Packed Lunch has a cooldown but no lasting effect, so no endTick.
+    packedLunch: { readyTick: 0 },
     // Left end of the corridor, vertically centered. With pack 1 at x = 10 and the
     // aggro radius 5, it takes five steps to start the first fight.
     player: { x: 0, y: Math.floor(CORRIDOR_HEIGHT / 2), facing: 'right' },
@@ -1183,11 +1189,13 @@ function playerAttackStep(state) {
 
 // Rage into health, so no target or range is needed. Like a spender it takes every
 // whole point, even when part of the heal runs past max health: one rule is easier
-// to read than a partial spend. At full health or under one point it does nothing.
-// The event holds the health actually gained.
+// to read than a partial spend. At full health, under one point or on cooldown it
+// does nothing, so a press that fails does not start the cooldown. The event holds
+// the health actually gained.
 function castHealSkill(state, skillId) {
   const points = Math.floor(state.rage / RAGE_PER_POINT);
   if (points < 1 || state.playerHp >= state.playerMaxHp) return state;
+  if (state.tick < state.packedLunch.readyTick) return state;
 
   const heal = Math.round(state.playerMaxHp * LUNCH_HEAL_PER_POINT * points);
   const playerHp = Math.min(state.playerMaxHp, state.playerHp + heal);
@@ -1196,7 +1204,13 @@ function castHealSkill(state, skillId) {
     type: 'heal', source: 'player', target: 'player', ability: skillId, amount: playerHp - state.playerHp,
   });
 
-  return { ...healed, playerHp, rage: state.rage - points * RAGE_PER_POINT, gcdReadyTick: state.tick + GCD_TICKS };
+  return {
+    ...healed,
+    playerHp,
+    rage: state.rage - points * RAGE_PER_POINT,
+    gcdReadyTick: state.tick + GCD_TICKS,
+    packedLunch: { readyTick: state.tick + LUNCH_COOLDOWN_TICKS },
+  };
 }
 
 // Uses a skill. It fires only with a target within 1 tile; otherwise it returns
@@ -1525,7 +1539,7 @@ function regenStep(state) {
 }
 
 
-// Takes one pickup in reach, if wounded. One per tick keeps the heal events
+// Takes one pickup on the player's tile, if wounded. One per tick keeps the heal events
 // honest without summing; at full health it stays for later.
 function pickupStep(state) {
   if (state.defeated || state.playerHp >= state.playerMaxHp) return state;
@@ -1567,6 +1581,7 @@ function resetPractice(state) {
     nextPlayerAttackTick: 0,
     marketPriceRage: { endTick: 0, readyTick: 0 },
     tilling: { endTick: 0, readyTick: 0, x: 0, y: 0 },
+    packedLunch: { readyTick: 0 },
     monsters: state.monsters.map((m) => ({ ...m, bleed: null })),
   };
 }

@@ -986,12 +986,20 @@ back and watching it fail. The stat board's layout was checked by hand in the br
 | LU8 | After defeat nothing happens | A dead hero cannot heal |
 | LU9 | A press just before the GCD ends is queued | Same input window as the other skills |
 | LU10 | The tooltip numbers are the rule numbers | A separate copy could drift |
+| LU11 | Using it starts a 25 s cooldown | The limit itself |
+| LU12 | On cooldown nothing happens | No Rage or GCD spent on a refused press |
+| LU13 | Usable on the tick the cooldown ends, not one before | The boundary |
+| LU14 | The practice Reset clears the cooldown | Reset covers every other cooldown |
 
 LU1, LU2, LU3, LU7, LU9 and LU10 were seen to fail before the code existed. LU4, LU5, LU6 and
 LU8 pass on a skill that does nothing, so they rest on the breakages: 7 added, all caught
 (no full-health guard, no point guard, no cap, all Rage spent, no GCD, event holds the full
 heal, skips the GCD). The number, the greyed slot, the tooltip and the controls list were
 checked in headless Chrome against a mock API. The sound was not listened to.
+
+The cooldown (2026-12-16): LU11 to LU14 and the new number in LU10 were seen to fail before the code
+existed. Four breakages were added and all are caught (no cooldown check, one tick late, cooldown
+never set, Reset keeps it).
 
 ### AE. Floor pickups — `combatReducer` (2026-12-15)
 
@@ -1003,14 +1011,15 @@ checked in headless Chrome against a mock API. The sound was not listened to.
 | PK4 | The boss drops nothing | Its death ends the run |
 | PK5 | No seed, no drops; one seed gives one drop sequence, apart from the crit one | Older tests keep their numbers |
 | PK6 | A drop roll does not move the crit sequence | Why there are two sequences |
-| PK7 | Within one tile it heals 20% and is gone | Pickup and the heal event |
-| PK8 | Two tiles away it stays | The range |
+| PK7 | On its tile it heals 10% and is gone | Pickup and the heal event |
+| PK8 | On a neighbouring tile it stays | The hero must choose to step on it |
 | PK9 | At full health it waits, then is eaten | It must not be wasted |
 | PK10 | A small wound uses it and the event holds what was healed | The number on screen must be true |
-| PK11 | With several in reach, one per tick | No double spend, one event each |
+| PK11 | With several on the tile, one per tick | No double spend, one event each |
 | PK12 | A new drop cannot be taken for half a second | In play every melee drop was eaten within a tick and never seen |
 | PK13 | A drop is announced with its tile | The screen draws the sprout and the light from the event |
 | PK14 | No drop, no announcement | |
+| PK15 | Walking onto its tile takes it | The way it is taken in play |
 
 PK6 and PK8 passed before the code existed; the others were seen to fail. Ten breakages
 were added and all are caught (range 0 and 2, eats at full health, the boss drops, the crit
@@ -1025,10 +1034,14 @@ changed to expect the tile on the heal event.
 The screen side has its own tests: the effect for a drop and for a taken pickup (on the tile,
 not on the hero, and one gather per tile), the two sounds, and when the sprout appears
 (`pickupShown`). Breaking `pickupShown` to always show and breaking the same-tile key for the
-two effects were both caught. In headless Chrome two natural drops were filmed: in the first,
+two effects were both caught. In headless Chrome two natural drops were filmed (before the reach
+changed): in the first,
 a group kill's smoke hid the sprout for the whole half second, so it is drawn above the smoke;
 in the second the sprout, the gather light, the green burst and the number were all seen. The
 sounds were not listened to.
+
+The smaller, same-tile pickup (2026-12-16): PK7, PK8, PK9, PK11, PK12 and PK15 were seen to fail
+under the old rule. Putting the range back to 1 or the heal back to 20% is caught.
 
 ## Mutation check
 
