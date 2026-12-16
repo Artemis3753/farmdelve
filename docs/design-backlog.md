@@ -1211,6 +1211,9 @@ Damage only, no slow. A slow would collide with the ground healing pickups,
 which the player has to walk to, and would reduce Sprint to a single
 correct answer.
 
+*Changed on 2026-12-16: the volley now has a cast and can be interrupted. See *Interrupting the
+volley*; the rest of this entry is the earlier design.*
+
 **Ranged — the volley.** Every eight seconds it fires for heavy damage.
 **It cannot be interrupted or dodged.** The only answer is to walk over and
 cut it down, or to keep paying.
@@ -2196,7 +2199,8 @@ rules or the server.
 2. The player can answer it with what they already have.
 3. A sound is added on top of the picture and is never the only signal.
 
-Unavoidable damage needs no wind-up, so the ranged volley under *Trash mechanics* stays as designed.
+Unavoidable damage needs no wind-up, so the ranged volley under *Trash mechanics* stayed as designed
+until it became interruptible on 2026-12-16.
 Not adopted: naming a new boss pattern in the start window. The window lists affixes, and Roots,
 which starts at tier 5, is learned by meeting it.
 
@@ -2860,6 +2864,32 @@ second before armor. Pickups added about 110% of maximum health over a run.
   would take over four times the damage and change the conditions of recorded runs).
 - The numbers are first values and have not been balanced by play.
 
+### Interrupting the volley (2026-12-16)
+
+Every trash monster played the same: walk in and hit. The Seedspitter now casts, and the answer is an
+interrupt (the author's decisions; damage and cast time are first values, not balanced by play).
+
+- **Volley:** a channel that starts 2 s after aggro. After 0.5 s it fires 25 damage (tier 1) every
+  0.3 s, about 4% of base health a second, until it is interrupted or killed. Once started it keeps
+  firing wherever the player is. The first version was a 2.5 s cast for 200 every 8 s; in play it did
+  not feel like a threat, and the author asked for a machine gun.
+- **The Seedspitter holds 8 tiles away** and shoots from there, so interrupting it means walking to it.
+- **Cork It (F):** melee range, 15 s cooldown, no global cooldown or Rage, usable during Whirling
+  Slash. It takes the target if the target is casting, else the adjacent caster that has been firing longest.
+  Pressed with nothing to stop, it still goes on cooldown. Packed Lunch moved to C.
+- **Lockout:** an interrupted Seedspitter starts again 10 s later. Cork It is back 5 s after that, so
+  the second channel is about 400 damage unless the kill comes first. At WoW's 4-5 s it would be
+  about 44% of base health with no answer.
+- **Comparison.** WoW's [Pummel](https://warcraft.wiki.gg/wiki/Pummel) has a 15 s cooldown and a
+  5 s lockout, and [an interrupt used on a target that is not casting is
+  wasted](https://warcraft.wiki.gg/wiki/Interruption). Fellowship's
+  [Disrupt](https://fellowship.wiki.fextralife.com/Disrupt) has a 20 s cooldown and a 4 s lockout.
+  No example of a trash channel that only an interrupt ends was found in either game.
+  WoW's interrupts take the current target; picking the adjacent caster is a shortcut for a game with
+  one rotation hand.
+- **`is_ranged` is a column** on `monster_template`, so the client does not match on the name.
+- Not built: a death-cause line, and the boss cast planned from tier 3.
+
 ---
 
 ## 2. Open questions
@@ -3009,8 +3039,9 @@ Non-blocking:
       2026-11-17, numbers provisional
 - [ ] Skills, Rage and the trash mechanics in code — Furious Thrust, Brutal
       Swing, Overhead Slam, Whirling Slash (channel, heal and bleed), the
-      Rage bar and the GCD are built (2026-11-17 and 2026-11-18); the bleed
-      spread talent, the cooldowns, Sprint and the trash mechanics are not
+      Rage bar and the GCD are built (2026-11-17 and 2026-11-18), and the
+      volley with its interrupt (2026-12-16); the bleed spread talent, Sprint,
+      spin and pools are not
 - [x] **Trash mechanics** — spin, pools, volley
 - [ ] Names for the thirteen talents (owner: Jihwan) — *outside the DoD
       since 2026-11-22*
@@ -3150,7 +3181,8 @@ Table list is settled — see `data-model.md`. What is left:
   cast bar UI, and monsters that cast in the first place. Monsters can
   still have telegraphed abilities — they simply resolve, and the answer is
   to move rather than to interrupt. If it comes back, the interrupt should
-  not cost a rotation button.
+  not cost a rotation button. *It came back on 2026-12-16 for the one
+  specialization that is built: see Interrupting the volley.*
 - **Haste as an equipment stat** — see §1 Stats. Kept in the design for the
   Watering Can, which is paper-only.
 - **Item level** (2026-08-31). Cut the day the upgrade screen first showed

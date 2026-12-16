@@ -56,6 +56,7 @@ const EFFECTS = {
   rageAura: { meta: rage.meta, draw: rage.draw, drawBack: rage.drawBack },
   enrage: { meta: exclamation.meta, create: exclamation.create },
   burstOrb: { meta: magicMissile.meta, create: magicMissile.create },
+  seedShot: { meta: magicMissile.meta, create: magicMissile.create },
   burstAura: { meta: burning.meta, draw: burning.draw, drawBack: burning.drawBack },
   riftQuake: { meta: quake.meta, create: quake.create },
   riftRune: { meta: runeCircle.meta, draw: runeCircle.draw, drawBack: runeCircle.drawBack },

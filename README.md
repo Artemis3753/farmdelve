@@ -105,7 +105,8 @@ tile at a time, Esc opens the run menu, monster packs aggro and chase, both side
 five skills share a global cooldown: two build Rage, three spend it, one of
 the spenders leaves a bleed and one turns Rage into health. Two more are cooldowns off the global cooldown:
 one raises all damage, the other marks a patch of ground where enemies take
-more. A damage meter breaks the damage down by skill. Hits have some weight: a
+more. The seed-spitting monster stays eight tiles back and sprays seeds until Cork It,
+a melee interrupt on its own cooldown, stops it. A damage meter breaks the damage down by skill. Hits have some weight: a
 monster slides back when struck, and a critical hit shakes the corridor and
 freezes the picture for a moment.
 

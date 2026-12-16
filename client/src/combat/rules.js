@@ -320,6 +320,10 @@ export function skillNumbers(attackPower, talents = []) {
       // The area is a square centered on the player, like Tilling's rift.
       size: spinRange(talents) * 2 + 1,
     },
+    corkIt: {
+      cooldownTicks: CORK_IT_COOLDOWN_TICKS,
+      lockoutTicks: CORK_IT_LOCKOUT_TICKS,
+    },
     packedLunch: {
       minPoints: 1,
       maxPoints: MAX_POINTS,
@@ -395,6 +399,23 @@ const FORMATION = [
   { dx: 2, dy:  0 },
 ];
 
+
+// Ranged trash (the Seedspitter) holds this far, and both its auto-attack and its
+// volley reach it: the edge of the narrowest view.
+export const RANGED_RANGE = 8;
+
+// The volley is a channel: after a short wind-up it fires until interrupted or
+// killed. Damage is per shot at tier 1, about 4% of base health a second.
+const VOLLEY_FIRST_TICKS = secondsToTicks(2);
+const VOLLEY_WINDUP_TICKS = secondsToTicks(0.5);
+const VOLLEY_SHOT_TICKS = secondsToTicks(0.3);
+const VOLLEY_DAMAGE = 25;
+
+// Cork It, the interrupt. WoW's Pummel has the same 15 s cooldown. The lockout is
+// far longer than WoW's 5 s: at 4 s the channel was back for 11 s before Cork It
+// was, over 40% of base health with no answer.
+export const CORK_IT_COOLDOWN_TICKS = secondsToTicks(15);
+export const CORK_IT_LOCKOUT_TICKS = secondsToTicks(10);
 
 // Turns a seconds value from the server (autoAttackSeconds and so on) into ticks.
 export function secondsToTicks(seconds) {
@@ -489,6 +510,17 @@ function createBody(template, scale) {
     // Training dummy (src/training.js): never moves or attacks, health does not
     // drop. Only dummies get this field, so dungeon monsters keep their shape.
     ...(template.dummy ? { dummy: true } : {}),
+    // Only ranged monsters get these. nextVolleyTick (when a cast may start) is
+    // null until aggro, volley is null or { startTick, nextShotTick }.
+    ...(template.isRanged
+      ? {
+          ranged: true,
+          volleyDamage: Math.round(VOLLEY_DAMAGE * scale),
+          nextVolleyTick: null,
+          volley: null,
+          lockoutEndTick: 0,
+        }
+      : {}),
   };
 }
 
@@ -610,6 +642,7 @@ export function createInitialState(monsters, packs, gateOpen = true, tier = 1, s
     tilling: { endTick: 0, readyTick: 0, x: 0, y: 0 },
     // Packed Lunch has a cooldown but no lasting effect, so no endTick.
     packedLunch: { readyTick: 0 },
+    corkIt: { readyTick: 0 },
     // Left end of the corridor, vertically centered. With pack 1 at x = 10 and the
     // aggro radius 5, it takes five steps to start the first fight.
     player: { x: 0, y: Math.floor(CORRIDOR_HEIGHT / 2), facing: 'right' },
@@ -749,8 +782,8 @@ function chaseStep(state) {
     ...state,
     monsters: state.monsters.map((m) => {
       // A boss winding up stands still; chasing would put the painted tiles and
-      // the real ones apart.
-      if (!m.aggro || m.dummy || m.charge || distanceBetween(m, player) <= MELEE_RANGE) return m;
+      // the real ones apart. A caster stands still too.
+      if (!m.aggro || m.dummy || m.charge || m.volley || distanceBetween(m, player) <= attackRange(m)) return m;
 
       const dx = player.x - m.x;
       const dy = player.y - m.y;
@@ -954,6 +987,67 @@ function damagePlayer(state, hits) {
 }
 
 
+function attackRange(monster) {
+  return monster.ranged ? RANGED_RANGE : MELEE_RANGE;
+}
+
+
+// A ranged monster's volley. The first cast is due 2 s after aggro and the next
+// when a lockout ends. A cast starts only within range but then keeps firing
+// wherever the player goes. Only Cork It or a kill stops it.
+function volleyStep(state) {
+  return state.monsters.reduce(volleyFor, state);
+}
+
+
+function volleyFor(state, monster) {
+  if (state.defeated || !monster.ranged || !monster.aggro) return state;
+
+  if (monster.volley) {
+    if (state.tick < monster.volley.nextShotTick) return state;
+    const fired = changeMonster(state, monster.id, {
+      volley: { ...monster.volley, nextShotTick: state.tick + VOLLEY_SHOT_TICKS },
+    });
+    return damagePlayer(fired, [{ source: monster.id, ability: 'volley', amount: monster.volleyDamage }]);
+  }
+
+  if (monster.nextVolleyTick === null) {
+    return changeMonster(state, monster.id, { nextVolleyTick: state.tick + VOLLEY_FIRST_TICKS });
+  }
+  if (state.tick < monster.nextVolleyTick || distanceBetween(monster, state.player) > RANGED_RANGE) return state;
+
+  return changeMonster(record(state, { type: 'cast', source: monster.id, ability: 'volley' }), monster.id, {
+    volley: { startTick: state.tick, nextShotTick: state.tick + VOLLEY_WINDUP_TICKS },
+  });
+}
+
+
+// Cork It stops one adjacent cast: the target's if it is casting, else the one
+// that has been firing longest. It ignores the GCD and a channel, like WoW's kicks.
+// Pressing it with nothing to stop still starts the cooldown, so it has to be
+// timed against a cast.
+function castInterrupt(state) {
+  if (state.tick < state.corkIt.readyTick) return state;
+
+  const casting = state.monsters.filter((m) => m.volley && distanceBetween(m, state.player) <= MELEE_RANGE);
+  const victim =
+    casting.find((m) => m.id === state.targetId) ??
+    casting.toSorted((a, b) => a.volley.startTick - b.volley.startTick)[0];
+  const pressed = {
+    ...record(state, { type: 'cast', source: 'player', ability: 'corkIt' }),
+    corkIt: { readyTick: state.tick + CORK_IT_COOLDOWN_TICKS },
+  };
+  if (!victim) return pressed;
+
+  const lockoutEndTick = state.tick + CORK_IT_LOCKOUT_TICKS;
+  return changeMonster(
+    record(pressed, { type: 'interrupt', source: 'player', target: victim.id, ability: 'corkIt' }),
+    victim.id,
+    { volley: null, nextVolleyTick: lockoutEndTick, lockoutEndTick },
+  );
+}
+
+
 // Monsters in range whose attack is due hit the player. Nothing more hits once
 // the player is already dead.
 //
@@ -961,21 +1055,33 @@ function damagePlayer(state, hits) {
 // cannot hit, and a monster that just hit and chases back still waits out the
 // interval. Several can hit in one tick.
 //
-// Aggro is not checked: range 1 is inside aggro radius 5, and aggro is set earlier
-// in the same tick.
+// Melee does not check aggro: range 1 is inside aggro radius 5, and aggro is set
+// earlier in the same tick. Ranged reaches farther than that radius, so it must.
 function attackStep(state) {
   if (state.defeated) return state;
 
   const swinging = state.monsters.filter(
     (m) =>
-      !m.dummy && !m.charge && distanceBetween(m, state.player) <= MELEE_RANGE && state.tick >= m.nextAttackTick,
+      !m.dummy &&
+      !m.charge &&
+      !m.volley &&
+      (!m.ranged || m.aggro) &&
+      distanceBetween(m, state.player) <= attackRange(m) &&
+      state.tick >= m.nextAttackTick,
   );
   if (swinging.length === 0) return state;
 
   const swingingIds = new Set(swinging.map((m) => m.id));
   const hit = damagePlayer(
     state,
-    swinging.map((m) => ({ source: m.id, ability: 'autoAttack', amount: m.attackDamage })),
+    swinging.map((m) => ({
+      source: m.id,
+      ability: 'autoAttack',
+      amount: m.attackDamage,
+      // Fired from farther than a tile, so the screen draws it flying. The screen
+      // cannot tell from the bodies: one arriving this tick is still drawn behind.
+      ...(distanceBetween(m, state.player) > MELEE_RANGE ? { shot: true } : {}),
+    })),
   );
 
   return {
@@ -1582,6 +1688,7 @@ function resetPractice(state) {
     marketPriceRage: { endTick: 0, readyTick: 0 },
     tilling: { endTick: 0, readyTick: 0, x: 0, y: 0 },
     packedLunch: { readyTick: 0 },
+    corkIt: { readyTick: 0 },
     monsters: state.monsters.map((m) => ({ ...m, bleed: null })),
   };
 }
@@ -1589,7 +1696,8 @@ function resetPractice(state) {
 
 // What the combat side does after a tick of time passes. In this order: aggro,
 // resting, floor pickups, monsters
-// walking every MOVE_TICKS, boss charge, Roots (from tier 5), monster attacks,
+// walking every MOVE_TICKS, boss charge, Roots (from tier 5), volleys, monster
+// attacks,
 // channel tick, bleed tick, Bursting tick, queued skill, and the player's
 // auto-attack last.
 // Bursting follows bleed so a monster killed by a bleed this tick counts in this
@@ -1607,7 +1715,7 @@ function resetPractice(state) {
 function advanceCombat(state) {
   const pulled = pickupStep(regenStep(pullPacks(state)));
   const chased = pulled.tick % MOVE_TICKS === 0 ? spreadStep(chaseStep(pulled)) : pulled;
-  return playerAttackStep(queuedSkillStep(burstingStep(bleedStep(channelStep(attackStep(rootsStep(chargeStep(chased))))))));
+  return playerAttackStep(queuedSkillStep(burstingStep(bleedStep(channelStep(attackStep(volleyStep(rootsStep(chargeStep(chased)))))))));
 }
 
 
@@ -1666,8 +1774,9 @@ export function combatReducer(state, action) {
     // its end it is queued for that tick (the last press wins). Earlier presses are
     // dropped. An unknown skill id is filtered by castSkill and does nothing.
     case 'useSkill': {
-      // Cooldowns come before the GCD check: they work during the GCD and use no
-      // queue.
+      // Cooldowns and Cork It come before the GCD check: they work during the GCD
+      // and use no queue.
+      if (action.skill === 'corkIt') return castInterrupt(state);
       if (COOLDOWN_SKILLS[action.skill]) return castCooldown(state, action.skill);
       const ticksLeft = state.gcdReadyTick - state.tick;
       if (ticksLeft <= 0) return castSkill(state, action.skill);

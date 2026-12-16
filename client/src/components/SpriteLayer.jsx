@@ -37,6 +37,9 @@ import {
 const ATTACK_MS = 220
 // 맞았을 때 하얗게 번쩍이는 시간.
 const FLASH_MS = 120
+// 씨앗을 연사하는 몸이 좌우로 뒤집히는 간격과, 붉은 사본으로 바뀌는 간격.
+const TREMBLE_MS = 50
+const GLARE_MS = 150
 
 // 버프(Market Price Rage)가 켜진 동안 주인공을 두르는 테두리. 스킬 칸의 테두리(.skill-key-active)와 같은 금색이다.
 const GLOW_COLOR = '#FFD24A'
@@ -340,7 +343,10 @@ function SpriteLayer({ player, monsters, events, channel, glowing, defeated, nam
       // 돌진과 밀림은 더한다. 맞으면서 때리는 순간에도 둘 다 보여야 한다.
       const knock = knocksRef.current.get(monster.id)
       const pushed = knock ? knockbackOffset(knock.direction, now - knock.start, scale, knock.heavy) : { dx: 0, dy: 0 }
-      const dx = lunge.dx + pushed.dx
+      // 연사 중인 몬스터는 좌우로 떨고 붉은 사본과 번갈아 깜빡인다 — 멀리 선 몸만 보고도 누가 쏘는지 알게 한다.
+      const trembling = monster.volley ? (Math.floor(now / TREMBLE_MS) % 2 ? scale : -scale) : 0
+      const hot = monster.volley && Math.floor(now / GLARE_MS) % 2
+      const dx = lunge.dx + pushed.dx + trembling
       const dy = lunge.dy + pushed.dy
       const flashing = now - (flashesRef.current.get(monster.id) ?? -Infinity) < FLASH_MS
       const name = MONSTER_SHEETS[scene.nameOf(monster)]
@@ -348,7 +354,7 @@ function SpriteLayer({ player, monsters, events, channel, glowing, defeated, nam
       const restRow = lungedFor < LUNGE_MS ? 0 : idleRow(name, now, monster.id * IDLE_STAGGER_MS)
       const source = walkSource(direction, now, movedAt, FRAME_SIZE, restRow)
       // 분노한 몬스터는 붉은 사본으로 그린다. 맞아서 번쩍이는 순간은 흰색이 이긴다(drawFrame) — 맞았다는 신호가 더 짧고 급하다.
-      drawFrame(name, source, left + dx, top + dy, flashing, FRAME_SIZE, monster.enraged ? 'enraged' : 'image')
+      drawFrame(name, source, left + dx, top + dy, flashing, FRAME_SIZE, monster.enraged || hot ? 'enraged' : 'image')
       // 하얗게 번쩍이는 동안은 눈도 흰 몸에 묻히는 것이 맞다.
       if (glow > 0 && !flashing) {
         ctx.globalAlpha = glow

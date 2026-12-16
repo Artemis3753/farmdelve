@@ -112,3 +112,16 @@ describe('harvestSound', () => {
     expect([1, 2, 3, 4].map(harvestSound)).toEqual(['harvest', 'seed2', 'seed3', 'seed4'])
   })
 })
+
+describe('soundsFor — the volley and Cork It', () => {
+  // 연사는 한 발마다 총소리다. 맞는 목소리를 0.3초마다 내면 소음이 된다.
+  test('SV2: each volley shot cracks instead of the hurt voice', () => {
+    expect(soundsFor([damage({ source: 1, target: 'player', ability: 'volley' })])).toEqual(['volleyShot'])
+  })
+
+  test('SV1: a volley warns when it starts, and only a landed interrupt pops', () => {
+    expect(soundsFor([{ type: 'cast', source: 1, ability: 'volley' }])).toEqual(['volleyWarn'])
+    expect(soundsFor([cast('corkIt')])).toEqual([])
+    expect(soundsFor([cast('corkIt'), { type: 'interrupt', source: 'player', target: 1, ability: 'corkIt' }])).toEqual(['cork'])
+  })
+})

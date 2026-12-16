@@ -3891,3 +3891,220 @@ describe('talent spender_always_crit — Overhead Slam at 5c always crits (T5)',
     expect(skillNumbers(10, ['spender_always_crit']).overheadSlam.alwaysCrit).toBe(true)
   })
 })
+
+
+// 원거리 몹(Seedspitter)의 씨앗 난사와 차단 스킬 Cork It (PR 9, 2026-12-16). 케이스는 docs/test-plan.md의 VL·CI다.
+// 시각은 틱이다(10틱 = 1초). aggro한 채로 시작하면 1틱에 첫 시전이 21틱으로 잡히고, 21틱에 시전이 시작돼
+// 26틱부터 3틱마다 한 발씩 끊기거나 죽을 때까지 쏜다.
+const SPITTER = { monsterTemplateId: 6, hp: 750, armor: 0, autoAttack: 10, autoAttackSeconds: 2, isRanged: true }
+
+// 플레이어를 (20, 4)에 두고, 씨뱉이를 spots의 칸마다 하나씩 aggro한 상태로 세운다.
+function spitters(spots, { tier = 1, stats, changes = {} } = {}) {
+  const state = createInitialState(
+    [SPITTER],
+    [{ packNumber: 1, monsterTemplateId: 6, amount: spots.length }],
+    true,
+    tier,
+    stats,
+  )
+  return {
+    ...state,
+    player: { x: 20, y: 4, facing: 'right' },
+    monsters: state.monsters.map((m, i) => ({ ...m, ...spots[i], aggro: true, ...changes })),
+  }
+}
+
+const corkIt = (state) => combatReducer(state, { type: 'useSkill', skill: 'corkIt' })
+
+// n틱을 흘리며 ability가 같은 사건을 [틱, 사건]으로 모은다.
+function eventsOver(state, n, type, ability) {
+  let next = state
+  const found = []
+  for (let i = 0; i < n; i++) {
+    next = combatReducer(next, { type: 'tick' })
+    for (const e of next.events) {
+      if (e.type === type && e.ability === ability) found.push({ tick: next.tick, ...e })
+    }
+  }
+  return found
+}
+
+describe('combatReducer — the ranged volley (seam VL)', () => {
+  test('VL1: it holds its tile 8 away and walks in only from farther', () => {
+    const near = runTicks(spitters([{ x: 28, y: 4 }]), 40)
+    const far = runTicks(spitters([{ x: 31, y: 4 }]), 40)
+
+    expect(near.monsters[0].x).toBe(28)
+    expect(far.monsters[0].x).toBe(28)
+  })
+
+  test('VL2: its auto-attack reaches 8 tiles, and stops while it casts', () => {
+    const hits = eventsOver(spitters([{ x: 28, y: 4 }]), 61, 'damage', 'autoAttack')
+
+    // 1틱에 한 번. 21틱부터는 계속 시전 중이라 평타가 없다.
+    expect(hits.map((e) => e.tick)).toEqual([1])
+    expect(hits[0].amount).toBe(10)
+  })
+
+  test('VL2b: only an auto-attack from farther than a tile is marked as a shot', () => {
+    const [far] = eventsOver(spitters([{ x: 28, y: 4 }]), 1, 'damage', 'autoAttack')
+    const [near] = eventsOver(spitters([{ x: 21, y: 4 }]), 1, 'damage', 'autoAttack')
+
+    expect(far.shot).toBe(true)
+    expect(near).not.toHaveProperty('shot')
+  })
+
+  test('VL3: the cast starts 2 s after aggro and does not end on its own', () => {
+    const casts = eventsOver(spitters([{ x: 23, y: 4 }]), 300, 'cast', 'volley')
+
+    expect(casts.map((e) => e.tick)).toEqual([21])
+    expect(casts[0].source).toBe(0)
+    expect(runTicks(spitters([{ x: 23, y: 4 }]), 300).monsters[0].volley).not.toBeNull()
+  })
+
+  test('VL4: from 0.5 s into the cast it fires 25 every 0.3 s', () => {
+    const hits = eventsOver(spitters([{ x: 23, y: 4 }]), 35, 'damage', 'volley')
+
+    expect(hits.map((e) => e.tick)).toEqual([26, 29, 32, 35])
+    expect(hits[0]).toMatchObject({ amount: 25, source: 0, target: 'player' })
+  })
+
+  test('VL4b: tier, armor and Raging apply to each shot', () => {
+    const tierTwo = eventsOver(spitters([{ x: 23, y: 4 }], { tier: 2 }), 26, 'damage', 'volley')
+    const armored = eventsOver(
+      spitters([{ x: 23, y: 4 }], { stats: { attackPower: 10, maxHp: 2000, armor: 1000, crit: 0 } }),
+      26,
+      'damage',
+      'volley',
+    )
+    const raging = eventsOver(spitters([{ x: 23, y: 4 }], { changes: { enraged: true } }), 26, 'damage', 'volley')
+
+    // 25 × 1.08 = 27, 방어 1000이면 절반(12.5 → 13), 분노면 두 배.
+    expect(tierTwo[0].amount).toBe(27)
+    expect(armored[0].amount).toBe(13)
+    expect(raging[0].amount).toBe(50)
+  })
+
+  test('VL5: once started it keeps firing however far the player walks, and the caster stands still', () => {
+    const started = runTicks(spitters([{ x: 28, y: 4 }]), 21)
+    const gone = { ...started, player: { x: 5, y: 4, facing: 'left' } }
+
+    expect(runTicks(gone, 20).monsters[0].x).toBe(28)
+    expect(eventsOver(gone, 11, 'damage', 'volley').map((e) => e.tick)).toEqual([26, 29, 32])
+  })
+
+  test('VL6: killing the caster mid-cast stops it', () => {
+    const started = runTicks(spitters([{ x: 21, y: 4 }, { x: 40, y: 4 }], { changes: { hp: 1 } }), 21)
+    const killed = combatReducer({ ...started, targetId: 0 }, { type: 'useSkill', skill: 'furiousThrust' })
+
+    expect(killed.monsters.map((m) => m.id)).toEqual([1])
+    expect(eventsOver(killed, 30, 'damage', 'volley')).toEqual([])
+  })
+
+  test('VL7: out of range when the cast is due, it walks in first', () => {
+    const casts = eventsOver(spitters([{ x: 33, y: 4 }]), 40, 'cast', 'volley')
+
+    // 13칸에서 4틱마다 한 칸. 8칸이 되는 것은 20틱이고, 첫 시전 시각 21틱에는 이미 안에 있다.
+    expect(casts.map((e) => e.tick)).toEqual([21])
+
+    // 더 멀면 시각이 지나도 시전하지 않고, 8칸에 들어온 틱에 시작한다(32칸 → 8칸은 96틱).
+    const late = eventsOver(spitters([{ x: 52, y: 4 }]), 100, 'cast', 'volley')
+    expect(late.map((e) => e.tick)).toEqual([96])
+  })
+
+  test('VL8: a sleeping spitter never casts', () => {
+    const state = spitters([{ x: 28, y: 4 }], { changes: { aggro: false } })
+
+    expect(eventsOver(state, 100, 'cast', 'volley')).toEqual([])
+    // 사거리 8이 aggro 반경 5보다 넓다. 자는 몹은 평타도 쏘지 않는다.
+    expect(eventsOver(state, 100, 'damage', 'autoAttack')).toEqual([])
+  })
+})
+
+describe('combatReducer — Cork It (seam CI)', () => {
+  // 시전이 시작된 직후(21틱). 첫 몹은 오른쪽에 붙어 있다.
+  const casting = (spots = [{ x: 21, y: 4 }]) => runTicks(spitters(spots), 21)
+
+  test('CI1: it cancels an adjacent cast, silences the caster for 10 s and cools down 15 s', () => {
+    const after = corkIt(casting())
+
+    expect(after.monsters[0].volley).toBeNull()
+    expect(after.monsters[0].lockoutEndTick).toBe(121)
+    expect(after.corkIt.readyTick).toBe(171)
+    expect(after.events.filter((e) => e.type === 'interrupt')).toMatchObject([
+      { source: 'player', target: 0, ability: 'corkIt' },
+    ])
+    expect(eventsOver(after, 30, 'damage', 'volley')).toEqual([])
+  })
+
+  test('CI2: the caster starts again when the 10 s end and fires until stopped again', () => {
+    const interrupted = corkIt(casting())
+
+    expect(eventsOver(interrupted, 200, 'cast', 'volley').map((e) => e.tick)).toEqual([121])
+    expect(eventsOver(interrupted, 108, 'damage', 'volley').map((e) => e.tick)).toEqual([126, 129])
+  })
+
+  test('CI3: with two adjacent casters it takes the target, else the one firing longest', () => {
+    const both = casting([{ x: 21, y: 4 }, { x: 19, y: 4 }])
+    const targeted = corkIt({ ...both, targetId: 1 })
+
+    expect(targeted.monsters.map((m) => m.volley !== null)).toEqual([true, false])
+    expect(targeted.targetId).toBe(1)
+
+    const [first, second] = both.monsters
+    const longest = corkIt({
+      ...both,
+      monsters: [first, { ...second, volley: { ...second.volley, startTick: second.volley.startTick - 5 } }],
+    })
+    expect(longest.monsters.map((m) => m.volley !== null)).toEqual([true, false])
+    expect(longest.targetId).toBeNull()
+  })
+
+  test('CI4: with nothing adjacent casting, the cooldown is still spent', () => {
+    const twoAway = corkIt(casting([{ x: 22, y: 4 }]))
+    expect(twoAway.monsters[0].volley).not.toBeNull()
+    expect(twoAway.corkIt.readyTick).toBe(171)
+    expect(twoAway.events.filter((e) => e.type === 'interrupt')).toEqual([])
+
+    const idle = corkIt(spitters([{ x: 21, y: 4 }]))
+    expect(idle.corkIt.readyTick).toBe(150)
+
+    expect(corkIt(emptyCorridor()).corkIt.readyTick).toBe(150)
+  })
+
+  test('CI5: on cooldown it does nothing', () => {
+    const cooling = { ...casting(), corkIt: { readyTick: 200 } }
+
+    expect(corkIt(cooling)).toBe(cooling)
+  })
+
+  test('CI6: it ignores the GCD and a channel, and costs no Rage', () => {
+    const busy = {
+      ...casting(),
+      rage: 30,
+      gcdReadyTick: 28,
+      channel: { ticksLeft: 3, nextTickTick: 25 },
+      queuedSkill: 'furiousThrust',
+    }
+    const after = corkIt(busy)
+
+    expect(after.monsters[0].volley).toBeNull()
+    expect(after).toMatchObject({ rage: 30, gcdReadyTick: 28, queuedSkill: 'furiousThrust' })
+    expect(after.channel).toEqual(busy.channel)
+  })
+
+  test('CI7: a closed gate ignores it, and the practice Reset clears the cooldown', () => {
+    const gated = createInitialState([], [], false)
+    expect(corkIt(gated)).toBe(gated)
+
+    const dummy = createInitialState([{ ...SPITTER, isRanged: false, dummy: true }], [
+      { packNumber: 1, monsterTemplateId: 6, amount: 1 },
+    ])
+    const reset = combatReducer(corkIt(dummy), { type: 'reset' })
+    expect(reset.corkIt.readyTick).toBe(0)
+  })
+
+  test('CI8: the tooltip numbers are the 15 s cooldown and 10 s lockout', () => {
+    expect(skillNumbers(10).corkIt).toEqual({ cooldownTicks: 150, lockoutTicks: 100 })
+  })
+})

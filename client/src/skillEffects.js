@@ -55,6 +55,10 @@ const ENRAGE_MARK_DROP = 13
 // 구슬 원본이 빛을 모으고(0.2초) 날아가(0.62초) 닿기까지의 시간(초). 처치 소리를 이때 낸다.
 export const BURST_ORB_HIT = 0.82
 
+// 씨앗 탄: 원본(magic-missile)의 모으는 0.2초를 건너뛰고 3배로 흘려 약 0.2초에 닿는다.
+const SEED_SKIP = 0.2
+const SEED_SPEED = 3
+
 // Market Price Rage(J 결정 2026-12-04, 목업에서 B와 "오라 그대로"를 골랐다). 시전할 때 금·빨강 폭발과 고리, 버프가
 // 도는 15초 동안 분노 오라. 금은 버프의 금색 테두리, 빨강은 분노 막대와 맞춘다.
 const RAGE_BURST = ['#1e0606', '#5a0c10', '#a8181c', '#e0401c', '#ff8a2a', '#ffc84a', '#fff0a0', '#ffffff']
@@ -147,6 +151,15 @@ function burst(effect, at, blow, baseHeight, options, timing) {
   return spec(effect, anchor(center(at), height), { height, aim, flip: blow.dx < 0, ...options }, timing)
 }
 
+// 구슬과 같은 그림을 모으는 시간 없이(skip) 빠르게 흘려서, 피해 숫자와 거의 같이 닿게 한다.
+function seedShot(from, to, seed) {
+  const dx = to.x - from.x
+  const dy = to.y - from.y
+  return spec('seedShot', { x: from.x - to.x + HALF, y: from.y - to.y + HALF }, {
+    palette: LEAF, height: 0, reach: Math.hypot(dx, dy) / EFFECT_SCALE, angle: Math.atan2(dy, dx), seed,
+  }, { body: 'player', skip: SEED_SKIP, speed: SEED_SPEED })
+}
+
 function effectFor(event, player, positionOf) {
   if (event.type === 'cast' && event.ability === 'brutalSwing') {
     return spec('swing', { x: HALF, y: HALF }, {
@@ -212,6 +225,10 @@ function effectFor(event, player, positionOf) {
   const at = positionOf(event.target)
   if (!at) return undefined
 
+  // 주인공이 맞은 것 중 씨앗 난사와 규칙서가 shot을 붙인 평타는 씨앗이 날아온다.
+  const shooter = event.target === 'player' ? positionOf(event.source) : null
+  if (shooter && (event.ability === 'volley' || event.shot)) return seedShot(shooter, at, event.seq)
+
   if (event.ability === 'bleed') {
     return spec('bleed', { x: HALF, y: FRAME_SIZE - 1 }, {}, { body: event.target, stopAfter: BLEED_SECONDS })
   }
@@ -254,7 +271,7 @@ function withSlamArcs(events) {
 // 같은 칸인지 가를 때 쓰는 자리. 칸에 그리는 이펙트(body도 대상도 없는 것)는 사건이 가진 칸 번호를 쓴다.
 function tileOf(made, event, positionOf) {
   if (made.effect === 'sproutGather' || made.effect === 'collect') return { x: event.x * FRAME_SIZE, y: event.y * FRAME_SIZE }
-  return positionOf(made.effect === 'burstOrb' ? event.source : made.body ?? event.target)
+  return positionOf(made.effect === 'burstOrb' || made.effect === 'seedShot' ? event.source : made.body ?? event.target)
 }
 
 export function effectsFor(events, player, positionOf) {

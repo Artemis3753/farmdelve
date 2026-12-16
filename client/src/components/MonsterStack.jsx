@@ -7,6 +7,7 @@
 import { bodyOffset, HERO_RISE } from '../sprites.js'
 import { bleedRatio } from '../skills.js'
 import { t } from '../i18n.js'
+import { CORK_IT_LOCKOUT_TICKS } from '../combat/rules.js'
 
 // 막대 줄 사이의 틈(px). 대상 테두리가 들어갈 자리다.
 const BAR_GAP = 2
@@ -98,6 +99,7 @@ function MonsterStack({ monsters, templateOf, targetId, tick, withPlayer, scale,
         // 한 마리면 칸의 테두리(.tile-target)가 이미 누구인지 말해 주지만, 여럿이면 칸 표시만으로는 그중 누구인지
         // 알 수 없어서 막대마다 단다.
         if (stacked && m.id === targetId) className += ' monster-bar-target'
+        if (m.volley) className += ' monster-bar-casting'
         return (
           <MiniHpBar
             key={m.id}
@@ -113,6 +115,11 @@ function MonsterStack({ monsters, templateOf, targetId, tick, withPlayer, scale,
                 누가 걸렸는지 알아야 하기 때문이다. 처음에는 칸 구석의 점과 숫자였는데 몬스터 그림 밑에 깔려 보이지
                 않았고, 막대 밑 줄도 몬스터 머리에 겹쳐 안 보여서 막대 위 허공으로 올렸다. */}
             {m.bleed !== null && <span className="bleed-gauge" style={{ '--left': bleedRatio(tick, m.bleed.endTick) }} />}
+            {/* 원거리 몬스터만 volley·lockoutEndTick을 가진다. */}
+            {m.volley && <span className="cast-gauge cast-gauge-channel" />}
+            {!m.volley && tick < m.lockoutEndTick && (
+              <span className="cast-gauge cast-gauge-locked" style={{ '--done': (m.lockoutEndTick - tick) / CORK_IT_LOCKOUT_TICKS }} />
+            )}
           </MiniHpBar>
         )
       })}
