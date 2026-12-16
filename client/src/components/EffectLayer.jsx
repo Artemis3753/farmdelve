@@ -84,7 +84,8 @@ function ovalBody(w, h) {
 const MAX_STEP = 0.05
 
 // 복도 위아래로 더 그리는 길이(아트 픽셀). 맨 윗줄·아랫줄의 이펙트가 복도 끝에서 잘리지 않게 한다.
-const MARGIN = FRAME_SIZE
+// 맨 윗줄에 붙은 보스의 느낌표가 복도 위로 두 칸 반쯤 나가서 세 칸을 둔다.
+const MARGIN = FRAME_SIZE * 3
 
 // 숫자 글꼴. HUD와 같은 픽셀 글꼴이다.
 const NUMBER_FONT = "'Galmuri11', monospace"

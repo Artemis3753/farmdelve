@@ -291,6 +291,12 @@
   animation: cast-channel 0.25s linear infinite;
 }
 
+.hud-bar-stopped { justify-content: center; }
+.hud-bar-cast.hud-bar-stopped .hud-bar-fill {
+  background: #2f9e44;
+  animation: none;
+}
+
 /* 지도 아래 띠(HUD C). 가운데 기둥(분노·체력·스킬)이 정확히 가운데 오게 양옆을 같은 폭으로 나눈다. 양 끝
    여백은 16px만 둔다 — Abandon run은 오른쪽 위 런 판으로 옮겼고(2026-12-04), 오른쪽 칸은 딜 미터가 끝까지
    채운다. 좁은 창에서는 양옆이 줄어든다. 띠를 창 맨 아래까지 칠하는 것은
@@ -773,6 +779,25 @@
   to {
     background-position-x: -11.31px;
   }
+}
+
+.cast-gauge-stopped {
+  background: #2f9e44;
+}
+
+.cast-stopped-text {
+  position: absolute;
+  bottom: 100%;
+  left: 50%;
+  transform: translateX(-50%);
+  margin-bottom: 16px;
+  color: #6dff8a;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  text-shadow: 1px 1px 0 #000, -1px 1px 0 #000, 1px -1px 0 #000, -1px -1px 0 #000;
+  pointer-events: none;
 }
 
 /* 시전 중인 막대는 위에 쌓인 다른 몬스터의 막대에 가리지 않게 올린다. */

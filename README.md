@@ -106,7 +106,8 @@ five skills share a global cooldown: two build Rage, three spend it, one of
 the spenders leaves a bleed and one turns Rage into health. Two more are cooldowns off the global cooldown:
 one raises all damage, the other marks a patch of ground where enemies take
 more. The seed-spitting monster stays eight tiles back and fires volleys of seeds, which
-Cork It, a melee interrupt on its own cooldown, can stop. A damage meter breaks the damage down by skill. Hits have some weight: a
+Cork It, a melee interrupt on its own cooldown, can stop. From tier 3 the boss also channels a heal to interrupt;
+every second it gets off makes it hit harder, turn redder and burn with a fiercer aura. A damage meter breaks the damage down by skill. Hits have some weight: a
 monster slides back when struck, and a critical hit shakes the corridor and
 freezes the picture for a moment.
 

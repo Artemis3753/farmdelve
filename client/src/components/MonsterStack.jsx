@@ -43,7 +43,7 @@ export function MiniHpBar({ hp, max, className = '', children, ...rest }) {
 
 // monsters는 규칙서의 배열에서 이 칸만 거른 것이라 id 순서다. 그래서 막대 순서가 틱마다 바뀌지 않는다.
 // tick은 출혈이 얼마나 남았는지 셈하는 지금 시각이다. withPlayer는 플레이어도 이 칸에 서 있는가, scale은 배율, roomAbove는 이 칸 위로 화면 끝까지 남은 길이(px)다.
-function MonsterStack({ monsters, templateOf, targetId, tick, withPlayer, scale, roomAbove, onSelect }) {
+function MonsterStack({ monsters, templateOf, targetId, stoppedIds, tick, withPlayer, scale, roomAbove, onSelect }) {
   const stacked = monsters.length > 1
   const barStep = BAR_HEIGHT * (scale - 1) + BAR_GAP
 
@@ -99,7 +99,8 @@ function MonsterStack({ monsters, templateOf, targetId, tick, withPlayer, scale,
         // 한 마리면 칸의 테두리(.tile-target)가 이미 누구인지 말해 주지만, 여럿이면 칸 표시만으로는 그중 누구인지
         // 알 수 없어서 막대마다 단다.
         if (stacked && m.id === targetId) className += ' monster-bar-target'
-        if (m.volley) className += ' monster-bar-casting'
+        const stopped = !m.volley && stoppedIds.has(m.id)
+        if (m.volley || stopped) className += ' monster-bar-casting'
         return (
           <MiniHpBar
             key={m.id}
@@ -121,6 +122,13 @@ function MonsterStack({ monsters, templateOf, targetId, tick, withPlayer, scale,
                 className="cast-gauge cast-gauge-channel"
                 style={{ width: `${hpPercent(m.volley.endTick - tick, VOLLEY_DURATION_TICKS)}%` }}
               />
+            )}
+            {/* 끊긴 시전 막대는 초록으로 가득 채워 잠깐 남긴다. 글자는 6px 막대에 안 들어가서 위에 띄운다. */}
+            {stopped && (
+              <>
+                <span className="cast-gauge cast-gauge-stopped" />
+                <span className="cast-stopped-text">{t('Interrupted!')}</span>
+              </>
             )}
           </MiniHpBar>
         )

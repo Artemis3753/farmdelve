@@ -51,6 +51,8 @@ const EMBER = ['#2a0a04', '#6a1a08', '#b8380c', '#f06a14', '#ff9a2a', '#ffc84a',
 
 // 느낌표 원본은 키 38픽셀인 캐릭터의 머리 위에 뜬다. 몬스터(16) 머리 위에 오도록 그만큼 내린다(아트 픽셀).
 const ENRAGE_MARK_DROP = 13
+// 보스의 머리는 가운데 칸에서 이만큼(아트 픽셀) 위에 있다(sprites.js의 bossPlacement, ×4 화면 기준).
+const BOSS_HEAD_RISE = 38
 
 // 구슬 원본이 빛을 모으고(0.2초) 날아가(0.62초) 닿기까지의 시간(초). 처치 소리를 이때 낸다.
 export const BURST_ORB_HIT = 0.82
@@ -180,6 +182,12 @@ function effectFor(event, player, positionOf) {
     return positionOf(event.target) && spec('enrage', { x: HALF, y: FRAME_SIZE + ENRAGE_MARK_DROP }, { palette: ANGER }, {
       body: event.target,
     })
+  }
+
+  // 흡수에 성공해 강해진 보스도 같은 느낌표를 쓴다.
+  if (event.type === 'empower' && event.first) {
+    const y = FRAME_SIZE + ENRAGE_MARK_DROP - BOSS_HEAD_RISE
+    return positionOf(event.source) && spec('enrage', { x: HALF, y }, { palette: ANGER }, { body: event.source })
   }
 
   // 파열 중첩: 죽은 자리에서 주인공에게 날아가 터지는 구슬. 주인공의 몸을 기준으로 놓아서, 나는 동안 주인공이

@@ -255,6 +255,16 @@ describe('effectsFor', () => {
     expect(spec).toMatchObject({ effect: 'enrage', body: 1, sound: null })
   })
 
+  // 보스는 3×3칸이라 머리가 한 칸짜리 몬스터보다 훨씬 위에 있다.
+  test('EP3: a boss that gains a drain stack gets the mark, higher than a monster', () => {
+    // 같은 시전의 나머지 틱에는 다시 띄우지 않는다.
+    expect(run([{ type: 'empower', source: 1, stacks: 2, first: false }], { 1: at(6, 5) })).toEqual([])
+    const [mark] = run([{ type: 'empower', source: 1, stacks: 1, first: true }], { 1: at(6, 5) })
+    const [enraged] = run([{ type: 'enrage', target: 1 }], { 1: at(6, 5) })
+    expect(mark).toMatchObject({ effect: 'enrage', body: 1, sound: null })
+    expect(mark.y).toBeLessThan(enraged.y - 16)
+  })
+
   // 구슬은 주인공의 몸을 기준으로 놓인다: 죽은 몬스터의 한가운데에서 떠나 주인공 칸의 한가운데(8, 8)에서 터진다.
   test.each([
     ['right', at(8, 5)],

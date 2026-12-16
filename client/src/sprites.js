@@ -174,6 +174,19 @@ export function bossPlacement(scale) {
   }
 }
 
+// 뿌리 흡수로 강해진 보스를 덮는 붉은색의 진하기. 시전 한 번 분량(4중첩)마다 한 단계씩 진해지고, 몸의 무늬가
+// 보이도록 1까지 올리지 않는다.
+const EMPOWER_TINT_ALPHAS = [0, 0.2, 0.35, 0.5, 0.65]
+
+export function empowerTintAlpha(stacks) {
+  return EMPOWER_TINT_ALPHAS[Math.ceil(stacks / 4)]
+}
+
+// 오라의 강도(0~1). 몸의 색과 같은 때에 한 단계씩 커진다.
+export function empowerAuraIntensity(stacks) {
+  return Math.ceil(stacks / 4) / 4
+}
+
 // 동작 → [시트 파일, 프레임 번호들, 프레임 하나의 길이(밀리초)].
 export const BOSS_POSES = {
   idle: ['GiantBambooIdle', [0, 1, 2, 3, 4, 5], 180],

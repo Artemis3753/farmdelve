@@ -15,6 +15,8 @@ import { visualNow } from '../hitStop.js'
 import {
   attackSource,
   bossPlacement,
+  empowerAuraIntensity,
+  empowerTintAlpha,
   bossPose,
   bossSource,
   directionToward,
@@ -32,6 +34,7 @@ import {
   LUNGE_MS,
   MONSTER_SHEETS,
 } from '../sprites.js'
+import { AURA_RISE, createBossAura } from '../bossAura.js'
 
 // 주인공이 공격 자세로 서 있는 시간. GCD(1초)보다 훨씬 짧아야 연타할 때마다 휘두르는 게 따로 보인다.
 const ATTACK_MS = 220
@@ -49,6 +52,8 @@ const GLOW_MS = 900
 // 분노 어픽스로 피해가 2배가 된 몬스터에 덮는 빨강(J 결정 A, 2026-12-04). 반투명이라 무늬가 비쳐서 어떤 몬스터인지는
 // 그대로 보인다. 테두리(B)는 기각 — 1픽셀 선은 붉은 체력 막대·피해 숫자와 섞여 묻힌다.
 const ENRAGED_COLOR = 'rgba(220, 30, 30, 0.55)'
+// 강해진 보스의 빨강. 진하기가 중첩마다 달라서 사본은 불투명하게 만들고 그릴 때 흐리게 덮는다.
+const EMPOWER_COLOR = '#DC1E1E'
 
 // 어둠 속 몬스터의 발밑에 고이는 빛. 안쪽부터 [반지름 비율, 불투명도]이고, 몸보다 넓어야 옆으로 비친다(아트 px).
 const POOL_COLOR = '134, 184, 232'
@@ -94,7 +99,7 @@ const SHEET_NAMES = [
   ...new Set(Object.values(BOSS_POSES).map(([name]) => name)),
 ]
 
-// 파일 이름 → { image, white, gold, enraged }. 모듈에 한 번만 두어서 Try again으로 화면이 새로 만들어져도 다시 받지 않는다.
+// 파일 이름 → { image, white, gold, enraged, red }. 모듈에 한 번만 두어서 Try again으로 화면이 새로 만들어져도 다시 받지 않는다.
 const sheets = new Map()
 
 // 시트를 같은 모양의 한 가지 색으로 칠한 사본(번쩍임의 흰색, 버프의 금색). source-in은 "이미 그려진 픽셀
@@ -128,7 +133,7 @@ function overlay(image, color) {
 function loadSheets() {
   if (sheets.size > 0) return
   for (const name of SHEET_NAMES) {
-    const sheet = { image: null, white: null, gold: null, enraged: null }
+    const sheet = { image: null, white: null, gold: null, enraged: null, red: null }
     sheets.set(name, sheet)
     const image = new Image()
     // 다 받은 뒤에만 채운다. 그 전에는 그리는 쪽이 건너뛴다 — 받는 동안에도 클릭과 체력 막대는 DOM이라 움직인다.
@@ -137,6 +142,7 @@ function loadSheets() {
       sheet.white = tint(image, '#FFFFFF')
       sheet.gold = tint(image, GLOW_COLOR)
       sheet.enraged = overlay(image, ENRAGED_COLOR)
+      sheet.red = tint(image, EMPOWER_COLOR)
     }
     image.src = `/art/sprites/${name}.png`
   }
@@ -189,7 +195,7 @@ function SpriteLayer({ player, monsters, events, channel, glowing, defeated, nam
   const height = CORRIDOR_HEIGHT * tile
   const scale = tile / FRAME_SIZE
   const rise = HERO_RISE * scale
-  const headroom = Math.max(HERO_RISE * scale, bossPlacement(scale).rise)
+  const headroom = Math.max(HERO_RISE * scale, bossPlacement(scale).rise, AURA_RISE * scale)
 
   // 격자와 같은 프레임에 바뀌어야 해서 useLayoutEffect다(useMotions와 같은 이유).
   useLayoutEffect(() => {
@@ -238,6 +244,7 @@ function SpriteLayer({ player, monsters, events, channel, glowing, defeated, nam
     canvas.width = Math.round(width * dpr)
     canvas.height = Math.round((height + headroom) * dpr)
     const bossSpot = bossPlacement(scale)
+    const aura = createBossAura()
 
     // 시트에서 한 프레임을 오려 (left, top)에 그린다. 번쩍이는 중이면 흰 사본을 쓴다.
     function drawFrame(name, { sx, sy }, left, top, flashing, frameHeight = FRAME_SIZE, variant = 'image') {
@@ -381,17 +388,27 @@ function SpriteLayer({ player, monsters, events, channel, glowing, defeated, nam
       const { dx, dy } = pose === 'charge' ? { dx: 0, dy: 0 } : lungeOffset(direction, lungedFor, scale)
       // 흡수하는 동안은 연사하는 몬스터처럼 좌우로 떤다. 돌진 예고와 같은 자세라 떨림이 둘을 가른다.
       const trembling = boss.drain ? (Math.floor(now / TREMBLE_MS) % 2 ? scale : -scale) : 0
-      ctx.drawImage(
-        flashing ? sheet.white : sheet.image, sx, sy, BOSS_FRAME_SIZE, BOSS_FRAME_SIZE,
+      const draw = (source) => ctx.drawImage(
+        source, sx, sy, BOSS_FRAME_SIZE, BOSS_FRAME_SIZE,
         left + bossSpot.left + dx + trembling, top + bossSpot.top + dy,
         BOSS_FRAME_SIZE * bossSpot.pixel, BOSS_FRAME_SIZE * bossSpot.pixel,
       )
+      draw(flashing ? sheet.white : sheet.image)
+      // 맞아서 번쩍이는 순간은 흰색이 이긴다.
+      if (boss.empower > 0 && !flashing) {
+        ctx.globalAlpha = empowerTintAlpha(boss.empower)
+        draw(sheet.red)
+        ctx.globalAlpha = 1
+      }
     }
 
     let frameId
+    let last = visualNow(performance.now(), slowFromRef.current, stopsRef.current)
     // 보스를 잡은 뒤 느려지는 동안 숨쉬기·돌진·번쩍임도 같이 느려진다(slowMotion.js).
     function draw(realNow) {
       const now = visualNow(realNow, slowFromRef.current, stopsRef.current)
+      const dt = Math.max(0, now - last) / 1000
+      last = now
       frameId = requestAnimationFrame(draw)
       // 원점을 격자의 왼쪽 위로 옮겨서, 아래 계산은 늘린 만큼을 몰라도 된다.
       ctx.setTransform(dpr, 0, 0, dpr, 0, headroom * dpr)
@@ -435,6 +452,13 @@ function SpriteLayer({ player, monsters, events, channel, glowing, defeated, nam
         })
       }
 
+      // 강해진 보스의 오라. 뒤층은 모든 몸보다 먼저 그려야 옆에 선 주인공을 덮지 않는다.
+      const empowered = placed.find(({ monster }) => monster.empower > 0)
+      if (empowered) {
+        aura.update(empowerAuraIntensity(empowered.monster.empower), dt)
+        aura.draw(ctx, 'back', empowered.bodyLeft, empowered.bodyTop, scale)
+      }
+
       // 바닥에 놓이는 것은 어느 몸보다도 먼저 그린다. 웅덩이를 다 그린 뒤에 그림자를 그려야, 옆 몬스터의 빛이
       // 그림자를 지우지 않는다.
       for (const { bodyLeft, bodyTop, glow } of placed) drawPool(bodyLeft, bodyTop, glow)
@@ -454,7 +478,10 @@ function SpriteLayer({ player, monsters, events, channel, glowing, defeated, nam
           const inside = distanceBetween(monster, scene.player) <= 0
           bodies.push({
             depth: inside ? Math.min(depth, heroDepth - 0.1) : depth,
-            paint: () => drawBoss(monster, now, bodyLeft, bodyTop, monsterFacing(monster, scene.player)),
+            paint: () => {
+              drawBoss(monster, now, bodyLeft, bodyTop, monsterFacing(monster, scene.player))
+              if (monster.empower > 0) aura.draw(ctx, 'front', bodyLeft, bodyTop, scale)
+            },
           })
           continue
         }

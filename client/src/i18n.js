@@ -79,6 +79,7 @@ const KO = {
   'Duration {base} +{per} / Rage': '지속 {base} +{per} / 분노',
   'Cooldown {time}': '재사용 {time}',
   Interrupt: '차단',
+  'Interrupted!': '차단 성공!',
   'Root Drain': '뿌리 흡수',
   'ATK +{n}%': '공격력 +{n}%',
 
