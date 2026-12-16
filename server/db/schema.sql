@@ -393,7 +393,11 @@ CREATE TABLE monster_template (
   -- The boss has no monster_pack row: it appears where the last monster dies, a
   -- rule with no position to store. With two dungeons, make dungeon_template
   -- point at its boss through a foreign key instead.
-  is_boss BOOLEAN NOT NULL DEFAULT false
+  is_boss BOOLEAN NOT NULL DEFAULT false,
+
+  -- Holds at range, auto-attacks from there and casts the volley. A column, so
+  -- the client does not match on the name.
+  is_ranged BOOLEAN NOT NULL DEFAULT false
 );
 
 

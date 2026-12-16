@@ -126,11 +126,12 @@ export async function getTemplates() {
       autoAttack: number;
       autoAttackSeconds: number;
       isBoss: boolean;
+      isRanged: boolean;
     }>(
       `SELECT monster_template_id AS "monsterTemplateId", name, hp, armor,
               auto_attack AS "autoAttack",
               EXTRACT(EPOCH FROM auto_attack_interval)::float8 AS "autoAttackSeconds",
-              is_boss AS "isBoss"
+              is_boss AS "isBoss", is_ranged AS "isRanged"
          FROM monster_template
         ORDER BY monster_template_id`,
     ),
