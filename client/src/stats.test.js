@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { applyFood, gearStats, sheetStats, talentKeys, upgradedStat } from './stats.js'
+import { applyFood, gearStats, sheetDiff, sheetStats, talentKeys, upgradedStat } from './stats.js'
 
 // 케이스 목록과 이유는 docs/test-plan.md의 Q절(GS1~GS8)에 있다. 정답은 백로그 공식
 // base × (1 + 0.1 × 단계)에서 손으로 뽑은 숫자다.
@@ -136,5 +136,51 @@ describe('talentKeys', () => {
 
   test('is empty when nothing is owned', () => {
     expect(talentKeys({ talents: [] }, TALENTS)).toEqual([])
+  })
+})
+
+describe('sheet difference for a bag piece', () => {
+  // 모자 템플릿에 칸 이름이 있어야 어느 칸과 바꿀지 안다.
+  const templates = {
+    gear: TEMPLATES.gear.map((g, i) => ({ ...g, slot: ['weapon', 'head', 'chest', 'legs', 'feet'][i] })),
+  }
+  const player = (equippedHat, bagHat) => ({
+    ...PLAYER,
+    gear: PLAYER.gear.map((g) => {
+      if (g.gearInstanceId === 2) return { ...g, upgradeLevel: equippedHat }
+      if (g.gearInstanceId === 6) return { ...g, upgradeLevel: bagHat }
+      return g
+    }),
+  })
+  const diff = (equippedHat, bagHat) => {
+    const who = player(equippedHat, bagHat)
+    return sheetDiff(who, templates, who.gear[5])
+  }
+
+  test('a better hat raises HP, armor, crit and power but not attack', () => {
+    const better = diff(0, 3)
+
+    expect(better).toMatchObject({ maxHp: 150, armor: 8 })
+    expect(better.critChance).toBeGreaterThan(0)
+    expect(better).not.toHaveProperty('attackPower')
+  })
+
+  test('a worse hat gives negative numbers', () => {
+    const worse = diff(3, 0)
+
+    expect(worse).toMatchObject({ maxHp: -150, armor: -8 })
+    expect(worse.critChance).toBeLessThan(0)
+  })
+
+  test('the piece replaces the one in its own slot', () => {
+    // 가방의 +10 신발을 끼우면 +0 신발과 바뀐다. 모자 칸은 그대로다.
+    const boots = { gearInstanceId: 7, gearTemplateId: 5, upgradeLevel: 10 }
+    const who = { ...PLAYER, gear: [...PLAYER.gear, boots] }
+
+    expect(sheetDiff(who, templates, boots)).toMatchObject({ maxHp: 500, armor: 28 })
+  })
+
+  test('an equal hat changes nothing', () => {
+    expect(diff(3, 3)).toEqual({})
   })
 })

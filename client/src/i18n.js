@@ -92,6 +92,14 @@ const KO = {
   Power: '종합 공격력',
   Crit: '치명타',
 
+  // 툴팁(tooltips.js)
+  Weapon: '무기',
+  Head: '머리',
+  Chest: '가슴',
+  Legs: '다리',
+  Feet: '발',
+  'Tier {min}–{max}': '{min}–{max}단',
+
   // 장소·창 제목
   Shelter: '거처',
   Greenhouse: '온실',

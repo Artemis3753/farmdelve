@@ -216,3 +216,6 @@
   30% { transform: translateY(calc(-4px * var(--scale))); }
   60% { transform: none; }
 }
+
+/* 등급이 있는 표찰의 +N은 등급 색 글씨다. 어두운 외곽선이 있어서 밝은 표찰 위에서도 읽힌다. */
+.smithy-tag-level[class*='grade-'] { color: var(--grade); }

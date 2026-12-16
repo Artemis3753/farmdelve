@@ -1,17 +1,13 @@
 import { useEffect, useState } from 'react'
 import { playSound } from '../audio.js'
 import { t } from '../i18n.js'
+import { crestGrade } from '../grades.js'
 import { mergeStack } from '../stacks.js'
 import { foodBonusText } from '../stats.js'
+import { stackTooltip } from '../tooltips.js'
+import { useHover } from '../useHover.js'
 import ItemIcon from './ItemIcon.jsx'
-
-// 문장 전환 줄의 색(2026-12-06 J). 재료와 결과물 이름을 각자 문장 그림의 금속색으로 칠해서, 다른 정제 줄과 갈리고
-// 어느 단계에서 어느 단계로 가는지 색으로도 읽힌다. 문장 그림이 금(Harvest)·은(Sprout)·동(Seed)이라 같은 색을 쓴다.
-const CREST_COLORS = {
-  'Harvest Crest': 'crest-harvest',
-  'Sprout Crest': 'crest-sprout',
-  'Seed Crest': 'crest-seed',
-}
+import Tooltip from './Tooltip.jsx'
 
 // 제작 창. 대장간(정제)과 거처(요리)가 같이 쓰고, 어느 레시피를 보여 줄지는 부르는 쪽이 recipes로 정한다.
 // 레시피를 DB에 더하면 여기는 그림(ItemIcon의 표)만 더하면 된다.
@@ -20,6 +16,7 @@ const CREST_COLORS = {
 function CraftPanel({ title, recipes, templates, player, onPlayerChange, onClose }) {
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState(null)
+  const [hover, bind] = useHover()
 
   // 특성 창과 같이 Esc로도 닫힌다.
   useEffect(() => {
@@ -81,9 +78,9 @@ function CraftPanel({ title, recipes, templates, player, onPlayerChange, onClose
                   const name = nameOf(ingredient.stackTemplateId)
                   const held = heldOf(ingredient.stackTemplateId)
                   return (
-                    <span key={ingredient.stackTemplateId} className="craft-ingredient">
+                    <span key={ingredient.stackTemplateId} className="craft-ingredient" {...bind({ stack: name })}>
                       <ItemIcon of={name} className="craft-icon" />
-                      <span className={CREST_COLORS[name]}>{t(name)}</span>
+                      <span className={crestGrade(name)}>{t(name)}</span>
                       {/* 보유/필요. 대장간의 재료 칸과 같은 표기다. */}
                       <span className={held < ingredient.amount ? 'craft-short' : undefined}>
                         {held}/{ingredient.amount}
@@ -93,10 +90,10 @@ function CraftPanel({ title, recipes, templates, player, onPlayerChange, onClose
                 })}
               </span>
               <span>→</span>
-              <span className="craft-ingredient">
+              <span className="craft-ingredient" {...bind({ stack: crafted })}>
                 <ItemIcon of={crafted} className="craft-icon" />
                 {/* 받는 양은 1개가 아닐 때만 적는다. */}
-                <span className={CREST_COLORS[crafted]}>
+                <span className={crestGrade(crafted)}>
                   {t(crafted)}
                   {recipe.craftedAmount > 1 && ` ×${recipe.craftedAmount}`}
                 </span>
@@ -125,6 +122,7 @@ function CraftPanel({ title, recipes, templates, player, onPlayerChange, onClose
       </ul>
       <p className="craft-message" role="status">{message}</p>
       <button type="button" className="hud-button" onClick={onClose} autoFocus>{t('Close')}</button>
+      {hover && <Tooltip {...stackTooltip(hover.what.stack, player, templates)} at={hover.rect} />}
     </section>
   )
 }

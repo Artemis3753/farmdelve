@@ -89,6 +89,14 @@ div.shelter-cell:hover::after { content: none; }
   background-position-y: 0;
 }
 
+/* 등급이 있는 꼬리표는 그림 대신 등급 색 바탕을 쓴다. */
+.shelter-tag[class*='grade-'] {
+  padding-left: 0;
+  color: #fff;
+  background: var(--grade-deep);
+  box-shadow: 0 0 0 calc(1px * var(--scale)) #1d1428;
+}
+
 /* 2프레임(가로)을 홈의 avatar-idle과 같은 박자로 넘긴다. */
 .shelter-mirror {
   background: url(/art/shelter/MirrorHero.png) 0 0 / 200% 100%;
@@ -170,4 +178,5 @@ div.shelter-cell:hover::after { content: none; }
 }
 
 .shelter-stats dd { margin: 0; }
+.shelter-stats dd span { margin-left: calc(2px * var(--scale)); }
 .shelter-stats div:first-child { color: #ffd94a; }

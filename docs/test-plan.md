@@ -1611,6 +1611,30 @@ background each closed it, a click on another ripe cell closed it and harvested 
 auto-repeated key did not, Enter on a focused cell kept its own banner, and untouched it went away by
 itself. No console errors. Not checked: touch, other browsers.
 
+## Hover tooltips and grades (2026-12-16) — `tooltips.js`, `grades.js`, `sheetDiff`
+
+| Case | Checks |
+|---|---|
+| G1 | A gear tooltip has the name, the slot and only the stats the piece has |
+| G2 | Upgrades raise the numbers and add `+N` to the title |
+| G3 | The scythe has no HP or armor line |
+| G4, G5 | A bag piece shows what it adds or takes away against the equipped one |
+| G6 | The same level shows no difference |
+| S1, S2 | A crest lists the held amount, the tiers that drop it and the smithy if it can be converted |
+| S3, S4, S5 | Seeds and crops point to the greenhouse, refined ironroot to the smithy |
+| S6 | Food shows its bonuses and the shelter |
+| S7 | Something never held reads 0 |
+| Grades | Gear changes colour at +5, +10, +15 and +20; each of the five crests has its own grade |
+| Title | The gear tooltip's title takes the grade of the upgrade level |
+| Sheet | A bag piece replaces the one in its own slot; better gives positive numbers, worse negative, equal none |
+
+By hand (2026-12-16, headless Chrome): tooltips in the shelter, smithy, craft and cook panels,
+greenhouse seed cards and the tier start panel stayed inside the window, a disabled food row still
+showed one, the box hid on the gear waiting for a discard confirmation, and the Korean text
+appeared with `?lang=ko`. No console errors with `?lang=ko`. With gear at +0, +5, +10, +15 and
++20 the badges and glows matched their grades and the stat panel showed the bag preview without
+overflowing. Not checked: a disabled seed card, the reduced-motion setting, touch, other browsers.
+
 ## Not covered yet
 
 - The rest of the skill kit: the tier 2 talent that spreads the bleed to a second target,

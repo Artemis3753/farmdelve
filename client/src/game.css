@@ -1386,6 +1386,8 @@
 .crest-harvest { color: #ffd24a; }
 .crest-sprout { color: #a6e3e0; }
 .crest-seed { color: #d9824a; }
+.crest-heirloom { color: #c99bff; }
+.crest-prize { color: #7cc0ff; }
 
 .craft-message {
   min-height: 1em;
@@ -1491,4 +1493,115 @@ button.sign:active .sign-icon { top: calc(50% - 3.5 * var(--px)); }
   box-shadow: inset 0 calc(-1 * var(--px)) #c08a50;
   color: #3b2420;
   text-shadow: none;
+}
+
+/* 호버 툴팁(Tooltip.jsx). body에 그려서 화면의 글꼴을 물려받지 않으므로 여기서 정한다. pointer-events: none은 상자가
+   대상을 덮어도 호버가 끊기지 않게 한다. */
+.hover-tooltip {
+  position: fixed;
+  z-index: 100;
+  width: max-content;
+  min-width: 180px;
+  padding: 8px 10px;
+  background: rgba(14, 12, 18, 0.95);
+  outline: 1px solid #000;
+  box-shadow: inset 0 0 0 1px #4a3f36;
+  color: #f4ead8;
+  font: 24px/1.25 'Galmuri11', monospace;
+  text-align: left;
+  pointer-events: none;
+}
+
+.hover-tooltip p {
+  margin: 0;
+}
+
+.hover-tooltip .hover-tooltip-title {
+  font-weight: 700;
+}
+
+/* 부위·보유 수. 능력치와 헷갈리지 않게 작고 흐리게 둔다. */
+.hover-tooltip .hover-tooltip-meta {
+  color: #9c92a8;
+  font-size: 12px;
+}
+
+.hover-tooltip-section {
+  margin-top: 6px;
+  padding-top: 6px;
+  border-top: 2px solid #4a3f36;
+}
+
+.hover-tooltip-sources {
+  display: flex;
+  gap: 6px;
+}
+
+/* 얻는 곳은 수치가 아니라 장소라서 상자에 담는다. */
+.hover-tooltip-source {
+  padding: 0 6px;
+  color: #8fd4ff;
+  background: rgba(80, 150, 200, 0.16);
+  box-shadow: inset 0 0 0 1px #3d6c8a;
+  white-space: nowrap;
+}
+
+.hover-tooltip-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 24px;
+}
+
+.tooltip-up {
+  color: #7ee07e;
+}
+
+.tooltip-down {
+  color: #ff6b5a;
+}
+
+/* 등급 색(grades.js). --grade는 글자와 빛, --grade-deep은 +N 꼬리표의 바탕이다. */
+.grade-green { --grade: #6fe06a; --grade-deep: #2c7a37; }
+.grade-blue { --grade: #5cb0ff; --grade-deep: #1f5fae; }
+.grade-purple { --grade: #c98bff; --grade-deep: #6a35a8; }
+.grade-orange { --grade: #ffa53a; --grade-deep: #b85c10; }
+
+.hover-tooltip .hover-tooltip-title[class*='grade-'] { color: var(--grade); }
+
+/* 장비 그림의 빛. 파랑부터 빛나고 주황은 숨 쉬듯 밝아진다. 초록은 색 꼬리표만 쓴다. */
+img.grade-blue,
+img.grade-purple,
+img.grade-orange { filter: drop-shadow(0 0 3px var(--grade)) drop-shadow(0 0 7px var(--grade)); }
+
+img.grade-orange { animation: grade-pulse 1.4s ease-in-out infinite; }
+
+@keyframes grade-pulse {
+  50% { filter: drop-shadow(0 0 6px var(--grade)) drop-shadow(0 0 16px var(--grade)) brightness(1.25); }
+}
+
+/* 문장은 높을수록 효과가 는다. 금부터 글자가 빛나고, 가장 높은 Prize는 반짝인다. */
+.crest-harvest { text-shadow: 0 0 6px rgba(255, 210, 74, 0.55); }
+.crest-heirloom { text-shadow: 0 0 6px #a35cf0, 0 0 12px rgba(163, 92, 240, 0.7); }
+.crest-prize { text-shadow: 0 0 6px #3d8fe0, 0 0 14px rgba(61, 143, 224, 0.8); }
+
+.crest-prize,
+.hover-tooltip .hover-tooltip-title.grade-orange { animation: grade-shimmer 1.4s ease-in-out infinite; }
+
+@keyframes grade-shimmer {
+  50% { filter: brightness(1.6); }
+}
+
+img.crest-harvest { filter: drop-shadow(0 0 4px #ffd24a); }
+img.crest-heirloom { filter: drop-shadow(0 0 5px #a35cf0); }
+img.crest-prize { filter: drop-shadow(0 0 5px #3d8fe0); animation: grade-pulse-crest 1.4s ease-in-out infinite; }
+
+@keyframes grade-pulse-crest {
+  50% { filter: drop-shadow(0 0 10px #7cc0ff) brightness(1.25); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  img.grade-orange,
+  img.crest-prize,
+  .crest-prize,
+  .hover-tooltip .hover-tooltip-title.grade-orange { animation: none; }
 }
