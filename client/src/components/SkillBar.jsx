@@ -41,7 +41,8 @@ const SPENDER_SKILLS = ['overheadSlam', 'whirlingSlash', 'packedLunch']
 // state는 규칙서(combat/rules.js)의 전투 상태 그대로다. 칸마다 쿨·GCD·분노를 직접 읽는다. 단수 방처럼 싸움이
 // 없는 곳은 null을 넘기고, 그때는 아이콘·키 글자·툴팁만 그린다(쿨·GCD를 셀 상태가 없다).
 // attackPower는 툴팁의 피해 숫자용이다. 싸우는 중이면 state에도 있지만, 단수 방은 state가 없어서 따로 받는다.
-function SkillBar({ state, attackPower }) {
+// talents는 특성이 바꾸는 툴팁 숫자(범위 등)용이고, attackPower와 같은 이유로 따로 받는다.
+function SkillBar({ state, attackPower, talents }) {
   if (state === null) {
     return (
       <div className="hud-skills">
@@ -50,7 +51,7 @@ function SkillBar({ state, attackPower }) {
             <li key={n} className="skill-key">
               <img className="skill-icon" src={`/art/${SKILL_ICONS[SLOT_SKILLS[n]]}.png`} alt="" />
               <span className="skill-key-number">{SLOT_KEY_LABELS[n]}</span>
-              <SkillTooltip skill={SLOT_SKILLS[n]} attackPower={attackPower} />
+              <SkillTooltip skill={SLOT_SKILLS[n]} attackPower={attackPower} talents={talents} />
             </li>
           ))}
         </ul>
@@ -127,7 +128,7 @@ function SkillBar({ state, attackPower }) {
               {timer !== null && <span className="skill-key-timer">{timer}</span>}
               {/* 누를 키. 아이콘이 칸을 다 차지해서 구석에 작게 얹는다. */}
               <span className="skill-key-number">{SLOT_KEY_LABELS[n]}</span>
-              <SkillTooltip skill={skill} attackPower={attackPower} />
+              <SkillTooltip skill={skill} attackPower={attackPower} talents={talents} />
             </li>
           )
         })}

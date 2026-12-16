@@ -68,18 +68,45 @@ const seconds = (ticks) => t('{n}s', { n: ticks / TICKS_PER_SECOND })
 const points = (rage) => `${rage / RAGE_PER_POINT}`
 const percent = (multiplier) => `${Math.round((multiplier - 1) * 100)}%`
 
+// 특성 창의 효과 칸 글자(2026-12-16). 툴팁이 같은 특성에서 보여 주는 칸과 같은 숫자를 규칙서에서 읽어 와서,
+// 두 곳의 표기가 어긋나지 않는다. 아는 특성이 아니면 빈 글자라서, 표에 먼저 들어온 특성도 줄은 선다.
+export function talentEffectText(effectKey) {
+  const own = [effectKey]
+  switch (effectKey) {
+    case 'brutal_swing_wide': {
+      const n = skillNumbers(0, own).brutalSwing
+      return `${n.width}×${n.depth}`
+    }
+    case 'whirling_slash_wide': {
+      const n = skillNumbers(0, own).whirlingSlash
+      return `${n.size}×${n.size}`
+    }
+    case 'overhead_slam_refund':
+      return t('Refund {n}', { n: points(skillNumbers(0, own).overheadSlam.refund) })
+    case 'tilling_double_rage':
+      return t('In rift +{n}', { n: points(skillNumbers(0, own).brutalSwing.riftRageGain) })
+    case 'spender_always_crit':
+      return t('Crit')
+    default:
+      return ''
+  }
+}
+
 // 스킬 툴팁의 줄들(이름 줄은 빼고). 줄 하나는 칸 1~2개의 배열이고, 칸이 둘이면 왼쪽·오른쪽 끝에 붙는다(WoW
 // 툴팁의 "자원 | 쿨" 줄 모양). 위 줄에 자원·쿨·지속을, 아래 줄에 효과 숫자를 둔다. 문장은 쓰지 않는다 —
 // 규칙 설명은 docs/design-backlog.md에 있다. 숫자는 모두 규칙서의 skillNumbers에서 읽는다. 피해가 공격력 × 계수라
 // 지금 장비의 공격력을 받는다 — 낫을 강화하면 툴팁 숫자도 같이 오른다.
-export function tooltipLines(skill, attackPower) {
-  const n = skillNumbers(attackPower)[skill]
+export function tooltipLines(skill, attackPower, talents = []) {
+  const n = skillNumbers(attackPower, talents)[skill]
   switch (skill) {
     case 'furiousThrust':
       return [[t('Rage +{n}', { n: points(n.rageGain) })], [t('Damage {n}', { n: n.damage })]]
     case 'brutalSwing':
       return [
-        [t('Rage +{n} / target', { n: points(n.rageGain) })],
+        [
+          t('Rage +{n} / target', { n: points(n.rageGain) }),
+          ...(n.riftRageGain === null ? [] : [t('In rift +{n}', { n: points(n.riftRageGain) })]),
+        ],
         [t('Damage {n} / target', { n: n.damage }), `${n.width}×${n.depth}`],
         [t('Max targets {n}', { n: n.maxTargets })],
       ]
@@ -87,11 +114,17 @@ export function tooltipLines(skill, attackPower) {
       // 포인트별 한 줄(2026-12-03 J). 몇 점에서 얼마인지 계산 없이 읽힌다.
       return [
         [t('Rage {min}–{max}', { min: n.minPoints, max: n.maxPoints })],
-        ...n.damageByPoints.map((damage, i) => [t('{points}  Damage {n}', { points: i + 1, n: damage })]),
+        // 환불은 5포인트 줄의 오른쪽에만 붙는다(특성이 있을 때만 refund가 0보다 크다).
+        ...n.damageByPoints.map((damage, i) => [
+          t('{points}  Damage {n}', { points: i + 1, n: damage }),
+          ...(i + 1 === n.maxPoints && n.refund > 0 ? [t('Refund {n}', { n: points(n.refund) })] : []),
+          ...(i + 1 === n.maxPoints && n.alwaysCrit ? [t('Crit')] : []),
+        ]),
       ]
     case 'whirlingSlash':
       return [
         [t('Rage {min}–{max}', { min: n.minPoints, max: n.maxPoints }), t('{time} / Rage', { time: seconds(n.tickTicks) })],
+        [t('Range'), `${n.size}×${n.size}`],
         // 포인트 하나가 채널 한 바퀴다. 오른쪽은 1~5포인트를 다 썼을 때의 회전 피해 합(적 한 명당)이다. 출혈도
         // 범위 안 모든 적에게 걸리지만(2026-12-06 J) 합에 넣지 않고 아래 두 줄에 따로 둔다 — 틱 피해가 포인트에 따라
         // 달라져서 한 숫자로 못 줄이고, 지속시간도 따로 늘기 때문이다.

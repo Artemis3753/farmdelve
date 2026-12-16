@@ -141,12 +141,37 @@ const SKILLS = {
 // the price of the damage that rage would have dealt.
 const LUNCH_HEAL_PER_POINT = 0.06;
 
+// The tilling_double_rage talent: while the player stands in Tilling's rift, each
+// target Brutal Swing hits gives double Rage. "Standing" is the player's tile, not
+// the monster's. The cap of 5 targets is unchanged, but doubled it means 5 targets
+// give a full 5c in one swing, which the spec's "always two swings" assumed away;
+// that now holds only outside the rift (balance pass, backlog 2026-12-15).
+const RIFT_RAGE_MULTIPLIER = 2;
+
+// Rage one target of an area skill gives right now. Only the swing is an area
+// builder, so the talent check sits here and not in the skill table.
+function swingRageGain(state, skill) {
+  const doubled = state.talents.includes('tilling_double_rage') && inRift(state, state.player);
+  return skill.rageGain * (doubled ? RIFT_RAGE_MULTIPLIER : 1);
+}
+
 // Brutal Swing's area: my row plus one row ahead, 3 wide. Two rows ahead reached
 // monsters behind the player, so backing off while swinging hit everything.
 // Monsters overlap on a tile, so more than 5 can stand in the area and the cap
 // matters. 25 per target is half of Furious Thrust, so hitting 2 equals a
 // single-target builder.
 const SWING_ROWS = 1;
+// The brutal_swing_wide talent adds a third row (my row + 2 ahead, 3×3). It also
+// brings back hits on a chaser behind a retreating player, the hole that the
+// one-row reach closed (backlog, "Brutal Swing's reach"); accepted as its price.
+// The cap of 5 is the base skill's and stays.
+const WIDE_SWING_ROWS = 2;
+
+// Rows ahead of my own that Brutal Swing reaches. The only place that looks at the
+// talent, so the hit test, the painted area and the tooltip cannot disagree.
+function swingRows(talents) {
+  return talents.includes('brutal_swing_wide') ? WIDE_SWING_ROWS : SWING_ROWS;
+}
 const SWING_HALF_WIDTH = 1;
 const SWING_MAX_TARGETS = 5;
 
@@ -158,7 +183,20 @@ const SWING_MAX_TARGETS = 5;
 const SPIN_TICK_INTERVAL = secondsToTicks(0.7);
 const SPIN_TICK_COEFFICIENT = 10;
 
-// Whirling Slash's bleed hits every enemy within range 1 when the channel starts.
+// How far the spin and its bleed reach. The brutal_swing_wide talent has a twin,
+// whirling_slash_wide: range 2 (5×5). Monsters all chase to range 1, so on a
+// standing player it adds almost nothing (3.95 → 4.00 of 4 in range, measured); it
+// pays off when retreating, as a chaser trails two tiles behind (1.0 → 3.0 of 4).
+// That kiting is accepted as the price, like the wide swing's (backlog, 2026-12-15).
+// The only place that looks at the talent, so the channel tick, the bleed, the
+// painted tiles and the tooltip cannot disagree.
+const WIDE_SPIN_RANGE = 2;
+
+function spinRange(talents) {
+  return talents.includes('whirling_slash_wide') ? WIDE_SPIN_RANGE : MELEE_RANGE;
+}
+
+// Whirling Slash's bleed hits every enemy within the spin range when the channel starts.
 // Duration is 4 s + 2 s per point, a multiple of the 2 s tick so ticks fit
 // exactly. Tick damage ignores armor.
 const BLEED_BASE_TICKS = secondsToTicks(4);
@@ -211,6 +249,25 @@ function spenderDamage(points, attackPower) {
   return SPENDER_COEFFICIENT_PER_POINT * points * attackPower;
 }
 
+// The overhead_slam_refund talent: a Slam at the full 5c gives back 2c. A fixed
+// condition, not a chance (WoW's Ruthlessness rolls per point), so the rules keep
+// "same input, same result" without drawing from the seed. It shortens the cycle
+// from 5 Thrusts + Slam to 3 + Slam, about +30% sustained single-target damage at
+// the current numbers (balance pass, backlog 2026-12-15). Only the tooltip and
+// castSkill ask for it, so they cannot disagree.
+const SLAM_REFUND_RAGE = 2 * RAGE_PER_POINT;
+
+function slamRefund(points, talents) {
+  return points === MAX_POINTS && talents.includes('overhead_slam_refund') ? SLAM_REFUND_RAGE : 0;
+}
+
+// The spender_always_crit talent: a Slam at the full 5c always crits. Only the
+// Slam, not Whirling Slash (its channel ticks and bleed roll as usual). Like the
+// refund it is a fixed condition, and the tooltip and castSkill both ask here.
+function spenderCrits(points, talents) {
+  return points === MAX_POINTS && talents.includes('spender_always_crit');
+}
+
 // The numbers the skill tooltip shows. They point at the constants above, since
 // separate tooltip values could drift and make it lie. Units are the rules' own
 // (ticks, rage units, factors); turning them into text is the screen's job
@@ -218,7 +275,7 @@ function spenderDamage(points, attackPower) {
 // shows what the current gear really deals, as WoW tooltips do.
 const MAX_POINTS = RAGE_MAX / RAGE_PER_POINT;
 
-export function skillNumbers(attackPower) {
+export function skillNumbers(attackPower, talents = []) {
   return {
     furiousThrust: {
       damage: SKILLS.furiousThrust.coefficient * attackPower,
@@ -228,16 +285,22 @@ export function skillNumbers(attackPower) {
       // 2.5 leaves a .5 for odd attack power; rounded like the real damage.
       damage: Math.round(SKILLS.brutalSwing.coefficient * attackPower),
       rageGain: SKILLS.brutalSwing.rageGain,
+      // Rage per target while standing in the rift; null without the talent.
+      riftRageGain: talents.includes('tilling_double_rage') ? SKILLS.brutalSwing.rageGain * RIFT_RAGE_MULTIPLIER : null,
       maxTargets: SWING_MAX_TARGETS,
-      // Area = width × depth (my row + SWING_ROWS ahead).
+      // Area = width × depth (my row + swingRows ahead).
       width: SWING_HALF_WIDTH * 2 + 1,
-      depth: SWING_ROWS + 1,
+      depth: swingRows(talents) + 1,
     },
     overheadSlam: {
       minPoints: 1,
       maxPoints: MAX_POINTS,
       // Damage by points; [0] is 1 point.
       damageByPoints: Array.from({ length: MAX_POINTS }, (_, i) => spenderDamage(i + 1, attackPower)),
+      // Rage given back by a Slam at the full 5 points (0 without the talent).
+      refund: slamRefund(MAX_POINTS, talents),
+      // Whether the Slam at the full 5 points always crits.
+      alwaysCrit: spenderCrits(MAX_POINTS, talents),
     },
     whirlingSlash: {
       minPoints: 1,
@@ -251,6 +314,8 @@ export function skillNumbers(attackPower) {
       bleedIntervalTicks: BLEED_TICK_INTERVAL,
       bleedBaseTicks: BLEED_BASE_TICKS,
       bleedTicksPerPoint: BLEED_TICKS_PER_POINT,
+      // The area is a square centered on the player, like Tilling's rift.
+      size: spinRange(talents) * 2 + 1,
     },
     packedLunch: {
       minPoints: 1,
@@ -436,7 +501,10 @@ function createBody(template, scale) {
 // which only tests do.
 // seed starts the random sequences (32-bit integer); the game passes a fresh one
 // per run. Without it neither crits nor drops are rolled, a test-only default.
-export function createInitialState(monsters, packs, gateOpen = true, tier = 1, stats = DEFAULT_STATS, seed = null) {
+// talents is the effect keys of the talents the player owns (stats.js talentKeys).
+// Like gear they cannot change mid-run, so they are kept as given and the skills
+// ask state.talents whether a key is there.
+export function createInitialState(monsters, packs, gateOpen = true, tier = 1, stats = DEFAULT_STATS, seed = null, talents = []) {
   const scale = tierScale(tier);
   const placed = [];
 
@@ -497,6 +565,8 @@ export function createInitialState(monsters, packs, gateOpen = true, tier = 1, s
     playerCrit: stats.crit,
     // Chance added directly by food (0–1); 0 if none or another food.
     playerCritBonus: stats.critBonus ?? 0,
+    // Effect keys of owned talents; skills check them with includes.
+    talents,
     // Current position in the crit random sequence; null means no rolls.
     rngState: seed,
     // Drops draw from their own sequence: sharing one would let each drop roll
@@ -949,18 +1019,20 @@ function cycleTarget(state) {
 // Damages the target (auto-attack and skills both use this). If hp reaches 0 the
 // monster is removed and the nearest aggroed monster becomes the new target (none
 // if there is none).
-function hitTarget(state, target, rawDamage, ability) {
-  return retargetIfLost(damageMonster(state, target, rawDamage, ability));
+function hitTarget(state, target, rawDamage, ability, forceCrit = false) {
+  return retargetIfLost(damageMonster(state, target, rawDamage, ability, forceCrit));
 }
 
 // Damages one monster: reduced by armor, rounded, and removed at hp 0. The target
 // is left alone, so a skill hitting several retargets once after all hits
 // (retargetIfLost). ability is the event's name ('autoAttack' or a SKILLS key). The
 // event's amount is after armor; overkill is not recorded since nothing reads it.
-function damageMonster(state, monster, rawDamage, ability) {
+function damageMonster(state, monster, rawDamage, ability, forceCrit = false) {
   // Crit is rolled per hit: an area skill hitting five rolls five times (WoW does
-  // too).
-  const rolled = rollCrit(state);
+  // too). A forced crit (talent) still draws, so the random sequence is the same
+  // with or without the talent, and only the result is overridden.
+  const drawn = rollCrit(state);
+  const rolled = forceCrit ? { ...drawn, crit: true } : drawn;
   const critMultiplier = rolled.crit ? CRIT_MULTIPLIER : 1;
 
   // Cooldown multiplier, crit and armor are multiplied together and rounded once
@@ -1150,7 +1222,7 @@ function castSkill(state, skillId) {
     ? spenderDamage(points, state.playerAttackPower)
     : skill.coefficient * state.playerAttackPower;
   const rage = skill.spender
-    ? state.rage - points * RAGE_PER_POINT
+    ? state.rage - points * RAGE_PER_POINT + slamRefund(points, state.talents)
     : Math.min(RAGE_MAX, state.rage + skill.rageGain);
 
   // The cast is recorded only once the skill is certain to fire; a skill that
@@ -1158,7 +1230,7 @@ function castSkill(state, skillId) {
   const cast = record(state, { type: 'cast', source: 'player', ability: skillId });
 
   return {
-    ...hitTarget(cast, target, rawDamage, skillId),
+    ...hitTarget(cast, target, rawDamage, skillId, skill.spender && spenderCrits(points, state.talents)),
     rage,
     gcdReadyTick: state.tick + GCD_TICKS,
   };
@@ -1166,18 +1238,27 @@ function castSkill(state, skillId) {
 
 
 // Whether tile (x, y) is in the player's Brutal Swing area (3 tiles in my row + 3
-// in the row ahead). My row is included because the player can walk through
+// in each row ahead, one row or two with the talent). My row is included because the player can walk through
 // monsters, and without it only overlapping enemies would be missed. fwd gives
 // "tiles ahead" (depth, 0 for my row) and "tiles sideways" (side), so one formula
 // works in all four directions. The screen paints the area with this function too,
 // so painted and real tiles cannot differ.
-export function inSwingArea(player, x, y) {
+export function inSwingArea(player, x, y, talents = []) {
   const fwd = DIRECTIONS[player.facing];
   const rx = x - player.x;
   const ry = y - player.y;
   const depth = rx * fwd.dx + ry * fwd.dy;
   const side = Math.abs(rx * fwd.dy - ry * fwd.dx);
-  return depth >= 0 && depth <= SWING_ROWS && side <= SWING_HALF_WIDTH;
+  return depth >= 0 && depth <= swingRows(talents) && side <= SWING_HALF_WIDTH;
+}
+
+
+// Whether tile (x, y) is in Whirling Slash's area, a square around the player. The
+// screen paints the spin with this function, so painted and real tiles cannot
+// differ. Monsters are tested with distanceBetween directly, which also counts a
+// boss's body.
+export function inSpinArea(player, x, y, talents = []) {
+  return distanceBetween({ x, y }, player) <= spinRange(talents);
 }
 
 
@@ -1188,17 +1269,17 @@ export function inSwingArea(player, x, y) {
 // If the target is already in the area (my tile included) it does not turn, so the
 // skill never overrides a deliberate facing. Otherwise it turns along the larger
 // axis, horizontal on a tie.
-function facingToward(player, target) {
-  return swingReaches(player, target) ? player.facing : directionTo(player, target);
+function facingToward(player, target, talents) {
+  return swingReaches(player, target, talents) ? player.facing : directionTo(player, target);
 }
 
 
 // Whether any tile of the monster's body is in the Brutal Swing area.
-function swingReaches(player, monster) {
+function swingReaches(player, monster, talents) {
   const reach = monster.reach ?? 0;
   for (let y = monster.y - reach; y <= monster.y + reach; y++) {
     for (let x = monster.x - reach; x <= monster.x + reach; x++) {
-      if (inSwingArea(player, x, y)) return true;
+      if (inSwingArea(player, x, y, talents)) return true;
     }
   }
   return false;
@@ -1209,7 +1290,7 @@ function swingReaches(player, monster) {
 // in the area), then the nearest to the player. On a tie the lower id wins; the
 // array is in id order and sort keeps tie order, so ids need no comparison.
 function swingTargets(state) {
-  const inArea = state.monsters.filter((m) => swingReaches(state.player, m));
+  const inArea = state.monsters.filter((m) => swingReaches(state.player, m, state.talents));
 
   const isTarget = (m) => (m.id === state.targetId ? 0 : 1);
   inArea.sort(
@@ -1231,7 +1312,7 @@ function swingTargets(state) {
 function castAreaSkill(state, skill, skillId) {
   const target = state.monsters.find((m) => m.id === state.targetId);
   const turned = target
-    ? { ...state, player: { ...state.player, facing: facingToward(state.player, target) } }
+    ? { ...state, player: { ...state.player, facing: facingToward(state.player, target, state.talents) } }
     : state;
   const hit = swingTargets(turned);
 
@@ -1240,7 +1321,7 @@ function castAreaSkill(state, skill, skillId) {
 
   return {
     ...retargetIfLost(next),
-    rage: Math.min(RAGE_MAX, state.rage + hit.length * skill.rageGain),
+    rage: Math.min(RAGE_MAX, state.rage + hit.length * swingRageGain(state, skill)),
     gcdReadyTick: state.tick + GCD_TICKS,
   };
 }
@@ -1270,7 +1351,7 @@ function castChannelSkill(state, skillId) {
 
 
 // Returns the monster list with a bleed applied or refreshed on every monster
-// within 1 tile (unchanged if none). No target is needed: the area test matches the
+// within the spin range (unchanged if none). No target is needed: the area test matches the
 // channel tick's (channelStep), so it is everyone the channel would hit. Range is
 // checked only at application. If a bleed is already on, pandemic: the remaining
 // time carries into the new duration up to 30%, and the next tick time is untouched
@@ -1281,7 +1362,7 @@ function applyBleed(state, points) {
   const duration = BLEED_BASE_TICKS + points * BLEED_TICKS_PER_POINT;
 
   return state.monsters.map((m) => {
-    if (distanceBetween(m, state.player) > MELEE_RANGE) return m;
+    if (distanceBetween(m, state.player) > spinRange(state.talents)) return m;
 
     const bleed = m.bleed
       ? {
@@ -1390,7 +1471,7 @@ function burstingStep(state) {
 }
 
 
-// Channel ticks: when due it hits every enemy within 1 tile at that moment (no
+// Channel ticks: when due it hits every enemy within the spin range at that moment (no
 // cap). The area is rechecked each tick, so walking out wastes that tick and coming
 // back resumes it. The channel does not block movement or auto-attack. Monster
 // attacks run first, so a player killed this tick cannot spin.
@@ -1398,7 +1479,7 @@ function channelStep(state) {
   const channel = state.channel;
   if (state.defeated || !channel || state.tick < channel.nextTickTick) return state;
 
-  const inRange = state.monsters.filter((m) => distanceBetween(m, state.player) <= MELEE_RANGE);
+  const inRange = state.monsters.filter((m) => distanceBetween(m, state.player) <= spinRange(state.talents));
   let next = state;
   for (const monster of inRange) next = damageMonster(next, monster, SPIN_TICK_COEFFICIENT * state.playerAttackPower, 'whirlingSlash');
   next = retargetIfLost(next);

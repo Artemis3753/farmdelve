@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bleedRatio } from './skills.js'
+import { bleedRatio, talentEffectText, tooltipLines } from './skills.js'
 import { TICKS_PER_SECOND } from './combat/rules.js'
 
 // 출혈 줄의 길이는 5c 출혈(14초)을 꽉 찬 줄로 잡는다.
@@ -17,5 +17,60 @@ describe('bleedRatio', () => {
   it('BR3: 갱신으로 5c 지속시간을 넘으면 1에서 자르고, 끝난 뒤에는 0이다', () => {
     expect(bleedRatio(0, FULL + 40)).toBe(1)
     expect(bleedRatio(500, 400)).toBe(0)
+  })
+})
+
+describe('tooltipLines', () => {
+  it('T1-9: the Brutal Swing size cell reads 3×2, and 3×3 with the talent', () => {
+    // 둘째 줄의 둘째 칸이 크기다(왼쪽은 피해, 오른쪽은 크기).
+    expect(tooltipLines('brutalSwing', 10)[1][1]).toBe('3×2')
+    expect(tooltipLines('brutalSwing', 10, ['brutal_swing_wide'])[1][1]).toBe('3×3')
+  })
+
+  it('T2-9: the Whirling Slash size cell reads 3×3, and 5×5 with the talent', () => {
+    // 둘째 줄의 둘째 칸이 크기다(왼쪽은 이름, 오른쪽은 크기).
+    expect(tooltipLines('whirlingSlash', 10)[1][1]).toBe('3×3')
+    expect(tooltipLines('whirlingSlash', 10, ['whirling_slash_wide'])[1][1]).toBe('5×5')
+  })
+
+  it('T3-9: only the 5-point Overhead Slam row gets a refund cell, and only with the talent', () => {
+    // 첫 줄은 분노 범위, 그 아래가 1~5포인트 줄이다(5포인트는 여섯째).
+    const without = tooltipLines('overheadSlam', 10)
+    const withTalent = tooltipLines('overheadSlam', 10, ['overhead_slam_refund'])
+
+    expect(without[5]).toHaveLength(1)
+    expect(withTalent[5]).toHaveLength(2)
+    expect(withTalent[4]).toHaveLength(1)
+  })
+
+  it('T4-12: the Brutal Swing Rage row gets an in-rift cell only with the talent', () => {
+    // 첫 줄이 분노 줄이다(왼쪽 "분노 +0.5 / 대상", 오른쪽에 균열 안의 값).
+    expect(tooltipLines('brutalSwing', 10)[0]).toHaveLength(1)
+    expect(tooltipLines('brutalSwing', 10, ['tilling_double_rage'])[0]).toHaveLength(2)
+  })
+
+  it('T5-12: only the 5-point Overhead Slam row gets a crit cell, and only with the talent', () => {
+    const without = tooltipLines('overheadSlam', 10)
+    const withTalent = tooltipLines('overheadSlam', 10, ['spender_always_crit'])
+    const both = tooltipLines('overheadSlam', 10, ['spender_always_crit', 'overhead_slam_refund'])
+
+    expect(without[5]).toHaveLength(1)
+    expect(withTalent[5]).toHaveLength(2)
+    expect(withTalent[4]).toHaveLength(1)
+    expect(both[5]).toHaveLength(3)
+  })
+})
+
+describe('talentEffectText', () => {
+  it('TE1: each talent shows the same short number its tooltip cell shows', () => {
+    expect(talentEffectText('brutal_swing_wide')).toBe('3×3')
+    expect(talentEffectText('whirling_slash_wide')).toBe('5×5')
+    expect(talentEffectText('overhead_slam_refund')).toBe('Refund 2')
+    expect(talentEffectText('tilling_double_rage')).toBe('In rift +1')
+    expect(talentEffectText('spender_always_crit')).toBe('Crit')
+  })
+
+  it('TE2: an unknown effect key gives an empty text, so a talent added to the table before the screen knows it still lists', () => {
+    expect(talentEffectText('not_a_talent')).toBe('')
   })
 })

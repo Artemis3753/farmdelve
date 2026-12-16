@@ -8,7 +8,7 @@ import Shelter from './screens/Shelter.jsx'
 import Greenhouse from './screens/Greenhouse.jsx'
 import Dungeon from './screens/Dungeon.jsx'
 import DungeonHall from './screens/DungeonHall.jsx'
-import { applyFood, gearStats } from './stats.js'
+import { applyFood, gearStats, talentKeys } from './stats.js'
 import { mergeStack } from './stacks.js'
 import { t } from './i18n.js'
 
@@ -243,6 +243,7 @@ function App() {
           training
           templates={templates}
           stats={gearStats(player, templates)}
+          talents={talentKeys(player, templates)}
           attempt={0}
           onBack={() => go('hall')}
         />
@@ -253,8 +254,11 @@ function App() {
       return (
         <DungeonHall
           templates={templates}
+          profile={player}
+          onPlayerChange={setPlayer}
           openTiers={player.openTiers}
           attackPower={gearStats(player, templates).attackPower}
+          talents={talentKeys(player, templates)}
           fromTier={tier}
           fromTraining={fromTraining}
           error={enterError}
@@ -292,6 +296,7 @@ function App() {
           run={run}
           tier={templates.tiers.find((t) => t.tier === tier)}
           stats={runStats()}
+          talents={talentKeys(player, templates)}
           foodId={foodId}
           heldStacks={player.stacks}
           attempt={attempt}

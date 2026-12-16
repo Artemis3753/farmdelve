@@ -1,19 +1,17 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
+import { playSound } from '../audio.js'
 import { t } from '../i18n.js'
+import { talentEffectText } from '../skills.js'
+import { TALENT_LABELS, talentRows } from '../talentRows.js'
 
-// 낫 특성 트리의 다섯 단과 단마다 고를 수 있는 특성 수(docs/spec-note.txt). 한 단에 하나씩, 단마다 2포인트라
-// 열 포인트로 다섯 단이 다 찬다. 특성 13개의 이름은 아직 없어서(백로그 Open) 칸은 비워 둔다.
-const TALENT_TIERS = [
-  { name: 'Builders', count: 2 },
-  { name: 'Bleed', count: 2 },
-  { name: 'Spenders', count: 3 },
-  { name: 'Cooldowns', count: 3 },
-  { name: 'Finishers', count: 3 },
-]
+// 특성 창. 단마다 특성 하나를 골드로 산다(한 번 사면 영구, 되돌리기 없음). 단마다 하나뿐이라 잘못 고를 일이 없어서
+// 확인 창 없이 버튼 한 번으로 산다(2026-12-16 J 결정). 가격·단 조건은 서버가 다시 검사하므로 화면의 막힘은 안내일 뿐이다.
+//
+// profile은 서버가 준 플레이어(gold·highestTierCleared·talents), templates는 특성 정의를 담는다.
+function TalentPanel({ templates, profile, onPlayerChange, onClose }) {
+  const [busy, setBusy] = useState(false)
+  const [message, setMessage] = useState(null)
 
-// 특성 트리 자리만 미리 보여 주는 창(2026-12-02 J 결정). 고를 수 있는 것은 아직 없다 — 트리는 DoD 밖이라
-// 규칙도 저장도 없다. 특성 포인트도 쓸 데가 없어서 보여 주지 않는다.
-function TalentPanel({ onClose }) {
   // 홈 순위판과 같이 Esc로도 닫힌다.
   useEffect(() => {
     function handleKeyDown(event) {
@@ -23,22 +21,66 @@ function TalentPanel({ onClose }) {
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [onClose])
 
+  async function handleBuy(talentTemplateId) {
+    setBusy(true)
+    setMessage(null)
+
+    try {
+      const res = await fetch(`/api/talents/${talentTemplateId}/buy`, { method: 'POST' })
+      const data = await res.json()
+
+      if (!res.ok) {
+        playSound('reject')
+        setMessage(t('Rejected: {reason}', { reason: data.reason }))
+        return
+      }
+
+      // 서버가 "이제 얼마인가"(남은 골드, 보유 특성 전체)를 주므로 병합하지 않고 갈아끼운다.
+      onPlayerChange((prev) => ({ ...prev, gold: data.gold, talents: data.talents }))
+      playSound('equip')
+      setMessage(t('Learned'))
+    } catch (err) {
+      playSound('reject')
+      setMessage(t('Request failed: {message}', { message: err.message }))
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const rows = talentRows(templates.talents, profile)
+
   return (
     <section className="run-result talent-panel">
       <h2 className="run-result-title">{t('Talents')}</h2>
+      <p className="talent-gold">{t('Gold')} {profile.gold}</p>
       <ol className="talent-tiers">
-        {TALENT_TIERS.map(({ name, count }) => (
-          <li key={name} className="talent-tier">
-            <span>{t(name)}</span>
-            <span className="talent-cells">
-              {Array.from({ length: count }, (_, i) => (
-                <span key={i} className="talent-cell" />
-              ))}
-            </span>
+        {rows.map((row) => (
+          <li key={row.talentTemplateId} className="talent-tier">
+            <span>{t('Tier {n}', { n: row.tier })}</span>
+            <span className={row.state === 'owned' ? 'talent-owned' : undefined}>{t(TALENT_LABELS[row.effectKey] ?? row.effectKey)}</span>
+            <span>{talentEffectText(row.effectKey)}</span>
+            {/* 가격 칸: 샀으면 보유 표시, 단을 못 깼으면 조건, 아니면 가격(모자라면 빨강). */}
+            {row.state === 'owned' && <span className="talent-owned">{t('Owned')}</span>}
+            {row.state === 'locked' && <span className="talent-locked">{t('Clear tier {n}', { n: row.requiredTierCleared })}</span>}
+            {(row.state === 'short' || row.state === 'buyable') && (
+              <span className={row.state === 'short' ? 'craft-short' : undefined}>{row.goldCost}</span>
+            )}
+            {row.state === 'owned' ? (
+              <span />
+            ) : (
+              <button
+                type="button"
+                className="hud-button"
+                onClick={() => handleBuy(row.talentTemplateId)}
+                disabled={busy || row.state !== 'buyable'}
+              >
+                {t('Buy')}
+              </button>
+            )}
           </li>
         ))}
       </ol>
-      <p className="talent-soon">{t('Coming soon')}</p>
+      <p className="craft-message" role="status">{message}</p>
       {/* 열자마자 Enter로도 닫을 수 있게 초점을 준다(던전 시작 확인 창의 Start와 같다). */}
       <button type="button" className="hud-button" onClick={onClose} autoFocus>{t('Close')}</button>
     </section>

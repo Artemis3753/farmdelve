@@ -103,6 +103,11 @@ describe('training room (TR)', () => {
     expect(meteredReducer(run, { type: 'reset' })).toBe(run)
   })
 
+  test('TR-talents: the yard hands the owned talents to the rules, so a bought talent can be tried on dummies', () => {
+    expect(createTrainingState(STATS, null, ['brutal_swing_wide']).talents).toEqual(['brutal_swing_wide'])
+    expect(createTrainingState(STATS, null).talents).toEqual([])
+  })
+
   test('TR6: Brutal Swing from (7, 4) reaches all five dummies in the cluster', () => {
     const state = use(training(7), 'brutalSwing')
 

@@ -227,8 +227,11 @@ Last updated: 2026-11-26
   see "Brutal Swing's reach" below), based on facing — the only Scythe skill
   where facing matters. It was three wide by two rows ahead until then. The
   cap of five still means something, because monsters can share a tile now.
-  Whirling Slash and Tilling both cover range 1. The tier-1 talent that widens
-  the swing is not built, and its shape is open again.
+  Whirling Slash and Tilling both cover range 1. The tier-1 talent
+  `brutal_swing_wide` widens the swing to the player's own row plus two rows
+  ahead (3×3, nine tiles); the cap of five and the damage stay (2026-12-15).
+  The tier-2 talent `whirling_slash_wide` takes the spin and its bleed to range 2
+  (5×5), damage unchanged.
 - Crossbow and Watering Can ranges stay open — both are paper-only. Rough
   anchor: ranged wants something near 4-6 for "shoots from afar" to read
   at all against a melee range of 1.
@@ -744,6 +747,26 @@ spec said only "damage scales with the points spent on a smooth curve, numbers T
 - **Still open:** the 5c-rewarding talents (tier 3a refund and tier 5a always-crit)
   may tilt the choice back toward 5c. That tension was already listed under the talent
   tree and is not settled by this curve.
+- **Tier 3a built (2026-12-15):** `overhead_slam_refund` gives back 2c when Slam is
+  spent at the full 5c; 1c to 4c get nothing and the damage is unchanged. It is a
+  fixed condition, not a chance: WoW's Ruthlessness rolls 20% per point spent for a
+  combo point, and no source was found for an Eviscerate refund. At the current
+  numbers (Thrust 50, Slam 700, auto-attack 20 per GCD) the cycle goes from five
+  Thrusts and a Slam (178 per GCD) to three and a Slam (232), about +30%; a 1c refund
+  would be +12%. The author kept 2c from the spec; the value is one constant to
+  revisit in the balance pass, with all five talents owned.
+- **Tier 5a built (2026-12-16):** `spender_always_crit` makes Overhead Slam at the full
+  5c always crit; 1c to 4c roll as usual. Only Slam: Whirling Slash's channel ticks
+  and bleed keep their own rolls (the author's choice among three scopes). The
+  forced crit still draws once from the seed and overrides only the result, so the
+  random sequence is the same with or without the talent; without a seed it crits
+  with no draw. No WoW or Fellowship source for a guaranteed crit at max combo
+  points was found: Between the Eyes and Cold Blooded Killer only raise the chance.
+  A 5c Slam goes from 70 AP (about 73 on average at 5% crit) to 140 AP, about +90%,
+  and the step from 4c (56 AP) to 5c goes from 1.25x to 2.5x. That breaks the smooth
+  curve above, and together with 3a it makes holding to 5c close to the only
+  right play. The spec note's open question (3a and 5a both reward 5c) is settled
+  only as "built as written"; weigh it in the balance pass.
 
 ### Spender weight (2026-12-05)
 
@@ -892,6 +915,39 @@ rows of reach.
   of a Fellowship skill.
 - **Alternatives shown:** own row plus two rows ahead (nine tiles; it keeps the
   retreat hole), and leaving it as it was.
+- **The nine tiles came back as a talent (2026-12-15).** `brutal_swing_wide`
+  gives the player that shape, so the retreat hole returns for those who buy
+  it. Accepted as the talent's price; revisit in the balance pass if
+  retreating chasers die too easily. The spec's "plus a damage increase" was
+  left out: the playtest said the game is already too easy.
+- **`whirling_slash_wide` has the same side effect (2026-12-15).** Every monster
+  chases to range 1, so range 2 adds almost nothing to a standing player. It
+  pays off when retreating, since a chaser trails two tiles behind. Measured
+  with the real rules, four rats, 60 ticks, average number in range:
+
+  | Player | Range 1 | Range 2 |
+  |---|---|---|
+  | Standing | 3.95 | 4.00 |
+  | Retreating | 1.00 | 3.00 |
+
+  The channel does not root the player, so the talent buys spinning while
+  walking away. Accepted for both the channel and the bleed (the author's
+  choice); with the wide swing it makes kiting strong, so revisit in the
+  balance pass. Searched WoW: no talent that widens Whirlwind's radius was
+  found, only damage and target-count talents; nothing was found for Fellowship.
+- **`tilling_double_rage` breaks the "always two swings" arithmetic inside the
+  rift (2026-12-15).** Brutal Swing's Rage per target doubles while the player's
+  own tile is in Tilling's rift, so 5 targets give 5c in one swing, against 2.5c
+  outside. Rage per swing for 1 to 5 targets: 0.5, 1, 1.5, 2, 2.5c outside and 1,
+  2, 3, 4, 5c inside. The author chose the plain doubling with no per-swing cap
+  (the alternative capped the gain at 2.5c, which made the doubling vanish from
+  3 targets up). On a five-target pack a swing plus a Slam is about 412 damage
+  per GCD against 317, about +30%. It overlaps with `overhead_slam_refund`: a 2c
+  refund followed by a 5-target swing hits the 5c cap, so part of it is wasted.
+  WoW had a close precedent and dropped it: Rapid Decomposition gave Runic Power
+  only inside Death and Decay and lost it in Battle for Azeroth, while Cleaving
+  Strikes (more Heart Strike targets inside Death and Decay) still exists. Revisit
+  `RIFT_RAGE_MULTIPLIER` in the balance pass.
 
 ### Whirling Slash in code (2026-11-17)
 
@@ -2032,6 +2088,14 @@ Stepping on the dungeon's door used to open the run at once, so the clock was al
   (2, 2, 3, 3, 3) and "Coming soon". The slots are empty because the thirteen talents have no names
   yet, and talent points are not shown because nothing can spend them. A button in the shelter was
   built first and dropped the same day for this.
+- **The lectern sells the five talents (2026-12-16).** *(Replaces the placeholder above.)* One row
+  per tier: `Tier n`, the talent name, the same short number its skill tooltip shows (`3×3`,
+  `5×5`, `Refund 2`, `In rift +1`, `Crit`), then the price and a Buy button. A row is owned, locked
+  (`Clear tier n`), short of gold (price in red) or buyable, judged in `talentRows.js` in the same
+  order the server checks (owned, tier, gold). One click buys, with no confirmation: each tier has
+  one talent, so there is no wrong pick, and a bought talent stays. The screen's block is only
+  a hint; the server checks again. The names (Wide Swing, Wide Spin, Slam Refund, Rift Fury, Sure
+  Crit) are the assistant's first draft for the author to change.
 
 ### Training room (2026-12-05)
 

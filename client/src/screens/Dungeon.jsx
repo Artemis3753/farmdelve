@@ -35,6 +35,7 @@ import {
   inChargeLane,
   inRift,
   inRoots,
+  inSpinArea,
   inSwingArea,
   BURSTING_DURATION,
   CHARGE_WINDUP_TICKS,
@@ -42,7 +43,6 @@ import {
   CORRIDOR_HEIGHT,
   CORRIDOR_LENGTH,
   GATE_X,
-  MELEE_RANGE,
   ROOTS_RADIUS,
   ROOTS_WINDUP_TICKS,
   RAGE_PER_POINT,
@@ -150,7 +150,7 @@ function circleAt(spots, x, y) {
 //
 // training이면 연습장(허수아비 방)이다. 전투와 그림은 던전 그대로이고, 런·시간·처치 수·결과창이 없다. 그래서 run·tier·
 // onStart·onRetry·onRestart 같은 런의 props는 받지 않는다. 허수아비는 죽지도 때리지도 않아 cleared·defeated가 되지 않는다.
-function DungeonRun({ templates, run, tier, stats, foodId, heldStacks, training = false, nickname, onStart, onBack, onLeave, onRetry, onRestart, onPlayerChange }) {
+function DungeonRun({ templates, run, tier, stats, talents, foodId, heldStacks, training = false, nickname, onStart, onBack, onLeave, onRetry, onRestart, onPlayerChange }) {
   // 울타리 뒤에서 기다렸다 시작하는 판인가. 런 없이 뜬 판이 그렇다(첫 입장, Esc 창의 Try again). 카운트다운 뒤에
   // run이 채워져도 바뀌면 안 되므로 뜰 때 한 번만 정한다.
   const [waits] = useState(() => !training && run === null)
@@ -233,8 +233,8 @@ function DungeonRun({ templates, run, tier, stats, foodId, heldStacks, training 
     (t) => {
       const seed = Math.floor(Math.random() * 2 ** 32)
       const initial = training
-        ? createTrainingState(stats, seed)
-        : createInitialState(t.monsters, t.packs, !waits, tier.tier, stats, seed)
+        ? createTrainingState(stats, seed, talents)
+        : createInitialState(t.monsters, t.packs, !waits, tier.tier, stats, seed, talents)
       return { ...initial, meter: EMPTY_METER, recentCasts: [] }
     },
   )
@@ -630,9 +630,9 @@ function DungeonRun({ templates, run, tier, stats, foodId, heldStacks, training 
       if (monsters.length > 0 || onBoss) className += ' tile-monster'
       if (monsters.some((m) => !m.reach && m.id === state.targetId)) className += ' tile-target'
       // Brutal Swing이 닿는 칸(내 줄 3칸과 앞 1줄 3칸)을 연하게 보여 준다. 바라보는 방향이 왜 중요한지 눈으로 보이게 하려는 것이다.
-      if (inside && inSwingArea(state.player, x, y)) className += ' tile-swing'
-      // Whirling Slash를 도는 동안은 틱이 닿는 사거리 1칸을 칠한다. 몸이 겹친 적도 맞으므로 내 칸을 포함한다.
-      if (inside && state.channel && distanceBetween({ x, y }, state.player) <= MELEE_RANGE) {
+      if (inside && inSwingArea(state.player, x, y, state.talents)) className += ' tile-swing'
+      // Whirling Slash를 도는 동안은 틱이 닿는 칸(사거리 1, 특성이 있으면 2)을 칠한다. 몸이 겹친 적도 맞으므로 내 칸을 포함한다.
+      if (inside && state.channel && inSpinArea(state.player, x, y, state.talents)) {
         className += ' tile-spin'
       }
       // Tilling의 균열(3×3). 피해가 10% 더 들어가는 자리라 켠 순간에는 범위가 보여야 한다. 하지만 계속 칠해 두면
@@ -761,6 +761,7 @@ function DungeonRun({ templates, run, tier, stats, foodId, heldStacks, training 
             monsters={state.monsters}
             nameOf={nameOf}
             player={state.player}
+            talents={state.talents}
             pickups={state.pickups}
             channel={state.channel}
             tick={state.tick}
@@ -889,7 +890,7 @@ function DungeonRun({ templates, run, tier, stats, foodId, heldStacks, training 
             </div>
             {/* 가운데 기둥이 좁아서 퍼센트는 빼고 숫자 하나만 가운데에 둔다. */}
             <HudBar className="hud-bar-hp" ratio={state.playerHp / state.playerMaxHp} left={state.playerHp} />
-            <SkillBar state={state} attackPower={state.playerAttackPower} />
+            <SkillBar state={state} attackPower={state.playerAttackPower} talents={state.talents} />
           </div>
 
           <DamageMeter meter={state.meter} />

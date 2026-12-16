@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { applyFood, gearStats, sheetStats, upgradedStat } from './stats.js'
+import { applyFood, gearStats, sheetStats, talentKeys, upgradedStat } from './stats.js'
 
 // 케이스 목록과 이유는 docs/test-plan.md의 Q절(GS1~GS8)에 있다. 정답은 백로그 공식
 // base × (1 + 0.1 × 단계)에서 손으로 뽑은 숫자다.
@@ -117,5 +117,24 @@ describe('sheetStats', () => {
     // 100 × 1.05 = 105
     const sheet = sheetStats({ attackPower: 100, maxHp: 2000, armor: 0, crit: 0 })
     expect(sheet).toMatchObject({ power: 105, critChance: 0.05, reduction: 0 })
+  })
+})
+
+// 보유 특성은 id로 오고, 전투 규칙은 effectKey로 찾는다. 둘을 잇는 곳이 talentKeys다.
+describe('talentKeys', () => {
+  const TALENTS = {
+    talents: [
+      { talentTemplateId: 1, effectKey: 'brutal_swing_wide' },
+      { talentTemplateId: 2, effectKey: 'whirling_slash_wide' },
+      { talentTemplateId: 3, effectKey: 'overhead_slam_refund' },
+    ],
+  }
+
+  test('maps the owned ids to effect keys in tree order', () => {
+    expect(talentKeys({ talents: [3, 1] }, TALENTS)).toEqual(['brutal_swing_wide', 'overhead_slam_refund'])
+  })
+
+  test('is empty when nothing is owned', () => {
+    expect(talentKeys({ talents: [] }, TALENTS)).toEqual([])
   })
 })
