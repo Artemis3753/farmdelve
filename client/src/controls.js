@@ -6,7 +6,7 @@
 export const CONTROLS = [
   ['Move', 'WASD / Arrows'],
   ['Target', 'Tab / Click'],
-  ['Skills', '1 2 3 4 Q E F'],
+  ['Skills', '1 2 3 4 Q E F C'],
   ['Interact', 'E'],
   ['Menu', 'Esc'],
   ['Reset', 'R (Training)'],

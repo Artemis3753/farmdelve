@@ -1053,6 +1053,42 @@ PA1 was seen to fail on the old seed. The update file for a running database has
 it was run twice on the local development database, which held the old counts (`UPDATE 7`, then
 `UPDATE 0`).
 
+### AF. The ranged volley and Cork It — `combatReducer`, screen helpers (2026-12-16)
+
+The hero stands at x = 20 and a Seedspitter is placed already aggroed, so the first cast is due at
+tick 21. It fires from tick 26, one shot every 3 ticks, until interrupted or killed.
+
+| Case | Checks |
+| --- | --- |
+| VL1 | it holds its tile 8 away and walks in only from farther |
+| VL2, VL2b | its auto-attack reaches 8 tiles and stops while it casts; only one from farther than a tile is marked as a shot |
+| VL3 | the cast starts 2 s after aggro and does not end on its own |
+| VL4, VL4b | from 0.5 s in it fires 25 every 0.3 s; tier, armor and Raging apply |
+| VL5 | a started cast keeps firing however far the player walks, and the caster stands still |
+| VL6 | killing the caster mid-cast stops it |
+| VL7 | out of range when a cast is due, it walks in first |
+| VL8 | a sleeping spitter neither casts nor shoots |
+| CI1 | Cork It cancels an adjacent cast, silences the caster for 10 s and cools down 15 s |
+| CI2 | the caster starts again when the 10 s end |
+| CI3 | with two adjacent casters it takes the target, else the one firing longest |
+| CI4 | with nothing adjacent casting, the cooldown is still spent |
+| CI5 | on cooldown it does nothing |
+| CI6 | it ignores the GCD and a channel and costs no Rage |
+| CI7 | a closed gate ignores it, and the training room's Reset clears the cooldown |
+| CI8, CT1 | the tooltip numbers and lines |
+| SS1, SS2 | a volley flies to the hero as a seed; an auto-attack only when the rules mark it a shot |
+| SS3 | a melee hit from a body still sliding in is not a shot (rats first showed the seed) |
+| SV1, SV2 | a volley warns when it starts, each shot cracks, and only a landed interrupt pops |
+| RA1 | only the Seedspitter is ranged in the templates |
+
+Twelve rule mutations of the first version, a timed cast every 8 s (caster walking or auto-attacking
+mid-cast, a sleeping spitter shooting, range ignored by the cast or the interrupt, a whiff keeping
+the cooldown, the target ignored, the wrong cast picked, no lockout delay, the cooldown ignored, the
+interval counted from landing, Reset keeping the cooldown), were each caught. After the volley
+became a channel, eleven more (the channel ending after a shot, no wind-up, faster shots, the tier
+scale ignored, walking or auto-attacking while firing, no lockout, an interrupt that does not stop it
+or works at any range, the latest caster picked, no first-cast delay) were each caught.
+
 ## Mutation check
 
 Each rule in `rules.js` was broken on purpose, one at a time, and the suite was
@@ -1540,13 +1576,11 @@ itself. No console errors. Not checked: touch, other browsers.
 
 ## Not covered yet
 
-- Ranged monsters hold their ground while they can reach the player. Today they chase
-  and hit like melee monsters, a temporary stand-in.
 - The rest of the skill kit: the tier 2 talent that spreads the bleed to a second target,
   Sprint, and key rebinding. The tier 1 talent that widens Brutal Swing.
 - The talents that change Overhead Slam (tier 3a refund, tier 5a crit and 5b bleed bonus)
   and the Slam's interaction with Market Price Rage.
-- The elite and ranged mechanics (spin, pools, volley).
+- The elite mechanics (spin, pools).
 - Run goals: rewards and the timer.
 - The effect layer (`EffectLayer.jsx`) has no automated tests. Its "draw only a higher `seq`"
   rule and the last-known position of a dead monster were checked only by hand (below).

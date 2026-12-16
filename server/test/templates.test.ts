@@ -51,6 +51,15 @@ describe('getTemplates packs', () => {
   });
 });
 
+// 씨앗 난사(PR 9, 2026-12-16). 원거리 몹인지는 이름이 아니라 is_ranged로 가른다.
+describe('getTemplates monsters', () => {
+  it('RA1: only the Seedspitter is ranged', async () => {
+    const { monsters } = await getTemplates();
+
+    expect(monsters.filter((m) => m.isRanged).map((m) => m.name)).toEqual(['Seedspitter']);
+  });
+});
+
 // 조합 음식(2026-12-15). 재료와 능력치는 서버가 레시피·음식 한 줄 안에 배열로 묶어 보낸다. 정답은 손으로 적는다.
 describe('getTemplates recipes and foods', () => {
   it('RC1: every recipe carries an ingredients array; Potato Pie needs 3 Potato and 3 Wheat, refining needs 5 Ironroot', async () => {

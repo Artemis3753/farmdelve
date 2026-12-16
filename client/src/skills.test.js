@@ -74,3 +74,9 @@ describe('talentEffectText', () => {
     expect(talentEffectText('not_a_talent')).toBe('')
   })
 })
+
+describe('tooltipLines — Cork It', () => {
+  it('CT1: cooldown, then what it does', () => {
+    expect(tooltipLines('corkIt', 10)).toEqual([['Cooldown 15s'], ['Interrupt', 'Lockout 10s']])
+  })
+})

@@ -743,6 +743,40 @@
   outline: 2px solid #2F8CFF;
 }
 
+/* 원거리 몬스터의 시전 막대. 체력 막대 위에 출혈 줄보다 더 띄우고 더 두껍게 둔다 — 끊을 수 있는 시전은 다른
+   어떤 표시보다 먼저 보여야 한다. 연사는 끝이 정해지지 않아서 차오르지 않고 WoW처럼 노란 빗금이 흘러간다. 끊긴 뒤
+   시전을 못 하는 동안은 --done(0~1)만큼 남은 회색 막대가 줄어든다. */
+.cast-gauge {
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  width: 100%;
+  height: 6px;
+  margin-bottom: 8px;
+  outline: 1px solid #000;
+}
+
+.cast-gauge-channel {
+  background: repeating-linear-gradient(135deg, #ffd24a 0 4px, #e0621c 4px 8px);
+  background-size: 11.31px 100%;
+  animation: cast-channel 0.25s linear infinite;
+}
+
+@keyframes cast-channel {
+  to {
+    background-position-x: -11.31px;
+  }
+}
+
+.cast-gauge-locked {
+  background: linear-gradient(90deg, #8a8d96 calc(var(--done) * 100%), #1b1c20 0);
+}
+
+/* 시전 중인 막대는 위에 쌓인 다른 몬스터의 막대에 가리지 않게 올린다. */
+.monster-bar-casting {
+  z-index: 2;
+}
+
 /* 출혈 남은 시간 줄. 출혈이 걸린 모든 몬스터의 체력 막대 바로 위에 붙어서 막대와 함께 움직인다. 막대 밑에 두면
    몬스터 머리에 겹쳐 안 보여서 몸과 안 겹치는 위쪽 허공으로 올렸다. 출혈도 피라 체력 막대와 같은 붉은색이면 "도트
    피해가 들어가는 중"이라는 게 구분되지 않는다(J). 그래서 붉지 않은 보라를 쓰고, 검은 테두리로 밝은 밭과 어두운
@@ -907,9 +941,9 @@
   margin-left: 9px;
 }
 
-/* 회복(7번)도 같은 폭으로 떼어 놓는다. 줄의 폭이 짝수(372px)로 남는다. */
+/* 차단·회복(7·8번)도 떼어 놓는다. 9px이 아니라 10px인 것은 줄의 폭을 짝수(424px)로 남기려는 것이다. */
 .skill-key:nth-child(7) {
-  margin-left: 9px;
+  margin-left: 10px;
 }
 
 /* 쿨기(5·6번)의 효과가 켜진 칸. 금색 테두리와 바깥 빛을 둘러서, 스킬창을 훑기만 해도 "지금 켜져 있다"가

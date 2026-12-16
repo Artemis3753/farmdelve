@@ -83,7 +83,8 @@ const KEY_SKILLS = {
   Digit4: 'whirlingSlash',
   KeyQ: 'marketPriceRage',
   KeyE: 'tilling',
-  KeyF: 'packedLunch',
+  KeyF: 'corkIt',
+  KeyC: 'packedLunch',
 }
 
 // 남은 초 → 타이머 문구. 남아 있으면 "4:37", 제한 시간을 넘기면 넘긴 만큼 "+0:12".

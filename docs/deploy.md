@@ -271,6 +271,15 @@ deploy does not matter. It prints `UPDATE 7`; running it again prints
 docker compose exec -T db psql -v ON_ERROR_STOP=1 -U farmdelve -d farmdelve < server/db/update-packs-2026-12.sql
 ```
 
+The ranged monster flag (2026-12-16) adds a column the new server reads, so
+run this one **before** deploying that server; the old server ignores it. It
+prints `ALTER TABLE` and `UPDATE 1`; running it again prints `ALTER TABLE`,
+a notice that the column exists, and `UPDATE 0`:
+
+```bash
+docker compose exec -T db psql -v ON_ERROR_STOP=1 -U farmdelve -d farmdelve < server/db/update-ranged-2026-12.sql
+```
+
 ## Taking it down
 
 Not run yet. In this order:

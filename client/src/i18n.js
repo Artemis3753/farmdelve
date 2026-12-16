@@ -50,6 +50,7 @@ const KO = {
   'Market Price Rage': '시세 폭등',
   Tilling: '밭갈이',
   'Packed Lunch': '도시락',
+  'Cork It': '주둥이 막기',
   'Auto Attack': '자동 공격',
   Bleed: '출혈',
   Raging: '광폭',
@@ -77,6 +78,8 @@ const KO = {
   'Duration {time}': '지속 {time}',
   'Duration {base} +{per} / Rage': '지속 {base} +{per} / 분노',
   'Cooldown {time}': '재사용 {time}',
+  Interrupt: '차단',
+  'Lockout {time}': '시전 봉쇄 {time}',
 
   // 능력치
   'Attack power': '전투력',

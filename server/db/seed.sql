@@ -314,13 +314,13 @@ FROM (VALUES
 --     쫄은 절반이 맞았지만(체인풀링을 요구하지 않으려고), 보스는 마지막 한 마리라 서두를 이유가 없고 기믹이 보이려면
 --     돌진이 여러 번 나올 만큼 오래 버텨야 한다 — 2400이면 첫 돌진(6초)과 다음(16초) 사이에 끝나기 쉬웠다.
 --     운영 DB는 update-balance-2026-12.sql을 한 번 돌려야 한다(이 파일은 빈 볼륨에서만 돈다).
-INSERT INTO monster_template (name, hp, armor, auto_attack, auto_attack_interval, is_boss)
+INSERT INTO monster_template (name, hp, armor, auto_attack, auto_attack_interval, is_boss, is_ranged)
 VALUES
-  ('Field Rat',    500,   0, 10, INTERVAL '2 seconds', false),  -- 스웜
-  ('Thresher',     800, 250, 20, INTERVAL '2 seconds', false),  -- 엘리트 A, 회전
-  ('Blight Slug',  800, 250, 20, INTERVAL '2 seconds', false),  -- 엘리트 B, 장판
-  ('Seedspitter',  750,   0, 10, INTERVAL '2 seconds', false),  -- 원거리, 일제사격
-  ('Rootmaw',     4800, 250, 20, INTERVAL '2 seconds', true);   -- 보스, 돌진
+  ('Field Rat',    500,   0, 10, INTERVAL '2 seconds', false, false),  -- 스웜
+  ('Thresher',     800, 250, 20, INTERVAL '2 seconds', false, false),  -- 엘리트 A, 회전
+  ('Blight Slug',  800, 250, 20, INTERVAL '2 seconds', false, false),  -- 엘리트 B, 장판
+  ('Seedspitter',  750,   0, 10, INTERVAL '2 seconds', false, true),   -- 원거리, 일제사격
+  ('Rootmaw',     4800, 250, 20, INTERVAL '2 seconds', true,  false);  -- 보스, 돌진
 
 
 -- 9. The Fallow Deep의 팩 구성 — 8팩 32마리, 14행. 백로그 §1 Thirty-two monsters의

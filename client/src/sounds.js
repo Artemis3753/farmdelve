@@ -13,6 +13,8 @@ const CAST_SOUNDS = {
   // (J 결정, 2026-12-07).
   charge: 'chargeWarn',
   roots: 'rootsWarn',
+  // 씨앗 난사의 시전 시작. 보스 예고와 다른 소리라 무엇을 끊어야 하는지 귀로 안다.
+  volley: 'volleyWarn',
 }
 
 // 몬스터를 맞힌 소리. 여기 없는 것은 조용하다: 출혈은 몬스터마다 2초에 한 번이라 쉴 새 없이 울리고,
@@ -29,12 +31,16 @@ const HIT_SOUNDS = {
 function soundFor(event) {
   if (event.type === 'cast') return CAST_SOUNDS[event.ability]
   if (event.type === 'enrage') return 'enrage'
+  // Cork It은 끊었을 때만 소리가 난다. 헛누른 것은 조용해서 성공이 귀로 갈린다.
+  if (event.type === 'interrupt') return 'cork'
   // 도시락의 회복 사건은 cast에서 이미 소리가 났으므로 바닥 회복템만 낸다. 돋을 때와 주울 때 소리가 다르다(J 결정 2026-12-15).
   if (event.type === 'drop') return 'sproutDrop'
   if (event.type === 'heal' && event.ability === 'pickup') return 'pickup'
   if (event.type === 'death') return event.target === 'player' ? 'lose' : 'die'
   // 파열 틱은 맞는 소리 대신 제 소리 하나만 낸다 — 몬스터에게 맞은 것과 귀로 구분된다(J 결정, 2026-12-04).
   if (event.type === 'damage' && event.ability === 'bursting') return 'burstTick'
+  // 씨앗 연사는 맞는 목소리 대신 총소리를 낸다. 0.3초마다 목소리가 나면 소음이 된다.
+  if (event.type === 'damage' && event.ability === 'volley') return 'volleyShot'
   if (event.type === 'damage') return event.target === 'player' ? 'hurt' : hitSounds(event)
   return undefined
 }

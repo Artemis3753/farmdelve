@@ -295,3 +295,25 @@ describe('spinEffect', () => {
     expect(spinEffect(['whirling_slash_wide']).options.radius).toBeCloseTo((base * 5) / 3)
   })
 })
+
+// 원거리 몹(씨뱉이)의 공격(2026-12-16). 규칙서가 shot을 붙인 피해만 씨앗이 날아오는 그림이다.
+describe('effectsFor — the seed shot', () => {
+  const hurt = (ability, over) => ({ type: 'damage', source: 1, target: 'player', ability, amount: 200, ...over })
+  const names = (events, bodies) => run(events, bodies).map((s) => s.effect)
+
+  test('SS1: a volley flies from the caster to the hero, however close', () => {
+    expect(names([hurt('volley')], { 1: at(13, 5) })).toEqual(['seedShot'])
+    expect(names([hurt('volley')], { 1: at(6, 5) })).toEqual(['seedShot'])
+  })
+
+  test('SS2: an auto-attack flies only when the rules say it was a shot', () => {
+    expect(names([hurt('autoAttack', { shot: true })], { 1: at(9, 5) })).toEqual(['seedShot'])
+    expect(names([hurt('autoAttack')], { 1: at(6, 6) })).toEqual(['hit'])
+  })
+
+  // 붙는 틱에 때린 몬스터는 규칙상으로는 옆 칸이지만 그림은 아직 두 칸 밖에서 미끄러져 온다. 그림의 거리로
+  // 판정하면 쥐가 처음 붙을 때마다 씨앗을 쏜다(2026-12-16 J 발견).
+  test('SS3: a melee hit from a body still sliding in is not a shot', () => {
+    expect(names([hurt('autoAttack')], { 1: at(7, 6) })).toEqual(['hit'])
+  })
+})
