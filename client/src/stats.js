@@ -64,6 +64,20 @@ export function sheetStats({ attackPower, maxHp, armor, crit }) {
   }
 }
 
+// 가방 장비를 끼웠을 때 거처 능력치 판의 값이 얼마나 달라지는지. 달라지는 칸만 담는다.
+export function sheetDiff(player, templates, gear) {
+  const { slot } = templates.gear.find((t) => t.gearTemplateId === gear.gearTemplateId)
+  const swapped = { ...player, equipped: { ...player.equipped, [slot]: gear.gearInstanceId } }
+  const now = sheetStats(gearStats(player, templates))
+  const next = sheetStats(gearStats(swapped, templates))
+
+  return Object.fromEntries(
+    Object.keys(now)
+      .filter((key) => next[key] !== now[key])
+      .map((key) => [key, next[key] - now[key]]),
+  )
+}
+
 // 음식 하나를 능력치에 얹는다(2026-12-05). food는 /api/templates의 foods 한 줄이고, 안 먹었으면 undefined다.
 // 조합 음식(2026-12-15)은 bonuses에 능력치를 둘 담아 오므로 하나씩 차례로 얹는다.
 //

@@ -3,7 +3,11 @@ import { playSound } from '../audio.js'
 import CraftPanel from '../components/CraftPanel.jsx'
 import ItemIcon from '../components/ItemIcon.jsx'
 import SignFace from '../components/SignFace.jsx'
-import { gearStats, sheetStats } from '../stats.js'
+import Tooltip from '../components/Tooltip.jsx'
+import { crestGrade, gearGrade } from '../grades.js'
+import { gearStats, sheetDiff, sheetStats } from '../stats.js'
+import { gearTooltip, stackTooltip } from '../tooltips.js'
+import { useHover } from '../useHover.js'
 import { useScale } from '../useScale.js'
 // 러그 위의 주인공은 홈 화면의 .avatar를 그대로 쓴다(그림자·숨쉬기 박자가 같아야 해서).
 import './home.css'
@@ -40,16 +44,16 @@ const MATERIALS = [
   'Harvest Crest', 'Wheat', 'Potato', 'Chili Pepper', 'Ironroot', 'Refined Ironroot',
 ]
 
-// 거처. 옷장(장착한 다섯 개)·선반(재료)·궤짝(가방)이 한 방에 있다. 장비 이름은 칸에 쓰지 않고, 가리킨 장비 하나만
-// 선반 밑 명판에 나온다. 거절 메시지도 같은 명판에 나온다.
+// 거처. 옷장(장착한 다섯 개)·선반(재료)·궤짝(가방)이 한 방에 있다. 장비 이름은 칸에 쓰지 않고, 가리키면 툴팁으로
+// 나온다. 선반 밑 명판에는 거절 메시지와 버리기 확인만 나온다.
 //
 // 장착은 왼쪽 클릭이다(J 결정 2026-12-01). 우클릭은 화면에 설명 문장이 있어야 알 수 있었다.
 function Shelter({ templates, player, onPlayerChange, onLeave }) {
   const [message, setMessage] = useState(null)
   const [cooking, setCooking] = useState(false)
   // 가리키고 있는 칸. 장비가 아니라 칸을 기억한다 — 장착하면 그 칸에 다른 장비가 밀려 들어오는데,
-  // 명판은 지금 그 칸에 있는 것을 보여야 하기 때문이다. { slot: 'head' } 또는 { bag: 3 }.
-  const [pointed, setPointed] = useState(null)
+  // 툴팁은 지금 그 칸에 있는 것을 보여야 하기 때문이다. { slot: 'head' }, { bag: 3 } 또는 { stack: 'Wheat' }.
+  const [hover, bind] = useHover()
   // Trash 모드. 켜 두면 가방 칸 클릭이 장착 대신 버리기 확인이 된다. 버리기는 되돌릴 수 없고 장비는 다시 못 얻어서,
   // 평소의 왼쪽 클릭(장착)이 실수로 버리기가 되지 않게 모드로 가른다.
   const [trashing, setTrashing] = useState(false)
@@ -74,13 +78,19 @@ function Shelter({ templates, player, onPlayerChange, onLeave }) {
   const equippedIds = new Set(Object.values(player.equipped))
   const bagGear = player.gear.filter((g) => !equippedIds.has(g.gearInstanceId))
 
-  const pointedGear = pointed && (pointed.slot ? gearIn(pointed.slot) : bagGear[pointed.bag])
-
   // 확인 대기 중인 장비가 아직 가방에 있을 때만 쓴다(장착되었거나 이미 버려졌으면 대기는 무의미하다).
   const confirmingGear = bagGear.find((g) => g.gearInstanceId === confirmingId)
-  // 다른 칸을 가리키는 동안에는 그 칸의 이름을 보여 준다. 마우스가 칸을 떠나면 확인 문구로 돌아온다.
-  const showConfirm = trashing && confirmingGear && (!pointedGear || pointedGear === confirmingGear)
-  const plateText = message ?? (showConfirm ? t('Discard {name}?', { name: label(confirmingGear) }) : pointedGear ? label(pointedGear) : null)
+  const plateText = message ?? (trashing && confirmingGear ? t('Discard {name}?', { name: label(confirmingGear) }) : null)
+
+  const pointed = hover?.what
+  const pointedGear = pointed?.slot ? gearIn(pointed.slot) : bagGear[pointed?.bag]
+  // 가방 장비는 같은 칸에 끼운 것과 비교한다. 버리기 확인 중인 장비는 상자가 확인 문구를 가리므로 띄우지 않는다.
+  let tip = null
+  if (pointed?.stack) tip = stackTooltip(pointed.stack, player, templates)
+  else if (pointedGear && !(trashing && pointedGear === confirmingGear)) {
+    const compareTo = pointed.slot ? null : gearIn(templateOf(pointedGear).slot)
+    tip = gearTooltip(pointedGear, compareTo, templates)
+  }
 
   function toggleTrash() {
     setTrashing(!trashing)
@@ -99,8 +109,12 @@ function Shelter({ templates, player, onPlayerChange, onLeave }) {
 
   // 다른 칸을 가리키면 지난 거절 메시지는 치운다. 그 메시지는 이전 장비의 것이다.
   function point(where) {
-    setPointed(where)
-    setMessage(null)
+    const handlers = bind(where)
+    const show = (event) => {
+      setMessage(null)
+      handlers.onPointerEnter(event)
+    }
+    return { ...handlers, onPointerEnter: show, onFocus: show }
   }
 
   async function handleEquip(gearInstanceId) {
@@ -165,12 +179,14 @@ function Shelter({ templates, player, onPlayerChange, onLeave }) {
 
   const sheet = sheetStats(gearStats(player, templates))
   const percent = (ratio) => `${(ratio * 100).toFixed(1)}%`
+  // 가방 장비를 가리키는 동안에는 끼웠을 때 달라지는 만큼을 값 옆에 적는다.
+  const diff = pointed?.bag !== undefined && pointedGear ? sheetDiff(player, templates, pointedGear) : {}
   const statRows = [
-    ['Power', sheet.power],
-    ['Attack', sheet.attackPower],
-    ['Crit', percent(sheet.critChance)],
-    ['HP', sheet.maxHp],
-    ['Armor', `${sheet.armor} (${Math.round(sheet.reduction * 100)}%)`],
+    ['Power', sheet.power, diff.power],
+    ['Attack', sheet.attackPower, diff.attackPower],
+    ['Crit', percent(sheet.critChance), diff.critChance, percent],
+    ['HP', sheet.maxHp, diff.maxHp],
+    ['Armor', `${sheet.armor} (${Math.round(sheet.reduction * 100)}%)`, diff.armor],
   ]
 
   const { scale, width, height } = useScale(FIT_ART)
@@ -191,7 +207,7 @@ function Shelter({ templates, player, onPlayerChange, onLeave }) {
   // 강화 단계 꼬리표. +10은 넓은 판(13px), +1..+9는 좁은 판(11px, 그림 안에서 이미 오른쪽에 붙어 있다).
   const levelTag = (key, level, x, y) =>
     level > 0 && (
-      <span key={key} className={`shelter-tag${level > 9 ? ' shelter-tag-wide' : ''}`} style={place(x, y, 13, 7)}>
+      <span key={key} className={`shelter-tag${level > 9 ? ' shelter-tag-wide' : ''} ${gearGrade(level) ?? ''}`} style={place(x, y, 13, 7)}>
         +{level}
       </span>
     )
@@ -224,10 +240,9 @@ function Shelter({ templates, player, onPlayerChange, onLeave }) {
                   key={slot}
                   className="shelter-slot"
                   style={place(x, y, 22, 19)}
-                  onMouseEnter={() => point({ slot })}
-                  onMouseLeave={() => setPointed(null)}
+                  {...point({ slot })}
                 >
-                  <ItemIcon of={slot} className={g ? undefined : 'shelter-dim'} style={place(3, 1, 16, 16)} />
+                  <ItemIcon of={slot} className={g ? gearGrade(g.upgradeLevel) : 'shelter-dim'} style={place(3, 1, 16, 16)} />
                 </div>
               )
             })}
@@ -245,13 +260,10 @@ function Shelter({ templates, player, onPlayerChange, onLeave }) {
                   className={`shelter-cell${confirmingId === g.gearInstanceId ? ' shelter-armed' : ''}`}
                   style={place(x, y, 18, 18)}
                   onClick={() => handleBagClick(g.gearInstanceId)}
-                  onMouseEnter={() => point({ bag: i })}
-                  onMouseLeave={() => setPointed(null)}
-                  onFocus={() => point({ bag: i })}
-                  onBlur={() => setPointed(null)}
+                  {...point({ bag: i })}
                   aria-label={label(g)}
                 >
-                  <ItemIcon of={templateOf(g).slot} style={place(1, 1, 16, 16)} />
+                  <ItemIcon of={templateOf(g).slot} className={gearGrade(g.upgradeLevel)} style={place(1, 1, 16, 16)} />
                 </button>
               )
             })}
@@ -261,8 +273,8 @@ function Shelter({ templates, player, onPlayerChange, onLeave }) {
               const amount = player.stacks.find((s) => s.stackTemplateId === stack?.stackTemplateId)?.amount ?? 0
               const [x, y] = materialCell(i)
               return (
-                <div key={name} className="shelter-material" style={place(x, y, 18, 23)} title={t(name)}>
-                  <ItemIcon of={name} className={amount > 0 ? undefined : 'shelter-dim'} style={place(1, 0, 16, 16)} />
+                <div key={name} className="shelter-material" style={place(x, y, 18, 23)} {...point({ stack: name })}>
+                  <ItemIcon of={name} className={amount > 0 ? crestGrade(name) : 'shelter-dim'} style={place(1, 0, 16, 16)} />
                   <span className={`shelter-count${amount > 0 ? '' : ' shelter-zero'}`} style={place(1, 15, 16, 7)}>
                     {amount}
                   </span>
@@ -281,10 +293,15 @@ function Shelter({ templates, player, onPlayerChange, onLeave }) {
 
             {/* 러그 아래쪽과 Leave 버튼 사이의 빈 바닥. */}
             <dl className="shelter-stats" style={place(29, 133, 92, 38)}>
-              {statRows.map(([label, value]) => (
+              {statRows.map(([label, value, change, format = String]) => (
                 <div key={label}>
                   <dt>{t(label)}</dt>
-                  <dd>{value}</dd>
+                  <dd>
+                    {value}
+                    {change !== undefined && (
+                      <span className={change > 0 ? 'tooltip-up' : 'tooltip-down'}>{change > 0 ? '+' : ''}{format(change)}</span>
+                    )}
+                  </dd>
                 </div>
               ))}
             </dl>
@@ -322,6 +339,8 @@ function Shelter({ templates, player, onPlayerChange, onLeave }) {
           </div>
         </div>
       </div>
+
+      {tip && <Tooltip {...tip} at={hover.rect} />}
 
       {/* .shelter 밖에 둔다. 안이면 .shelter button 초기화가 창의 버튼 모양까지 지운다. */}
       {cooking && (

@@ -1,8 +1,11 @@
 import { useEffect } from 'react'
 import { foodChoices, stepFoodChoice } from '../foodChoice.js'
 import { foodBonusText } from '../stats.js'
+import { stackTooltip } from '../tooltips.js'
+import { useHover } from '../useHover.js'
 import { t } from '../i18n.js'
 import ItemIcon from './ItemIcon.jsx'
+import Tooltip from './Tooltip.jsx'
 
 // 이번 런에 먹을 음식을 하나 고르는 줄. 던전 시작 창과 다시 도전하는 창이 같이 쓴다. 고른 값은 부모가 들고 있고
 // (value = 음식의 stackTemplateId, 안 먹으면 null), 여기는 보여 주고 알리기만 한다.
@@ -19,6 +22,7 @@ function keepFocus(event) {
 function FoodPicker({ templates, heldStacks, value, onChange }) {
   const nameOf = (id) => templates.stacks.find((s) => s.stackTemplateId === id).name
   const heldOf = (id) => heldStacks.find((s) => s.stackTemplateId === id)?.amount ?? 0
+  const [hover, bind] = useHover()
 
   useEffect(() => {
     function handleKeyDown(event) {
@@ -54,6 +58,7 @@ function FoodPicker({ templates, heldStacks, value, onChange }) {
             disabled={heldOf(id) === 0}
             onMouseDown={keepFocus}
             onClick={() => onChange(id)}
+            {...bind({ stack: nameOf(id) })}
           >
             <ItemIcon of={nameOf(id)} className="craft-icon" />
             <span>{t(nameOf(id))}</span>
@@ -65,6 +70,7 @@ function FoodPicker({ templates, heldStacks, value, onChange }) {
           </button>
         )
       })}
+      {hover && <Tooltip {...stackTooltip(hover.what.stack, { stacks: heldStacks }, templates)} at={hover.rect} />}
     </div>
   )
 }

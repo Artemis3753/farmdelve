@@ -4,9 +4,13 @@ import CraftPanel from '../components/CraftPanel.jsx'
 import ItemIcon from '../components/ItemIcon.jsx'
 import LoopEffects from '../components/LoopEffects.jsx'
 import SignFace from '../components/SignFace.jsx'
+import Tooltip from '../components/Tooltip.jsx'
 import SMITHY_EFFECTS from '../smithyEffects.json'
 import { useScale } from '../useScale.js'
+import { crestGrade, gearGrade } from '../grades.js'
 import { upgradedStat } from '../stats.js'
+import { gearTooltip, stackTooltip } from '../tooltips.js'
+import { useHover } from '../useHover.js'
 import './smithy.css'
 import { t } from '../i18n.js'
 
@@ -66,6 +70,8 @@ function Smithy({ templates, player, onPlayerChange, onLeave }) {
   // upgraded는 서버 응답의 data.upgraded와 같은 뜻이다.
   const [outcome, setOutcome] = useState(NO_OUTCOME)
   const [craftOpen, setCraftOpen] = useState(false)
+  // { slot: 'head' } 또는 { stack: 'Seed Crest' }.
+  const [hover, bind] = useHover()
 
   const gearIn = (slot) => player.gear.find((g) => g.gearInstanceId === player.equipped[slot])
   const templateOf = (g) => templates.gear.find((t) => t.gearTemplateId === g.gearTemplateId)
@@ -211,10 +217,11 @@ function Smithy({ templates, player, onPlayerChange, onLeave }) {
                   style={place(FIRST_TAG.left + TAG_STEP * i, FIRST_TAG.top, 63, 24)}
                   aria-pressed={slot === selectedSlot}
                   onClick={() => handleSelect(slot)}
+                  {...bind({ slot })}
                 >
-                  <ItemIcon of={slot} className={g ? 'smithy-icon' : 'smithy-icon smithy-dim'} style={place(4, 4, 16, 16)} />
+                  <ItemIcon of={slot} className={g ? `smithy-icon ${gearGrade(g.upgradeLevel) ?? ''}` : 'smithy-icon smithy-dim'} style={place(4, 4, 16, 16)} />
                   {g && g.upgradeLevel > 0 && (
-                    <span className="smithy-tag-level" style={place(3, 12, 18, 9)}>+{g.upgradeLevel}</span>
+                    <span className={`smithy-tag-level ${gearGrade(g.upgradeLevel) ?? ''}`} style={place(3, 12, 18, 9)}>+{g.upgradeLevel}</span>
                   )}
                   {/* 이름을 단어마다 한 줄로 쓰는 것은 표찰이 한 줄을 다 못 담아서다. */}
                   <span className="smithy-words" style={place(23, 3, 37, 17)}>{g ? t(templateOf(g).name) : '—'}</span>
@@ -226,7 +233,7 @@ function Smithy({ templates, player, onPlayerChange, onLeave }) {
             {gear && cost && (
               <>
                 <div className="smithy-arrow" />
-                <ItemIcon of={selectedSlot} big className="smithy-icon" style={place(NEXT_LEFT, ITEM_TOP, 32, 32)} />
+                <ItemIcon of={selectedSlot} big className={`smithy-icon ${gearGrade(nextLevel) ?? ''}`} style={place(NEXT_LEFT, ITEM_TOP, 32, 32)} />
                 <span className="smithy-level smithy-level-next" style={place(NEXT_LEFT + 7, 141, 18, 10)}>
                   +{nextLevel}
                 </span>
@@ -234,7 +241,7 @@ function Smithy({ templates, player, onPlayerChange, onLeave }) {
             )}
             {gear && (
               <div key={`now-${outcome.count}`} className={succeeded ? 'smithy-upgraded' : undefined}>
-                <ItemIcon of={selectedSlot} big className="smithy-icon" style={place(nowLeft, ITEM_TOP, 32, 32)} />
+                <ItemIcon of={selectedSlot} big className={`smithy-icon ${gearGrade(gear.upgradeLevel) ?? ''}`} style={place(nowLeft, ITEM_TOP, 32, 32)} />
                 {/* 실패 띠는 성공 빛기둥과 같은 상자에 놓는다. 장비는 흔들지 않는다 — 금이 고정된 자리에 그려져 있어 따로 논다. */}
                 {succeeded && <div className="smithy-success" style={place(nowLeft - 8, 99, 48, 52)} />}
                 {failed && <div className="smithy-fail" style={place(nowLeft - 8, 99, 48, 52)} />}
@@ -262,12 +269,14 @@ function Smithy({ templates, player, onPlayerChange, onLeave }) {
               const y = TRAY_TOPS[i]
               return (
                 <div key={m.id}>
-                  <ItemIcon of={stack.name} className="smithy-icon" style={place(21, y + 8, 16, 16)} />
+                  <ItemIcon of={stack.name} className={`smithy-icon ${crestGrade(stack.name) ?? ''}`} style={place(21, y + 8, 16, 16)} />
                   <span className="smithy-words" style={place(43, y + 3, 52, 16)}>{t(stack.name)}</span>
                   {/* 보유/필요. 모자라면 붉다. */}
                   <span className={`smithy-paper${held < m.need ? ' smithy-short' : ''}`} style={place(43, y + 19, 52, 10)}>
                     {held}/{m.need}
                   </span>
+                  {/* 아이콘·이름·수량이 따로 놓여 있어서, 줄 전체를 덮는 투명한 칸 하나가 호버를 받는다. */}
+                  <span className="smithy-hit" style={place(21, y + 3, 74, 26)} {...bind({ stack: stack.name })} />
                 </div>
               )
             })}
@@ -317,6 +326,11 @@ function Smithy({ templates, player, onPlayerChange, onLeave }) {
             onClose={() => setCraftOpen(false)}
           />
         </div>
+      )}
+
+      {hover?.what.stack && <Tooltip {...stackTooltip(hover.what.stack, player, templates)} at={hover.rect} />}
+      {hover?.what.slot && gearIn(hover.what.slot) && (
+        <Tooltip {...gearTooltip(gearIn(hover.what.slot), null, templates)} at={hover.rect} />
       )}
     </>
   )

@@ -1,11 +1,14 @@
 import { useState, useEffect, useRef } from 'react'
 import { playSound } from '../audio.js'
 import ItemIcon from '../components/ItemIcon.jsx'
+import Tooltip from '../components/Tooltip.jsx'
 import LoopEffects from '../components/LoopEffects.jsx'
 import { cropStage } from '../crops.js'
 import { harvestSound } from '../sounds.js'
 import GREENHOUSE_EFFECTS from '../greenhouseEffects.json'
 import { mergeStack } from '../stacks.js'
+import { stackTooltip } from '../tooltips.js'
+import { useHover } from '../useHover.js'
 import { useScale } from '../useScale.js'
 // 밭 옆의 주인공은 홈 화면의 .avatar를 그대로 쓴다(거처와 같은 이유 — 그림자·숨쉬기 박자가 같아야 한다).
 import './home.css'
@@ -76,6 +79,7 @@ function Greenhouse({ templates, player, onPlayerChange, onLeave }) {
   // 중에 호출되어 순수성 규칙에 걸리지만, 화살표로 감싸면 React가 첫 렌더에 한 번
   // 불러 쓰고 만다. 린트로 둘을 직접 돌려서 확인한 결과다.
   const [now, setNow] = useState(() => Date.now())
+  const [hover, bind] = useHover()
 
   // 손에 든 씨앗. 객체가 아니라 id 하나만 담는다 — 작물 정보가 필요하면 cropOf로
   // 찾으면 되고, 그래야 같은 사실이 templates와 state 두 곳에 생기지 않는다.
@@ -571,6 +575,7 @@ function Greenhouse({ templates, player, onPlayerChange, onLeave }) {
                 // 서버는 규칙을 지키고 이쪽은 헛걸음을 줄인다.
                 disabled={held === 0}
                 onClick={() => setSelectedCropId(crop.cropTemplateId)}
+                {...bind({ stack: seed.name })}
               >
                 {/* 아이콘은 씨앗 쪽 그대로다. 봉지 그림이 "이건 심는 것"을
                     말하는 자리라, 글자에서 뺀 정보를 여기가 대신 든다. */}
@@ -589,6 +594,8 @@ function Greenhouse({ templates, player, onPlayerChange, onLeave }) {
           {/* 골드는 재료가 아니라 player의 컬럼 하나다. 동전 그림은 방에 구워져 있고 숫자만 얹는다. */}
           <span className="greenhouse-sign" style={place(245, 16, 25, 9)}>{player.gold}</span>
         </div>
+
+        {hover && <Tooltip {...stackTooltip(hover.what.stack, player, templates)} at={hover.rect} />}
 
         {/* 방(.greenhouse-room) 밖에 둔다 — 번쩍임과 배너는 그림 영역이 아니라 화면 전체의 가운데에 온다. */}
         {jackpot && (

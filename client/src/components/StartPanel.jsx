@@ -1,8 +1,11 @@
 import { useState } from 'react'
 import FoodPicker from './FoodPicker.jsx'
 import Icon from './Icon.jsx'
+import Tooltip from './Tooltip.jsx'
 import { affixesFor } from '../combat/rules.js'
 import { t } from '../i18n.js'
+import { stackTooltip } from '../tooltips.js'
+import { useHover } from '../useHover.js'
 
 // 어픽스 id → 시작 창에 띄울 이름. 규칙(rules.js)은 id만 다루고 화면 글자는 여기 둔다 — SKILL_LABELS와 같은 나눔이다.
 const AFFIX_LABELS = { raging: 'Raging', bursting: 'Bursting' }
@@ -20,6 +23,7 @@ function StartPanel({ tier, templates, heldStacks, lastFoodId, onStart, onCancel
     () => (heldStacks.some((s) => s.stackTemplateId === lastFoodId && s.amount > 0) ? lastFoodId : null),
   )
   const crest = stacks.find((s) => s.stackTemplateId === tier.rewardCrestStackTemplateId)
+  const [hover, bind] = useHover()
   return (
     <section className="run-result">
       <h2 className="run-result-title">{t('Tier {n}', { n: tier.tier })}</h2>
@@ -28,7 +32,7 @@ function StartPanel({ tier, templates, heldStacks, lastFoodId, onStart, onCancel
         <span>
           <img src="/art/greenhouse/Coin.png" alt="" className="coin-icon" /> {tier.rewardGold}
         </span>
-        <span>
+        <span {...bind({ stack: crest.name })}>
           <Icon of={crest.name} className="stack-icon" /> {tier.rewardCrestAmount}
         </span>
       </div>
@@ -44,6 +48,7 @@ function StartPanel({ tier, templates, heldStacks, lastFoodId, onStart, onCancel
         <button type="button" className="hud-button" onClick={() => onStart(foodId)} autoFocus>{t('Start')}</button>
         <button type="button" className="hud-button" onClick={onCancel}>{t('Cancel')}</button>
       </div>
+      {hover && <Tooltip {...stackTooltip(hover.what.stack, { stacks: heldStacks }, templates)} at={hover.rect} />}
     </section>
   )
 }
