@@ -105,6 +105,12 @@ describe('soundsFor', () => {
     expect(soundsFor([wind('charge')])).toEqual(['chargeWarn'])
     expect(soundsFor([wind('roots')])).toEqual(['rootsWarn'])
   })
+
+  // 끊어야 하는 시전은 같은 경고음을 쓴다 — 귀로 "F"를 알게 한다. 놓쳐서 보스가 세지면 분노 소리.
+  test('SV3: the drain warns like a volley, and a missed one growls', () => {
+    expect(soundsFor([{ type: 'cast', source: 9, ability: 'drain' }])).toEqual(['volleyWarn'])
+    expect(soundsFor([{ type: 'empower', source: 9, stacks: 1 }])).toEqual(['enrage'])
+  })
 })
 
 describe('harvestSound', () => {

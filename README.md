@@ -105,8 +105,8 @@ tile at a time, Esc opens the run menu, monster packs aggro and chase, both side
 five skills share a global cooldown: two build Rage, three spend it, one of
 the spenders leaves a bleed and one turns Rage into health. Two more are cooldowns off the global cooldown:
 one raises all damage, the other marks a patch of ground where enemies take
-more. The seed-spitting monster stays eight tiles back and sprays seeds until Cork It,
-a melee interrupt on its own cooldown, stops it. A damage meter breaks the damage down by skill. Hits have some weight: a
+more. The seed-spitting monster stays eight tiles back and fires volleys of seeds, which
+Cork It, a melee interrupt on its own cooldown, can stop. A damage meter breaks the damage down by skill. Hits have some weight: a
 monster slides back when struck, and a critical hit shakes the corridor and
 freezes the picture for a moment.
 
@@ -120,7 +120,8 @@ leaves a stacking damage-over-time on the player each time a monster dies. A sta
 confirmed at the door, and after a three-second count behind a fence the server
 opens a run and a panel counts down the time limit (five to seven minutes by
 tier) and the kills. The last pack's death brings out a boss with a charge
-attack, and from tier 5 it also marks circles on the ground that go off after two
+attack. From tier 3 it also drinks from its roots, healing and hitting harder unless
+it is interrupted, and from tier 5 it marks circles on the ground that go off after two
 seconds. Killing it reports the clear, and the server pays gold and crests that
 the smithy can spend. An overtime clear pays half the gold and no crests.
 

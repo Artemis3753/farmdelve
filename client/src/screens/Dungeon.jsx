@@ -42,6 +42,8 @@ import {
   COOLDOWN_SKILLS,
   CORRIDOR_HEIGHT,
   CORRIDOR_LENGTH,
+  DRAIN_DURATION_TICKS,
+  EMPOWER_PER_STACK,
   GATE_X,
   ROOTS_RADIUS,
   ROOTS_WINDUP_TICKS,
@@ -785,9 +787,21 @@ function DungeonRun({ templates, run, tier, stats, talents, foodId, heldStacks, 
             <HudBar
               className="hud-bar-enemy"
               ratio={boss.hp / boss.maxHp}
-              left={t(nameOf(boss))}
+              left={
+                boss.empower > 0
+                  ? `${t(nameOf(boss))}  ${t('ATK +{n}%', { n: boss.empower * EMPOWER_PER_STACK * 100 })}`
+                  : t(nameOf(boss))
+              }
               right={percent(boss.hp / boss.maxHp)}
             />
+            {/* 끊어야 하는 시전. 몸 위가 아니라 체력 막대 밑에 크게 두어 3×3 몸 어디에 서 있든 보인다. */}
+            {boss.drain && (
+              <HudBar
+                className="hud-bar-cast"
+                ratio={(boss.drain.endTick - state.tick) / DRAIN_DURATION_TICKS}
+                left={t('Root Drain')}
+              />
+            )}
           </section>
         )}
 

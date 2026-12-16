@@ -1339,7 +1339,7 @@ costs 420, under half of 1000.
 | Potion | 600 (60%), 180 s cooldown |
 | Ground pickup | 150 (15%), 60 s cooldown — 2.5 per second against the potion's 3.3 |
 | Whirling Slash completion | 20 |
-| **Out of combat** | **5% per second** — 20 seconds from empty to full (was 20%, see below) |
+| **Out of combat** | **5% per second** — 20 seconds from empty to full (was 20%, see below; 1% since 2026-12-16) |
 
 - **Out-of-combat regeneration is a new rule** (2026-09-30). Nothing
   before it said whether health comes back between packs, and without it
@@ -2819,7 +2819,8 @@ Playtest feedback: standing still to refill health was dull.
   global cooldown, with no target. Five points are 30%, which stands in for 6 s of resting.
 - **The cost is the damage that Rage would have dealt**, as with WoW's Death Strike and Impending
   Victory. Rage is kept between packs, so a saved bar can be eaten after a fight.
-- **Rest healing stays at 5% per second.** It is the way back when there is no Rage.
+- **Rest healing stays at 5% per second.** It is the way back when there is no Rage. (1% since
+  2026-12-16.)
 - **Healing past max health is lost** and the points are still spent: one rule is easier to read
   than a partial spend.
 - Rejected: healing from kills (an orb to step on, a chance, or a fixed share) and healing on a
@@ -2867,28 +2868,39 @@ second before armor. Pickups added about 110% of maximum health over a run.
 ### Interrupting the volley (2026-12-16)
 
 Every trash monster played the same: walk in and hit. The Seedspitter now casts, and the answer is an
-interrupt (the author's decisions; damage and cast time are first values, not balanced by play).
+interrupt (the author's decisions; the numbers are first values, not balanced by play).
 
-- **Volley:** a channel that starts 2 s after aggro. After 0.5 s it fires 25 damage (tier 1) every
-  0.3 s, about 4% of base health a second, until it is interrupted or killed. Once started it keeps
-  firing wherever the player is. The first version was a 2.5 s cast for 200 every 8 s; in play it did
-  not feel like a threat, and the author asked for a machine gun.
+- **Volley:** starts 2 s after aggro and again 8 s after each start. After a 0.5 s wind-up it fires
+  25 damage (tier 1) every 0.3 s for the rest of 3 s: nine shots, about 11% of base health. Once
+  started it keeps firing wherever the player is. Two versions were played and dropped the same day:
+  a 2.5 s cast for 200 did not feel like a threat, and a channel that ran until interrupted left no
+  choice of when to interrupt.
 - **The Seedspitter holds 8 tiles away** and shoots from there, so interrupting it means walking to it.
-- **Cork It (F):** melee range, 15 s cooldown, no global cooldown or Rage, usable during Whirling
-  Slash. It takes the target if the target is casting, else the adjacent caster that has been firing longest.
-  Pressed with nothing to stop, it still goes on cooldown. Packed Lunch moved to C.
-- **Lockout:** an interrupted Seedspitter starts again 10 s later. Cork It is back 5 s after that, so
-  the second channel is about 400 damage unless the kill comes first. At WoW's 4-5 s it would be
-  about 44% of base health with no answer.
-- **Comparison.** WoW's [Pummel](https://warcraft.wiki.gg/wiki/Pummel) has a 15 s cooldown and a
-  5 s lockout, and [an interrupt used on a target that is not casting is
+- **Cork It (F):** melee range, 10 s cooldown, no global cooldown or Rage, usable during Whirling
+  Slash. It takes the target if the target is casting, else the adjacent caster that has been casting
+  longest. Pressed with nothing to stop, it still goes on cooldown. Packed Lunch moved to C.
+- **No lockout:** an interrupted volley only ends early. The next one keeps the 8 s beat.
+- **Comparison.** WoW's [Pummel](https://warcraft.wiki.gg/wiki/Pummel) has a 15 s cooldown, and [an
+  interrupt used on a target that is not casting is
   wasted](https://warcraft.wiki.gg/wiki/Interruption). Fellowship's
-  [Disrupt](https://fellowship.wiki.fextralife.com/Disrupt) has a 20 s cooldown and a 4 s lockout.
-  No example of a trash channel that only an interrupt ends was found in either game.
-  WoW's interrupts take the current target; picking the adjacent caster is a shortcut for a game with
-  one rotation hand.
+  [Disrupt](https://fellowship.wiki.fextralife.com/Disrupt) has a 20 s cooldown. WoW's interrupts take
+  the current target; picking the adjacent caster is a shortcut for a game with one rotation hand.
 - **`is_ranged` is a column** on `monster_template`, so the client does not match on the name.
-- Not built: a death-cause line, and the boss cast planned from tier 3.
+- Not built: a death-cause line.
+
+### Root Drain and less resting (2026-12-16)
+
+- **Root Drain (tier 3+):** the boss channels for 4 s, first 13 s after it appears and then every
+  20 s. It heals 3% of its health each second. A channel that runs out adds a stack: every boss hit
+  deals 25% more, four stacks at most. Cork It stops both.
+- **The patterns take turns.** The boss stands still while draining. The charge and Roots wait for it,
+  it waits for their warnings, and Roots also waits for a charge warning.
+- **The beat is longer than Cork It's cooldown,** so every drain can be stopped.
+- **Comparison.** Fellowship guides treat boss casts as ones to interrupt every time, with
+  [healing](https://www.method.gg/fellowship/dungeons/the-heart-of-tuzari) among the things a missed
+  one does. The author picked this over a damage barrage, a shield and a root.
+- **Resting heals 1% per second, down from 5%** (the author's decision): pickups and Packed Lunch
+  carry a run now. Potions were considered and left unbuilt, with two heals already there.
 
 ---
 

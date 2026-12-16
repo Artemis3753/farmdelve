@@ -368,7 +368,8 @@ function SpriteLayer({ player, monsters, events, channel, glowing, defeated, nam
       const sliding = now - slide.start < SLIDE_MS
       const lungedFor = now - (lungesRef.current.get(boss.id) ?? -Infinity)
       const pose = bossPose({
-        windup: boss.charge !== null,
+        // 흡수 채널도 힘을 모으는 자세로 그린다.
+        windup: boss.charge !== null || Boolean(boss.drain),
         slidTiles: sliding ? Math.hypot(slide.to.x - slide.from.x, slide.to.y - slide.from.y) / tile : 0,
         lunging: lungedFor < LUNGE_MS,
       })
@@ -378,9 +379,11 @@ function SpriteLayer({ player, monsters, events, channel, glowing, defeated, nam
       const flashing = now - (flashesRef.current.get(boss.id) ?? -Infinity) < FLASH_MS
       // 돌진으로 맞힌 순간에도 사건이 오지만, 이미 미끄러지는 중이라 튀어 나가는 움직임을 얹지 않는다.
       const { dx, dy } = pose === 'charge' ? { dx: 0, dy: 0 } : lungeOffset(direction, lungedFor, scale)
+      // 흡수하는 동안은 연사하는 몬스터처럼 좌우로 떤다. 돌진 예고와 같은 자세라 떨림이 둘을 가른다.
+      const trembling = boss.drain ? (Math.floor(now / TREMBLE_MS) % 2 ? scale : -scale) : 0
       ctx.drawImage(
         flashing ? sheet.white : sheet.image, sx, sy, BOSS_FRAME_SIZE, BOSS_FRAME_SIZE,
-        left + bossSpot.left + dx, top + bossSpot.top + dy,
+        left + bossSpot.left + dx + trembling, top + bossSpot.top + dy,
         BOSS_FRAME_SIZE * bossSpot.pixel, BOSS_FRAME_SIZE * bossSpot.pixel,
       )
     }

@@ -46,11 +46,10 @@ const TAB_RANGE = 8;
 // by passing no seed (see createInitialState).
 const DEFAULT_STATS = { attackPower: 10, maxHp: 2000, armor: 0, crit: 0 };
 
-// Recovery with no aggroed monster alive: 5% of max health per second. Solo play
-// has no healer or potion, so without it damage only piled up. 20% filled during
-// one walk between packs and left nothing to decide. The run timer keeps going,
-// so resting trades record against safety.
-const REST_HEAL_PER_SECOND = 0.05;
+// Recovery with no aggroed monster alive: 1% of max health per second. Without any,
+// solo damage only piled up. 20% filled during one walk between packs, and at 5%
+// pickups and Packed Lunch hardly mattered. Resting trades record against safety.
+const REST_HEAL_PER_SECOND = 0.01;
 
 // Floor pickups: waiting out the rest heal was the playtest complaint, so a kill
 // sometimes leaves health behind. 32 regular monsters give about 8 of them. The
@@ -322,7 +321,6 @@ export function skillNumbers(attackPower, talents = []) {
     },
     corkIt: {
       cooldownTicks: CORK_IT_COOLDOWN_TICKS,
-      lockoutTicks: CORK_IT_LOCKOUT_TICKS,
     },
     packedLunch: {
       minPoints: 1,
@@ -360,8 +358,8 @@ const CHARGE_DAMAGE = 300;
 // The boss's second pattern, Roots (provisional), on from tier 5
 // (bossMechanicsFor). Three 3×3 circles are marked for 2 s and then burst: one on
 // the player's tile at cast, two on nearby tiles. Overlap still deals damage once.
-// First at 11 s, then every 12, so its warnings never overlap the charge's and
-// the player never has to dodge two at once. 200 damage is 10% of max health,
+// First at 11 s, then every 12, and it waits while a charge warning is up, so
+// patterns held back by the drain do not all start together. 200 damage is 10% of max health,
 // lighter than the charge because there are three circles and they come more
 // often.
 const ROOTS_FIRST_TICKS = secondsToTicks(11);
@@ -404,18 +402,33 @@ const FORMATION = [
 // volley reach it: the edge of the narrowest view.
 export const RANGED_RANGE = 8;
 
-// The volley is a channel: after a short wind-up it fires until interrupted or
-// killed. Damage is per shot at tier 1, about 4% of base health a second.
+// The volley is a short channel on a fixed beat: after a wind-up it fires for the
+// rest of its 3 s, and the next starts 8 s after this one started. It first ran
+// until interrupted, which the author traded for something to time Cork It against.
+// Damage is per shot at tier 1: nine shots, about 11% of base health.
 const VOLLEY_FIRST_TICKS = secondsToTicks(2);
+const VOLLEY_INTERVAL_TICKS = secondsToTicks(8);
+export const VOLLEY_DURATION_TICKS = secondsToTicks(3);
 const VOLLEY_WINDUP_TICKS = secondsToTicks(0.5);
 const VOLLEY_SHOT_TICKS = secondsToTicks(0.3);
 const VOLLEY_DAMAGE = 25;
 
-// Cork It, the interrupt. WoW's Pummel has the same 15 s cooldown. The lockout is
-// far longer than WoW's 5 s: at 4 s the channel was back for 11 s before Cork It
-// was, over 40% of base health with no answer.
-export const CORK_IT_COOLDOWN_TICKS = secondsToTicks(15);
-export const CORK_IT_LOCKOUT_TICKS = secondsToTicks(10);
+// Root Drain, the boss's cast from tier 3: it heals every second, and a channel
+// that runs out makes every boss hit stronger for the rest of the fight. The 20 s
+// beat is longer than Cork It's cooldown, so every cast can be stopped, and the
+// first leaves time for a Cork It spent on the last pack to come back.
+const DRAIN_MIN_TIER = 3;
+const DRAIN_FIRST_TICKS = secondsToTicks(13);
+const DRAIN_INTERVAL_TICKS = secondsToTicks(20);
+export const DRAIN_DURATION_TICKS = secondsToTicks(4);
+const DRAIN_HEAL_TICKS = secondsToTicks(1);
+const DRAIN_HEAL_RATIO = 0.03;
+export const EMPOWER_PER_STACK = 0.25;
+const EMPOWER_MAX_STACKS = 4;
+
+// Cork It, the interrupt. WoW's Pummel is 15 s; 10 s here so it can stop every
+// other volley and every drain.
+export const CORK_IT_COOLDOWN_TICKS = secondsToTicks(10);
 
 // Turns a seconds value from the server (autoAttackSeconds and so on) into ticks.
 export function secondsToTicks(seconds) {
@@ -467,9 +480,11 @@ export function affixesFor(tier) {
 }
 
 // The boss patterns for a tier, fixed by band like affixes: the charge always,
-// Roots from tier 5 (the same boundary as Raging).
+// Root Drain from tier 3, Roots from tier 5 (the same boundary as Raging).
 export function bossMechanicsFor(tier) {
-  return tier >= 5 ? ['charge', 'roots'] : ['charge'];
+  const roots = tier >= 5 ? ['roots'] : [];
+  const drain = tier >= DRAIN_MIN_TIER ? ['drain'] : [];
+  return ['charge', ...roots, ...drain];
 }
 
 // Whether this monster is enraged after its health becomes hp. Once enraged it
@@ -511,14 +526,13 @@ function createBody(template, scale) {
     // drop. Only dummies get this field, so dungeon monsters keep their shape.
     ...(template.dummy ? { dummy: true } : {}),
     // Only ranged monsters get these. nextVolleyTick (when a cast may start) is
-    // null until aggro, volley is null or { startTick, nextShotTick }.
+    // null until aggro, volley is null or { startTick, nextShotTick, endTick }.
     ...(template.isRanged
       ? {
           ranged: true,
           volleyDamage: Math.round(VOLLEY_DAMAGE * scale),
           nextVolleyTick: null,
           volley: null,
-          lockoutEndTick: 0,
         }
       : {}),
   };
@@ -582,6 +596,7 @@ export function createInitialState(monsters, packs, gateOpen = true, tier = 1, s
         chargeDamage: Math.round(CHARGE_DAMAGE * scale),
         rootsDamage: Math.round(ROOTS_DAMAGE * scale),
         hasRoots: bossMechanicsFor(tier).includes('roots'),
+        hasDrain: bossMechanicsFor(tier).includes('drain'),
       }
     : null;
 
@@ -783,7 +798,7 @@ function chaseStep(state) {
     monsters: state.monsters.map((m) => {
       // A boss winding up stands still; chasing would put the painted tiles and
       // the real ones apart. A caster stands still too.
-      if (!m.aggro || m.dummy || m.charge || m.volley || distanceBetween(m, player) <= attackRange(m)) return m;
+      if (!m.aggro || m.dummy || m.charge || isCasting(m) || distanceBetween(m, player) <= attackRange(m)) return m;
 
       const dx = player.x - m.x;
       const dy = player.y - m.y;
@@ -862,7 +877,7 @@ function chargeStep(state) {
   if (!boss) return state;
 
   if (!boss.charge) {
-    if (state.tick < boss.nextChargeTick) return state;
+    if (state.tick < boss.nextChargeTick || boss.drain) return state;
     const charge = {
       direction: directionTo(boss, state.player),
       releaseTick: state.tick + CHARGE_WINDUP_TICKS,
@@ -935,7 +950,7 @@ function rootsStep(state) {
   if (!boss) return state;
 
   if (!boss.roots) {
-    if (state.tick < boss.nextRootsTick) return state;
+    if (state.tick < boss.nextRootsTick || boss.drain || boss.charge) return state;
     const { spots, state: picked } = pickRootSpots(state);
     return changeMonster(
       record(picked, { type: 'cast', source: boss.id, ability: 'roots' }),
@@ -967,15 +982,16 @@ function changeMonster(state, id, changes) {
 // is no physical/magic split here. Rounding is per hit, since the event's amount
 // must equal the health actually removed.
 //
-// The Raging double is applied here for the same reason: this is the one place all
-// monster damage passes, so a new monster attack needs no extra handling. Rounding
-// is once, at the end, as with armor.
+// The Raging double and the boss's drain stacks are applied here for the same
+// reason: this is the one place all monster damage passes, so a new monster attack
+// needs no extra handling. Rounding is once, at the end, as with armor.
 function damagePlayer(state, hits) {
   const kept = 1 - armorReduction(state.playerArmor);
   const taken = hits.map((hit) => {
     const source = state.monsters.find((m) => m.id === hit.source);
     const raging = source?.enraged ? RAGING_MULTIPLIER : 1;
-    return { ...hit, amount: Math.round(hit.amount * raging * kept) };
+    const empowered = 1 + EMPOWER_PER_STACK * (source?.empower ?? 0);
+    return { ...hit, amount: Math.round(hit.amount * raging * empowered * kept) };
   });
   const playerHp = Math.max(0, state.playerHp - taken.reduce((sum, hit) => sum + hit.amount, 0));
 
@@ -992,9 +1008,15 @@ function attackRange(monster) {
 }
 
 
-// A ranged monster's volley. The first cast is due 2 s after aggro and the next
-// when a lockout ends. A cast starts only within range but then keeps firing
-// wherever the player goes. Only Cork It or a kill stops it.
+// The channel Cork It can stop: a volley or the boss's drain, or null.
+function isCasting(monster) {
+  return Boolean(monster.volley || monster.drain);
+}
+
+
+// A ranged monster's volley. The first cast is due 2 s after aggro and each one
+// sets the next 8 s after its own start, stopped or not. A cast starts only within
+// range but then keeps firing wherever the player goes.
 function volleyStep(state) {
   return state.monsters.reduce(volleyFor, state);
 }
@@ -1004,6 +1026,7 @@ function volleyFor(state, monster) {
   if (state.defeated || !monster.ranged || !monster.aggro) return state;
 
   if (monster.volley) {
+    if (state.tick >= monster.volley.endTick) return changeMonster(state, monster.id, { volley: null });
     if (state.tick < monster.volley.nextShotTick) return state;
     const fired = changeMonster(state, monster.id, {
       volley: { ...monster.volley, nextShotTick: state.tick + VOLLEY_SHOT_TICKS },
@@ -1017,33 +1040,73 @@ function volleyFor(state, monster) {
   if (state.tick < monster.nextVolleyTick || distanceBetween(monster, state.player) > RANGED_RANGE) return state;
 
   return changeMonster(record(state, { type: 'cast', source: monster.id, ability: 'volley' }), monster.id, {
-    volley: { startTick: state.tick, nextShotTick: state.tick + VOLLEY_WINDUP_TICKS },
+    volley: {
+      startTick: state.tick,
+      nextShotTick: state.tick + VOLLEY_WINDUP_TICKS,
+      endTick: state.tick + VOLLEY_DURATION_TICKS,
+    },
+    nextVolleyTick: state.tick + VOLLEY_INTERVAL_TICKS,
+  });
+}
+
+
+// The boss's Root Drain. The charge and Roots wait while it runs, and it waits for
+// their warnings, so the player never has to interrupt and dodge at once. It starts
+// at any distance; stopping it means being next to the body.
+function drainStep(state) {
+  const boss = state.monsters.find((m) => m.nextDrainTick !== undefined);
+  if (!boss || state.defeated) return state;
+
+  if (!boss.drain) {
+    if (state.tick < boss.nextDrainTick || boss.charge || boss.roots) return state;
+    return changeMonster(record(state, { type: 'cast', source: boss.id, ability: 'drain' }), boss.id, {
+      drain: {
+        startTick: state.tick,
+        nextHealTick: state.tick + DRAIN_HEAL_TICKS,
+        endTick: state.tick + DRAIN_DURATION_TICKS,
+      },
+      nextDrainTick: state.tick + DRAIN_INTERVAL_TICKS,
+    });
+  }
+
+  if (state.tick < boss.drain.nextHealTick) return state;
+
+  const hp = Math.min(boss.maxHp, boss.hp + Math.round(boss.maxHp * DRAIN_HEAL_RATIO));
+  const healed = record(state, { type: 'drain', source: boss.id, amount: hp - boss.hp });
+  if (state.tick < boss.drain.endTick) {
+    return changeMonster(healed, boss.id, { hp, drain: { ...boss.drain, nextHealTick: state.tick + DRAIN_HEAL_TICKS } });
+  }
+
+  const empower = Math.min(EMPOWER_MAX_STACKS, boss.empower + 1);
+  return changeMonster(record(healed, { type: 'empower', source: boss.id, stacks: empower }), boss.id, {
+    hp,
+    empower,
+    drain: null,
   });
 }
 
 
 // Cork It stops one adjacent cast: the target's if it is casting, else the one
-// that has been firing longest. It ignores the GCD and a channel, like WoW's kicks.
+// that has been casting longest. It ignores the GCD and a channel, like WoW's kicks.
 // Pressing it with nothing to stop still starts the cooldown, so it has to be
 // timed against a cast.
 function castInterrupt(state) {
   if (state.tick < state.corkIt.readyTick) return state;
 
-  const casting = state.monsters.filter((m) => m.volley && distanceBetween(m, state.player) <= MELEE_RANGE);
+  const startOf = (m) => (m.volley ?? m.drain).startTick;
+  const casting = state.monsters.filter((m) => isCasting(m) && distanceBetween(m, state.player) <= MELEE_RANGE);
   const victim =
-    casting.find((m) => m.id === state.targetId) ??
-    casting.toSorted((a, b) => a.volley.startTick - b.volley.startTick)[0];
+    casting.find((m) => m.id === state.targetId) ?? casting.toSorted((a, b) => startOf(a) - startOf(b))[0];
   const pressed = {
     ...record(state, { type: 'cast', source: 'player', ability: 'corkIt' }),
     corkIt: { readyTick: state.tick + CORK_IT_COOLDOWN_TICKS },
   };
   if (!victim) return pressed;
 
-  const lockoutEndTick = state.tick + CORK_IT_LOCKOUT_TICKS;
   return changeMonster(
     record(pressed, { type: 'interrupt', source: 'player', target: victim.id, ability: 'corkIt' }),
     victim.id,
-    { volley: null, nextVolleyTick: lockoutEndTick, lockoutEndTick },
+    victim.drain ? { drain: null } : { volley: null },
   );
 }
 
@@ -1064,7 +1127,7 @@ function attackStep(state) {
     (m) =>
       !m.dummy &&
       !m.charge &&
-      !m.volley &&
+      !isCasting(m) &&
       (!m.ranged || m.aggro) &&
       distanceBetween(m, state.player) <= attackRange(m) &&
       state.tick >= m.nextAttackTick,
@@ -1240,6 +1303,11 @@ function spawnBoss(state, spot) {
       // so rootsStep finds no boss and passes.
       roots: null,
       ...(state.boss.hasRoots ? { nextRootsTick: state.tick + ROOTS_FIRST_TICKS } : {}),
+      // drain is null or { startTick, nextHealTick, endTick }; empower counts the
+      // channels that ran out. Like Roots, tiers without it have no nextDrainTick.
+      drain: null,
+      empower: 0,
+      ...(state.boss.hasDrain ? { nextDrainTick: state.tick + DRAIN_FIRST_TICKS } : {}),
     }],
   };
 }
@@ -1696,8 +1764,8 @@ function resetPractice(state) {
 
 // What the combat side does after a tick of time passes. In this order: aggro,
 // resting, floor pickups, monsters
-// walking every MOVE_TICKS, boss charge, Roots (from tier 5), volleys, monster
-// attacks,
+// walking every MOVE_TICKS, boss charge, Roots (from tier 5), Root Drain (from tier
+// 3), volleys, monster attacks,
 // channel tick, bleed tick, Bursting tick, queued skill, and the player's
 // auto-attack last.
 // Bursting follows bleed so a monster killed by a bleed this tick counts in this
@@ -1715,7 +1783,7 @@ function resetPractice(state) {
 function advanceCombat(state) {
   const pulled = pickupStep(regenStep(pullPacks(state)));
   const chased = pulled.tick % MOVE_TICKS === 0 ? spreadStep(chaseStep(pulled)) : pulled;
-  return playerAttackStep(queuedSkillStep(burstingStep(bleedStep(channelStep(attackStep(volleyStep(rootsStep(chargeStep(chased)))))))));
+  return playerAttackStep(queuedSkillStep(burstingStep(bleedStep(channelStep(attackStep(volleyStep(drainStep(rootsStep(chargeStep(chased))))))))));
 }
 
 

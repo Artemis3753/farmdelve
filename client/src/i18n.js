@@ -79,7 +79,8 @@ const KO = {
   'Duration {base} +{per} / Rage': '지속 {base} +{per} / 분노',
   'Cooldown {time}': '재사용 {time}',
   Interrupt: '차단',
-  'Lockout {time}': '시전 봉쇄 {time}',
+  'Root Drain': '뿌리 흡수',
+  'ATK +{n}%': '공격력 +{n}%',
 
   // 능력치
   'Attack power': '전투력',

@@ -15,6 +15,8 @@ const CAST_SOUNDS = {
   roots: 'rootsWarn',
   // 씨앗 난사의 시전 시작. 보스 예고와 다른 소리라 무엇을 끊어야 하는지 귀로 안다.
   volley: 'volleyWarn',
+  // 끊어야 하는 시전은 같은 소리다.
+  drain: 'volleyWarn',
 }
 
 // 몬스터를 맞힌 소리. 여기 없는 것은 조용하다: 출혈은 몬스터마다 2초에 한 번이라 쉴 새 없이 울리고,
@@ -30,7 +32,8 @@ const HIT_SOUNDS = {
 // 따른다(skillEffects의 sound·soundAt).
 function soundFor(event) {
   if (event.type === 'cast') return CAST_SOUNDS[event.ability]
-  if (event.type === 'enrage') return 'enrage'
+  // 흡수가 끝까지 가서 보스가 세진 것도 분노와 같은 소리다.
+  if (event.type === 'enrage' || event.type === 'empower') return 'enrage'
   // Cork It은 끊었을 때만 소리가 난다. 헛누른 것은 조용해서 성공이 귀로 갈린다.
   if (event.type === 'interrupt') return 'cork'
   // 도시락의 회복 사건은 cast에서 이미 소리가 났으므로 바닥 회복템만 낸다. 돋을 때와 주울 때 소리가 다르다(J 결정 2026-12-15).

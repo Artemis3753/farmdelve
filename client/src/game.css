@@ -283,6 +283,13 @@
 }
 .hud-bar-hp .hud-bar-fill { background: linear-gradient(#5fae4b, #3f7f31); }
 .hud-bar-enemy .hud-bar-fill { background: linear-gradient(#c9523f, #8f2f24); }
+/* 보스의 시전 막대. 몬스터 머리 위의 연사 시전 바와 같은 빗금이라 "끊는 것"으로 읽힌다. */
+.hud-bar-cast { margin-top: 4px; text-shadow: 1px 1px 0 #000; }
+.hud-bar-cast .hud-bar-fill {
+  background: repeating-linear-gradient(135deg, #ffd24a 0 4px, #e0621c 4px 8px);
+  background-size: 11.31px 100%;
+  animation: cast-channel 0.25s linear infinite;
+}
 
 /* 지도 아래 띠(HUD C). 가운데 기둥(분노·체력·스킬)이 정확히 가운데 오게 양옆을 같은 폭으로 나눈다. 양 끝
    여백은 16px만 둔다 — Abandon run은 오른쪽 위 런 판으로 옮겼고(2026-12-04), 오른쪽 칸은 딜 미터가 끝까지
@@ -766,10 +773,6 @@
   to {
     background-position-x: -11.31px;
   }
-}
-
-.cast-gauge-locked {
-  background: linear-gradient(90deg, #8a8d96 calc(var(--done) * 100%), #1b1c20 0);
 }
 
 /* 시전 중인 막대는 위에 쌓인 다른 몬스터의 막대에 가리지 않게 올린다. */

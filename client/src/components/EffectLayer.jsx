@@ -183,8 +183,9 @@ function numbersFor(event, start, positionOf) {
     ]
   }
 
-  if (event.type === 'heal') {
-    const pos = positionOf(event.target)
+  // 보스의 흡수도 회복 숫자로 띄운다. 체력이 가득이라 0이면 띄우지 않는다.
+  if (event.type === 'heal' || (event.type === 'drain' && event.amount > 0)) {
+    const pos = positionOf(event.type === 'drain' ? event.source : event.target)
     if (!pos) return []
     return [
       { kind: 'number', ...pos, start, duration: NUMBER_MS, offset: 0, text: `+${event.amount}`, color: HEAL_TEXT, steps: 3 },
