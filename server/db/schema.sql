@@ -49,7 +49,7 @@ CREATE TABLE player (
 
   -- Basis of the dungeon entry rule (best clear + 2). 0 means nothing cleared.
   highest_tier_cleared INTEGER NOT NULL DEFAULT 0
-    CHECK (highest_tier_cleared BETWEEN 0 AND 10),
+    CHECK (highest_tier_cleared BETWEEN 0 AND 20),
 
   -- Leaderboard name. NULL until chosen, then the board shows "Guest #<id>".
   -- Duplicates are allowed: without login, impersonation cannot be stopped, and
@@ -113,7 +113,7 @@ CREATE TABLE gear_instance (
 
   -- Not a foreign key to upgrade.upgrade_level. 0 here is "just obtained"; the
   -- upgrade table starts at 1 because a row is the cost of one step up.
-  upgrade_level INTEGER NOT NULL DEFAULT 0 CHECK (upgrade_level BETWEEN 0 AND 10)
+  upgrade_level INTEGER NOT NULL DEFAULT 0 CHECK (upgrade_level BETWEEN 0 AND 20)
 );
 
 
@@ -147,7 +147,7 @@ CREATE TABLE player_gear_slot (
 -- Upgrade cost table. A row is the cost of going from n-1 to n, so it starts at
 -- 1. Rates and costs are balance knobs, hence a table and not code constants.
 CREATE TABLE upgrade (
-  upgrade_level INTEGER PRIMARY KEY CHECK (upgrade_level BETWEEN 1 AND 10),
+  upgrade_level INTEGER PRIMARY KEY CHECK (upgrade_level BETWEEN 1 AND 20),
 
   -- Whole percent: every design value is one, and decimals would
   -- raise floating-point worries in the comparison.
@@ -330,10 +330,10 @@ CREATE TABLE dungeon_tier_template (
   -- The tier number is the key. A surrogate key would make dungeon_run hold the
   -- tier twice (its id and the tier), and the DB could not stop them
   -- disagreeing.
-  tier  INTEGER  PRIMARY KEY CHECK (tier BETWEEN 1 AND 10),
+  tier  INTEGER  PRIMARY KEY CHECK (tier BETWEEN 1 AND 20),
 
   -- A duration, so INTERVAL, which compares directly with end_time - start_time.
-  -- Bands: tiers 1–4 five minutes, 5–8 ten, 9–10 fifteen.
+  -- Bands: tiers 1–4 five minutes, 5–8 six, 9–20 seven.
   time_limit INTERVAL NOT NULL CHECK (time_limit > INTERVAL '0 seconds'),
 
   -- Rewards for a clear in time. An overtime clear pays half the gold and no
@@ -341,7 +341,7 @@ CREATE TABLE dungeon_tier_template (
   -- formula and not a column.
   --
   -- Data for the same reason as the time limit: the crest grade is a staircase
-  -- (1–4 Seed, 5–8 Sprout, 9–10 Harvest) that matches the time-limit steps. The
+  -- (1–4 Seed, 5–8 Sprout, 9–10 Harvest, 11–15 Heirloom, 16–20 Prize). The
   -- crest is a foreign key, as upgrade points at its material.
   reward_gold INTEGER NOT NULL CHECK (reward_gold >= 0),
   reward_crest_stack_template_id INTEGER NOT NULL REFERENCES stack_template,
@@ -353,8 +353,8 @@ CREATE TABLE dungeon_tier_template (
 -- Monster definitions: the four trash kinds (swarm, elite A, elite B, ranged)
 -- and the boss, one row each.
 --
--- Only tier 1 base values. Deeper tiers multiply by 1.08^(tier-1), so rows are
--- not duplicated per tier.
+-- Only tier 1 base values. Deeper tiers multiply by tierScale in
+-- combat/rules.js, so rows are not duplicated per tier.
 --
 -- Mechanic timings and damage (spin, ground zones, volleys) are not here: a
 -- number tied to behavior still leaves the code branching per monster, so they
@@ -373,9 +373,8 @@ CREATE TABLE monster_template (
 
   -- Armor; damage reduction is armor / (armor + 1000). 0 is allowed.
   --
-  -- It does not take the tier multiplier. 8% was chosen so tier 10 is exactly
-  -- 2x (= a +10 upgrade); scaling armor too would raise damage reduction and
-  -- make tier 10's effective health about 2.33x instead.
+  -- It does not take the tier multiplier: scaling armor too would raise damage
+  -- reduction and compound with the health multiplier.
   armor INTEGER NOT NULL CHECK (armor >= 0),
 
   -- Damage of one auto-attack, scaled by the tier multiplier. Melee hits up
@@ -456,7 +455,7 @@ CREATE TABLE dungeon_run (
   -- Which tier. The CHECK predates dungeon_tier_template; the foreign key came
   -- with that table. Both stay, and the CHECK may now block nothing the key does
   -- not (unverified).
-  tier  INTEGER NOT NULL REFERENCES dungeon_tier_template(tier) CHECK (tier BETWEEN 1 AND 10),
+  tier  INTEGER NOT NULL REFERENCES dungeon_tier_template(tier) CHECK (tier BETWEEN 1 AND 20),
 
   -- Stamped by the server on entry
   start_time  TIMESTAMPTZ NOT NULL DEFAULT now(),

@@ -10,6 +10,8 @@ Ironroot Seed        root-tip        bg #4C6068  art #E8F1F4
 Seed Crest           plant-seed      bg #A9704A  art #F6E7DA
 Sprout Crest         sprout          bg #96A0A6  art #FAFCFD
 Harvest Crest        grain-bundle    bg #C9A227  art #FDF6DF
+Heirloom Crest       root-tip        bg #7A58A8  art #EADCFF
+Prize Crest          chili-pepper    bg #4A74B8  art #DCECFF
 
 # crop
 Wheat                wheat           bg —        art #B98C42

@@ -18,7 +18,7 @@ export async function getPlayer(playerId: number) {
   const [player, gear, slots, stacks, plots, talents] = await Promise.all([
     // nickname lets the clear screen prefill the name field; null if none.
     // openTiers is the highest open door, computed here so only the server holds
-    // the entry rule (best clear + ENTRY_MARGIN), capped at the top tier (10).
+    // the entry rule (best clear + ENTRY_MARGIN), capped at the top tier (20).
     pool.query<{ gold: number; highestTierCleared: number; openTiers: number; nickname: string | null }>(
       `SELECT gold, highest_tier_cleared AS "highestTierCleared",
               LEAST(highest_tier_cleared + $2, (SELECT MAX(tier) FROM dungeon_tier_template)) AS "openTiers",

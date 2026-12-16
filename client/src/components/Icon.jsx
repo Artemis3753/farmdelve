@@ -1,6 +1,6 @@
 import { ICON_PATHS } from './iconPaths'
 
-// 아이콘 21개의 생김새. docs/Icon-image.md가 정본이고 이 표는 그 사본이다.
+// 아이콘 23개의 생김새. docs/Icon-image.md가 정본이고 이 표는 그 사본이다.
 //
 // shape이 배경을 정한다 — 'packet'은 씨앗 봉지, 'disc'는 crest 원판, 'none'은
 // 배경 없이 그림만. 이걸 서버가 말해주지 못하는 이유는 stack_template에 kind
@@ -21,6 +21,8 @@ const ICONS = {
   'Seed Crest':        { slug: 'delapouite/plant-seed',   shape: 'disc', bg: '#A9704A', fg: '#F6E7DA' },
   'Sprout Crest':      { slug: 'lorc/sprout',             shape: 'disc', bg: '#96A0A6', fg: '#FAFCFD' },
   'Harvest Crest':     { slug: 'delapouite/grain-bundle', shape: 'disc', bg: '#C9A227', fg: '#FDF6DF' },
+  'Heirloom Crest':    { slug: 'lorc/root-tip',           shape: 'disc', bg: '#7A58A8', fg: '#EADCFF' },
+  'Prize Crest':       { slug: 'delapouite/chili-pepper', shape: 'disc', bg: '#4A74B8', fg: '#DCECFF' },
 
   // 작물과 재료 — 배경 없음
   'Wheat':             { slug: 'lorc/wheat',              shape: 'none', fg: '#B98C42' },

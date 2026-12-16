@@ -232,15 +232,25 @@ describe('completeDungeon rewards', () => {
     });
   });
 
-  it('R9: openTiers is the new record + 2, stopping at tier 10', async () => {
-    // 9단을 깨면 9 + 2 = 11이지만 표에는 10단까지만 있다. 7단을 깨면 9로 그대로 나온다.
+  it('R9: openTiers is the new record + 2, stopping at tier 20', async () => {
+    // 19단을 깨면 19 + 2 = 21이지만 표에는 20단까지만 있다. 9단을 깨면 11로 그대로 나온다.
     const playerId = await createPlayer();
 
-    const seventh = await completeDungeon(playerId, await createRun(playerId, { tier: 7 }), true);
-    expect(seventh.openTiers).toBe(9);
-
     const ninth = await completeDungeon(playerId, await createRun(playerId, { tier: 9 }), true);
-    expect(ninth.openTiers).toBe(10);
+    expect(ninth.openTiers).toBe(11);
+
+    const nineteenth = await completeDungeon(playerId, await createRun(playerId, { tier: 19 }), true);
+    expect(nineteenth.openTiers).toBe(20);
+  });
+
+  it('DT4a: an in-time tier 20 clear pays 405 gold and 5 Prize Crests', async () => {
+    const playerId = await createPlayer();
+
+    const result = await completeDungeon(playerId, await createRun(playerId, { tier: 20 }), true);
+
+    expect(result.gained).toEqual({ gold: 405, crests: 5 });
+    expect(result.stacks).toEqual([{ stackTemplateId: await stackIdOf('Prize Crest'), amount: 5 }]);
+    expect(result.highestTierCleared).toBe(20);
   });
 });
 
@@ -302,9 +312,10 @@ describe('dungeon enter HTTP', () => {
 
   // 최고 기록 + 2만 보면 9·10단 플레이어의 11·12단이 통과해 외래 키에 걸려 500이 됐다.
   it.each([
-    [9, 11],
-    [10, 11],
-    [10, 12],
+    [9, 12],
+    [19, 21],
+    [20, 21],
+    [20, 22],
   ])('DE3: with tier %i cleared, tier %i is 409 and opens no run', async (highest, tier) => {
     await setHighestCleared(highest);
 
@@ -319,16 +330,28 @@ describe('dungeon enter HTTP', () => {
   });
 
   // DE3의 짝. 상한을 한 칸 낮게 잡으면 여기서 걸린다.
-  it('DE4: with tier 9 cleared, tier 10, the highest, still opens a run', async () => {
-    await setHighestCleared(9);
+  it('DT4b: with tier 10 cleared, tier 12 opens a run', async () => {
+    await setHighestCleared(10);
 
     const res = await request(createApp())
       .post('/api/dungeon/enter')
       .set('Cookie', cookie)
-      .send({ tier: 10 });
+      .send({ tier: 12 });
 
     expect(res.status).toBe(200);
-    expect(res.body.tier).toBe(10);
+    expect(res.body.tier).toBe(12);
+  });
+
+  it('DE4: with tier 19 cleared, tier 20, the highest, still opens a run', async () => {
+    await setHighestCleared(19);
+
+    const res = await request(createApp())
+      .post('/api/dungeon/enter')
+      .set('Cookie', cookie)
+      .send({ tier: 20 });
+
+    expect(res.status).toBe(200);
+    expect(res.body.tier).toBe(20);
     expect(await countRuns()).toBe(1);
   });
 });
