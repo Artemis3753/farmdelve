@@ -216,7 +216,7 @@ function DungeonRun({ templates, run, tier, stats, talents, foodId, heldStacks, 
   //
   // 인자 셋: (규칙서 함수, 첫 상태를 만들 재료, 그 재료로 첫 상태를 만드는 함수).
   // 세 번째 함수는 첫 렌더에 한 번만 불린다. createInitialState(...)를 두 번째
-  // 자리에 바로 적으면 렌더할 때마다 22마리를 다시 세우고 버리게 된다 —
+  // 자리에 바로 적으면 렌더할 때마다 몬스터를 전부 다시 세우고 버리게 된다 —
   // Greenhouse의 useState(() => Date.now())와 같은 이유다.
   //
   // 돌려받는 배열의 둘째 칸 dispatch가 "무슨 일이 일어났다"를 규칙서에 알리는
@@ -505,7 +505,7 @@ function DungeonRun({ templates, run, tier, stats, talents, foodId, heldStacks, 
   // 전체 마릿수는 규칙서가 몬스터를 세운 재료(팩 구성)와 같은 곳에서 센다. 죽은 몬스터는 규칙서가
   // 배열에서 빼므로, 처치 수는 전체에서 남은 수를 뺀 것이다.
   const totalMonsters = templates.packs.reduce((sum, pack) => sum + pack.amount, 0)
-  // 보스는 팩에 없어서(packNumber가 null) 이 숫자에 들지 않는다. 22마리를 다 잡으면 22/22다.
+  // 보스는 팩에 없어서(packNumber가 null) 이 숫자에 들지 않는다. 팩 몬스터를 다 잡으면 32/32다.
   const packMonsters = state.monsters.filter((m) => m.packNumber !== null)
   const killed = totalMonsters - packMonsters.length
   // 풀했지만 아직 안 잡은 수. 숫자는 처치와 합치고 막대에서만 색으로 나눈다(J 결정, 2026-12-01).

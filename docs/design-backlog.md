@@ -590,7 +590,7 @@ Both are built (2026-12-04). Fixed per band of tiers, so tiers 1–4 have none:
 - The brake was already written: damage taken is `melee × monsters
   attached` and nothing is gained past five targets, so a third pack
   doubles the danger and adds no damage.
-- **Eight packs, 22 monsters.**
+- **Eight packs, 22 monsters** (32 since 2026-12-16, see *Thirty-two monsters*).
 
   | # | Pack | Count | Paired with the next |
   |---|---|:--:|---|
@@ -616,6 +616,30 @@ Both are built (2026-12-04). Fixed per band of tiers, so tiers 1–4 have none:
 - The boss spawns where pack 8 dies and pack 8 carries elite B, **so a
   pool laid in its last seconds is still on the ground when the boss
   appears.** Two existing rules meeting, not a designed moment.
+
+#### Thirty-two monsters (2026-12-16)
+
+With the heals limited the dungeon was still easy: the author cleared tier 6 in 1:53 of its six
+minutes. Every pack now holds four, the most the formation has places for.
+
+| # | Pack | Count |
+|---|---|:--:|
+| 1 | 4 swarm | 4 |
+| 2 | 4 swarm | 4 |
+| 3 | 2 swarm + 2 elite A | 4 |
+| 4 | 3 swarm + elite B | 4 |
+| 5 | 3 swarm + ranged | 4 |
+| 6 | 4 swarm | 4 |
+| 7 | 2 swarm + elite A + ranged | 4 |
+| 8 | 3 swarm + elite B | 4 |
+
+- **This gives up the sums to five above.** Any two packs are now eight, so merging no longer has a
+  pair that fits the five-target cap exactly. It buys more damage taken, not more targets hit.
+- **More kills also mean more pickups**, about 8 a run instead of 5.5.
+- **Runs recorded before the change were against 22.** The leaderboard does not tell them apart.
+- **One lever only.** Monster health, damage and the time limits are unchanged, so the effect can be
+  read by play. It has not been balanced yet.
+- A running database gets the counts from `server/db/update-packs-2026-12.sql`.
 
 ### Aggro, chase and attacks (2026-11-17)
 

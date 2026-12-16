@@ -409,7 +409,7 @@ CREATE TABLE monster_template (
 -- Positions are not stored: spacing is a fixed 10 tiles computed from the pack
 -- number, and the boss appears where the last pack dies. Both are rules.
 --
--- Rows are in seed.sql block 16 (8 packs, 22 monsters, 14 rows).
+-- Rows are in seed.sql block 16 (8 packs, 32 monsters, 14 rows).
 CREATE TABLE monster_pack (
 
   -- Which dungeon the pack belongs to; a second dungeon only adds rows

@@ -238,7 +238,7 @@ VALUES ('The Fallow Deep');
 -- 7. 티어 10단의 제한 시간과 클리어 보상. 백로그 §1 Dungeon loop and rewards가 밴드로
 --     정해놨다 — 1~4는 5분, 5~8은 6분, 9~10은 7분.
 --
---     2026-12-03에 10·15분에서 6·7분으로 줄였다(J). 10단 모두 같은 22마리 복도라서, 몬스터가
+--     2026-12-03에 10·15분에서 6·7분으로 줄였다(J). 10단 모두 같은 복도라서, 몬스터가
 --     1단의 두 배(1.08^9)인 10단도 강화 없이 대략 6분이면 깬다(이 계산은 2차 밸런스 이전 곡선이다 — 5단부터 12%가 된 지금은 장비 없이 7분에 못 깨는 것이 의도다). 15분이면 시간 초과가 사실상 없어서
 --     문장을 안 주는 벌칙이 의미를 잃는다.
 --
@@ -323,8 +323,8 @@ VALUES
   ('Rootmaw',     4800, 250, 20, INTERVAL '2 seconds', true);   -- 보스, 돌진
 
 
--- 9. The Fallow Deep의 팩 구성 — 8팩 22마리, 14행. 백로그 §1 Pack layout and
---     chain pulling의 표를 그대로 옮겼다.
+-- 9. The Fallow Deep의 팩 구성 — 8팩 32마리, 14행. 백로그 §1 Thirty-two monsters의
+--     표를 그대로 옮겼다.
 --
 --     id를 숫자로 적지 않고 이름으로 찾는다. id는 IDENTITY가 매기는 값이라
 --     8번 블록의 행 순서가 바뀌면 같이 바뀐다 — 숫자로 적어두면 그때 틀린 몬스터를
@@ -337,14 +337,14 @@ VALUES
 INSERT INTO monster_pack (dungeon_template_id, pack_number, monster_template_id, amount)
 SELECT d.dungeon_template_id, v.pack_number, m.monster_template_id, v.amount
   FROM (VALUES
-    (1, 'Field Rat', 2),
-    (2, 'Field Rat', 3),
-    (3, 'Field Rat', 2), (3, 'Thresher', 1),
-    (4, 'Field Rat', 1), (4, 'Blight Slug', 1),
-    (5, 'Field Rat', 2), (5, 'Seedspitter', 1),
-    (6, 'Field Rat', 2),
+    (1, 'Field Rat', 4),
+    (2, 'Field Rat', 4),
+    (3, 'Field Rat', 2), (3, 'Thresher', 2),
+    (4, 'Field Rat', 3), (4, 'Blight Slug', 1),
+    (5, 'Field Rat', 3), (5, 'Seedspitter', 1),
+    (6, 'Field Rat', 4),
     (7, 'Field Rat', 2), (7, 'Thresher', 1), (7, 'Seedspitter', 1),
-    (8, 'Field Rat', 2), (8, 'Blight Slug', 1)
+    (8, 'Field Rat', 3), (8, 'Blight Slug', 1)
   ) AS v (pack_number, monster_name, amount)
   JOIN monster_template m ON m.name = v.monster_name
   CROSS JOIN dungeon_template d

@@ -36,6 +36,21 @@ describe('getTemplates tiers', () => {
   });
 });
 
+// 몹 22 → 32마리(2026-12-16). 모든 팩이 4마리다. 배치 코드의 자리가 4개라 그 이상은 넣을 수 없다.
+describe('getTemplates packs', () => {
+  it('PA1: eight packs of four, 32 monsters, and pack 3 holds two Threshers', async () => {
+    const { packs, monsters } = await getTemplates();
+    const sizes = new Map<number, number>();
+    for (const row of packs) sizes.set(row.packNumber, (sizes.get(row.packNumber) ?? 0) + row.amount);
+
+    expect([...sizes.entries()].sort(([a], [b]) => a - b)).toEqual(
+      [1, 2, 3, 4, 5, 6, 7, 8].map((packNumber) => [packNumber, 4]),
+    );
+    const thresher = monsters.find((m) => m.name === 'Thresher')!.monsterTemplateId;
+    expect(packs.find((p) => p.packNumber === 3 && p.monsterTemplateId === thresher)?.amount).toBe(2);
+  });
+});
+
 // 조합 음식(2026-12-15). 재료와 능력치는 서버가 레시피·음식 한 줄 안에 배열로 묶어 보낸다. 정답은 손으로 적는다.
 describe('getTemplates recipes and foods', () => {
   it('RC1: every recipe carries an ingredients array; Potato Pie needs 3 Potato and 3 Wheat, refining needs 5 Ironroot', async () => {
