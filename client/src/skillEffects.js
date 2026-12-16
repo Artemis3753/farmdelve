@@ -92,6 +92,7 @@ const RIFT_RUNE = {
 // 비해 커서 0.4배로 줄이고, 원본이 길어서 1.5배 빠르게 돌려 0.42초(화면 시간)에 멈춘다.
 const LEAF = ['#06140a', '#0E3A1E', '#1F6B33', '#2E8A3A', '#5CCB48', '#A8F07E', '#E2FFC8', '#ffffff']
 const COLLECT_SCALE = 0.4
+const DRAIN_SCALE = 0.9
 const COLLECT_SPEED = 1.5
 const COLLECT_STOP = 0.42 * COLLECT_SPEED
 
@@ -200,6 +201,14 @@ function effectFor(event, player, positionOf) {
   }
   if (event.type === 'heal' && event.ability === 'pickup') {
     return spec('collect', floorOf(event), { scale: COLLECT_SCALE, palette: LEAF, seed: event.seq }, {
+      stopAfter: COLLECT_STOP, speed: COLLECT_SPEED,
+    })
+  }
+
+  // 보스가 뿌리로 빨아들일 때마다 발밑에서 잎빛이 터진다.
+  if (event.type === 'drain') {
+    const at = positionOf(event.source)
+    return at && spec('collect', { x: at.x + HALF, y: at.y + FRAME_SIZE }, { scale: DRAIN_SCALE, palette: LEAF, seed: event.seq }, {
       stopAfter: COLLECT_STOP, speed: COLLECT_SPEED,
     })
   }

@@ -1962,10 +1962,10 @@ describe('combatReducer — dungeon clear (seam J)', () => {
 
 
 // 전투 밖 회복. 규칙(2026-11-27 J 합의): 어그로 붙은 몬스터가 하나도 살아 있지 않으면 매 틱
-// 최대 체력의 0.5%가 찬다(초당 5%, WoW Recuperate의 30초 150%와 같은 속도). 최대 체력은 넘지 않는다.
+// 최대 체력의 0.1%가 찬다(초당 1%, 2026-12-16 J: 5%에서 너프). 최대 체력은 넘지 않는다.
 // 한 틱 안에서는 어그로를 붙인 다음에 본다 — 새 팩에 들어선 그 틱에는 차지 않는다.
 //
-// 정답은 최대 체력 2000 × 5% ÷ 10틱 = 틱당 10에서 손으로 뽑았다.
+// 정답은 최대 체력 2000 × 1% ÷ 10틱 = 틱당 2에서 손으로 뽑았다.
 describe('combatReducer — out-of-combat regen (seam K)', () => {
   // 1번 팩 한 마리는 x 10 근처에서 자고 있고 플레이어는 (0, 4)에서 시작한다 — 5칸 밖이라 깨지 않는다.
   function restingAt(hp) {
@@ -1973,14 +1973,14 @@ describe('combatReducer — out-of-combat regen (seam K)', () => {
     return { ...base, playerHp: hp }
   }
 
-  test('K1: with only sleeping monsters, health rises by 10 a tick (100 a second)', () => {
+  test('K1: with only sleeping monsters, health rises by 2 a tick (20 a second)', () => {
     const state = restingAt(1000)
 
     const oneTick = runTicks(state, 1)
-    expect(oneTick.playerHp).toBe(1010)
+    expect(oneTick.playerHp).toBe(1002)
     expect(oneTick.monsters[0].aggro).toBe(false)
 
-    expect(runTicks(state, 10).playerHp).toBe(1100)
+    expect(runTicks(state, 10).playerHp).toBe(1020)
   })
 
   test('K2: while one aggroed monster is alive, health does not rise, even out of its reach', () => {
@@ -1991,7 +1991,7 @@ describe('combatReducer — out-of-combat regen (seam K)', () => {
   })
 
   test('K3: health stops at the maximum', () => {
-    expect(runTicks(restingAt(1995), 1).playerHp).toBe(2000)
+    expect(runTicks(restingAt(1999), 1).playerHp).toBe(2000)
     expect(runTicks(restingAt(2000), 1).playerHp).toBe(2000)
   })
 
@@ -2020,7 +2020,7 @@ describe('combatReducer — out-of-combat regen (seam K)', () => {
     expect(killTick.cleared).toBe(false)
     expect(killTick.playerHp).toBe(1000)
 
-    expect(runTicks(killTick, 1).playerHp).toBe(1010)
+    expect(runTicks(killTick, 1).playerHp).toBe(1002)
   })
 })
 
@@ -3072,7 +3072,7 @@ describe('Bursting affix (U)', () => {
 
   test('BU10: resting does not heal while Bursting is on, and starts again once it ends', () => {
     // 남은 쥐가 어그로 없이 멀리 있어 전투 밖이다. 틱 10·20·30·40에 30씩 빠지고, 만료된 다음 틱(41)부터 한 틱에
-    // 2000 × 5% ÷ 10 = 10씩 찬다.
+    // 2000 × 1% ÷ 10 = 2씩 찬다.
     const start = burstingWith([{ x: 6, y: 4, hp: 25 }])
     const calmRest = {
       ...start,
@@ -3080,7 +3080,7 @@ describe('Bursting affix (U)', () => {
     }
     const killed = castSwing(calmRest)
     expect(runTicks(killed, 40).playerHp).toBe(1880)
-    expect(runTicks(killed, 41).playerHp).toBe(1890)
+    expect(runTicks(killed, 41).playerHp).toBe(1882)
   })
 
   test('BU11: every stack records a burst event from the monster that died', () => {
@@ -3131,14 +3131,17 @@ function rootsBossAt(player, { tier = 5, seed = null, overrides = {} } = {}) {
     rage: 0,
     gcdReadyTick: 0,
     player: { facing: 'right', ...player },
-    monsters: spawned.monsters.map((m) => ({ ...m, x: 20, y: 4, nextAttackTick: 1000, nextChargeTick: 100000, ...overrides })),
+    // 흡수도 돌진처럼 미뤄 둔다. 채널 중에는 뿌리가 기다려서 시각이 흔들린다.
+    monsters: spawned.monsters.map((m) => ({
+      ...m, x: 20, y: 4, nextAttackTick: 1000, nextChargeTick: 100000, nextDrainTick: 100000, ...overrides,
+    })),
   }
 }
 
 describe('combatReducer — the boss roots (seam Y)', () => {
   test('Y1: only tier 5 and above has roots; below it the boss never carries the fields', () => {
-    expect(bossMechanicsFor(4)).toEqual(['charge'])
-    expect(bossMechanicsFor(5)).toEqual(['charge', 'roots'])
+    expect(bossMechanicsFor(4)).not.toContain('roots')
+    expect(bossMechanicsFor(5)).toContain('roots')
 
     const low = runTicks(rootsBossAt({ x: 25, y: 4 }, { tier: 4 }), 130)
     expect(low.monsters[0].roots).toBe(null)
@@ -3326,9 +3329,9 @@ describe('combatReducer — Packed Lunch (seam LU)', () => {
     const queued = useLunch(state)
     expect(queued.playerHp).toBe(1000)
 
-    // 휴식 회복(틱당 10)이 먼저 들어가고 그 위에 600이 얹힌다.
+    // 휴식 회복(틱당 2)이 먼저 들어가고 그 위에 600이 얹힌다.
     const after = runTicks(queued, 2)
-    expect(after.playerHp).toBe(1620)
+    expect(after.playerHp).toBe(1604)
     expect(after.rage).toBe(0)
   })
 
@@ -3375,7 +3378,7 @@ const NO_DROP = 1
 describe('combatReducer — floor pickups (seam PK)', () => {
   const rat = (dropRngState, hp = 25) => ({ ...swingWith([{ x: 6, y: 4, hp }, FAR_RAT]), dropRngState })
 
-  // 어그로 몬스터가 없어서 휴식 회복(틱당 10)이 먼저 들어가고 그 위에 회복템이 얹힌다.
+  // 어그로 몬스터가 없어서 휴식 회복(틱당 2)이 먼저 들어가고 그 위에 회복템이 얹힌다.
   const lying = (spots, changes) => ({
     ...emptyCorridor(),
     pickups: spots.map((spot, id) => ({ id, readyTick: 0, ...spot })),
@@ -3434,7 +3437,7 @@ describe('combatReducer — floor pickups (seam PK)', () => {
   test('PK7: standing on its tile, it heals 10% of max health and is gone', () => {
     const after = runTicks(lying([{ x: 0, y: 4 }]), 1)
 
-    expect(after.playerHp).toBe(1210)
+    expect(after.playerHp).toBe(1202)
     expect(after.pickups).toEqual([])
     expect(eventsOf(after)).toEqual([
       { type: 'heal', source: 'player', target: 'player', ability: 'pickup', amount: 200, x: 0, y: 4 },
@@ -3444,7 +3447,7 @@ describe('combatReducer — floor pickups (seam PK)', () => {
   test('PK8: on a neighbouring tile, diagonals included, it stays', () => {
     const after = runTicks(lying([{ x: 1, y: 4 }, { x: 1, y: 3 }]), 1)
 
-    expect(after.playerHp).toBe(1010)
+    expect(after.playerHp).toBe(1002)
     expect(after.pickups).toHaveLength(2)
   })
 
@@ -3453,7 +3456,7 @@ describe('combatReducer — floor pickups (seam PK)', () => {
     expect(full.pickups).toHaveLength(1)
 
     const hurt = runTicks({ ...full, playerHp: 1500 }, 1)
-    expect(hurt.playerHp).toBe(1710)
+    expect(hurt.playerHp).toBe(1702)
     expect(hurt.pickups).toEqual([])
   })
 
@@ -3462,16 +3465,16 @@ describe('combatReducer — floor pickups (seam PK)', () => {
 
     expect(after.playerHp).toBe(2000)
     expect(after.pickups).toEqual([])
-    expect(after.events.at(-1).amount).toBe(90)
+    expect(after.events.at(-1).amount).toBe(98)
   })
 
   test('PK11: with several on the tile, one is eaten per tick', () => {
     const first = runTicks(lying([{ x: 0, y: 4 }, { x: 0, y: 4 }], { playerHp: 500 }), 1)
-    expect(first.playerHp).toBe(710)
+    expect(first.playerHp).toBe(702)
     expect(first.pickups).toHaveLength(1)
 
     const second = runTicks(first, 1)
-    expect(second.playerHp).toBe(920)
+    expect(second.playerHp).toBe(904)
     expect(second.pickups).toEqual([])
   })
 
@@ -3491,7 +3494,7 @@ describe('combatReducer — floor pickups (seam PK)', () => {
     const after = runTicks(combatReducer(stepped, { type: 'moveStop', direction: 'right' }), 1)
 
     expect(after.player).toMatchObject({ x: 1, y: 4 })
-    expect(after.playerHp).toBe(1210)
+    expect(after.playerHp).toBe(1202)
     expect(after.pickups).toEqual([])
   })
 
@@ -3893,9 +3896,9 @@ describe('talent spender_always_crit — Overhead Slam at 5c always crits (T5)',
 })
 
 
-// 원거리 몹(Seedspitter)의 씨앗 난사와 차단 스킬 Cork It (PR 9, 2026-12-16). 케이스는 docs/test-plan.md의 VL·CI다.
-// 시각은 틱이다(10틱 = 1초). aggro한 채로 시작하면 1틱에 첫 시전이 21틱으로 잡히고, 21틱에 시전이 시작돼
-// 26틱부터 3틱마다 한 발씩 끊기거나 죽을 때까지 쏜다.
+// 원거리 몹(Seedspitter)의 씨앗 난사와 차단 스킬 Cork It (2026-12-16). 케이스는 docs/test-plan.md의 VL·CI다.
+// 시각은 틱이다(10틱 = 1초). aggro한 채로 시작하면 1틱에 첫 시전이 21틱으로 잡히고, 26틱부터 3틱마다 한 발씩
+// 아홉 발을 쏜 뒤 51틱에 스스로 멈춘다. 다음 시전은 시작에서 8초 뒤인 101틱이다.
 const SPITTER = { monsterTemplateId: 6, hp: 750, armor: 0, autoAttack: 10, autoAttackSeconds: 2, isRanged: true }
 
 // 플레이어를 (20, 4)에 두고, 씨뱉이를 spots의 칸마다 하나씩 aggro한 상태로 세운다.
@@ -3938,11 +3941,11 @@ describe('combatReducer — the ranged volley (seam VL)', () => {
     expect(far.monsters[0].x).toBe(28)
   })
 
-  test('VL2: its auto-attack reaches 8 tiles, and stops while it casts', () => {
-    const hits = eventsOver(spitters([{ x: 28, y: 4 }]), 61, 'damage', 'autoAttack')
+  test('VL2: its auto-attack reaches 8 tiles, stops while it casts and resumes between casts', () => {
+    const hits = eventsOver(spitters([{ x: 28, y: 4 }]), 101, 'damage', 'autoAttack')
 
-    // 1틱에 한 번. 21틱부터는 계속 시전 중이라 평타가 없다.
-    expect(hits.map((e) => e.tick)).toEqual([1])
+    // 1틱에 한 번, 21~50틱은 시전이라 없고, 멈춘 51틱부터 2초마다.
+    expect(hits.map((e) => e.tick)).toEqual([1, 51, 71, 91])
     expect(hits[0].amount).toBe(10)
   })
 
@@ -3954,18 +3957,19 @@ describe('combatReducer — the ranged volley (seam VL)', () => {
     expect(near).not.toHaveProperty('shot')
   })
 
-  test('VL3: the cast starts 2 s after aggro and does not end on its own', () => {
-    const casts = eventsOver(spitters([{ x: 23, y: 4 }]), 300, 'cast', 'volley')
+  test('VL3: the cast starts 2 s after aggro, ends by itself after 3 s and repeats every 8 s', () => {
+    const casts = eventsOver(spitters([{ x: 23, y: 4 }]), 200, 'cast', 'volley')
 
-    expect(casts.map((e) => e.tick)).toEqual([21])
+    expect(casts.map((e) => e.tick)).toEqual([21, 101, 181])
     expect(casts[0].source).toBe(0)
-    expect(runTicks(spitters([{ x: 23, y: 4 }]), 300).monsters[0].volley).not.toBeNull()
+    expect(runTicks(spitters([{ x: 23, y: 4 }]), 50).monsters[0].volley).not.toBeNull()
+    expect(runTicks(spitters([{ x: 23, y: 4 }]), 51).monsters[0].volley).toBeNull()
   })
 
-  test('VL4: from 0.5 s into the cast it fires 25 every 0.3 s', () => {
-    const hits = eventsOver(spitters([{ x: 23, y: 4 }]), 35, 'damage', 'volley')
+  test('VL4: from 0.5 s into the cast it fires 25 every 0.3 s, nine shots in all', () => {
+    const hits = eventsOver(spitters([{ x: 23, y: 4 }]), 100, 'damage', 'volley')
 
-    expect(hits.map((e) => e.tick)).toEqual([26, 29, 32, 35])
+    expect(hits.map((e) => e.tick)).toEqual([26, 29, 32, 35, 38, 41, 44, 47, 50])
     expect(hits[0]).toMatchObject({ amount: 25, source: 0, target: 'player' })
   })
 
@@ -4025,23 +4029,22 @@ describe('combatReducer — Cork It (seam CI)', () => {
   // 시전이 시작된 직후(21틱). 첫 몹은 오른쪽에 붙어 있다.
   const casting = (spots = [{ x: 21, y: 4 }]) => runTicks(spitters(spots), 21)
 
-  test('CI1: it cancels an adjacent cast, silences the caster for 10 s and cools down 15 s', () => {
+  test('CI1: it cancels an adjacent cast and cools down 10 s', () => {
     const after = corkIt(casting())
 
     expect(after.monsters[0].volley).toBeNull()
-    expect(after.monsters[0].lockoutEndTick).toBe(121)
-    expect(after.corkIt.readyTick).toBe(171)
+    expect(after.corkIt.readyTick).toBe(121)
     expect(after.events.filter((e) => e.type === 'interrupt')).toMatchObject([
       { source: 'player', target: 0, ability: 'corkIt' },
     ])
     expect(eventsOver(after, 30, 'damage', 'volley')).toEqual([])
   })
 
-  test('CI2: the caster starts again when the 10 s end and fires until stopped again', () => {
+  test('CI2: the next cast still comes on the 8 s beat', () => {
     const interrupted = corkIt(casting())
 
-    expect(eventsOver(interrupted, 200, 'cast', 'volley').map((e) => e.tick)).toEqual([121])
-    expect(eventsOver(interrupted, 108, 'damage', 'volley').map((e) => e.tick)).toEqual([126, 129])
+    expect(eventsOver(interrupted, 170, 'cast', 'volley').map((e) => e.tick)).toEqual([101, 181])
+    expect(eventsOver(interrupted, 88, 'damage', 'volley').map((e) => e.tick)).toEqual([106, 109])
   })
 
   test('CI3: with two adjacent casters it takes the target, else the one firing longest', () => {
@@ -4063,13 +4066,13 @@ describe('combatReducer — Cork It (seam CI)', () => {
   test('CI4: with nothing adjacent casting, the cooldown is still spent', () => {
     const twoAway = corkIt(casting([{ x: 22, y: 4 }]))
     expect(twoAway.monsters[0].volley).not.toBeNull()
-    expect(twoAway.corkIt.readyTick).toBe(171)
+    expect(twoAway.corkIt.readyTick).toBe(121)
     expect(twoAway.events.filter((e) => e.type === 'interrupt')).toEqual([])
 
     const idle = corkIt(spitters([{ x: 21, y: 4 }]))
-    expect(idle.corkIt.readyTick).toBe(150)
+    expect(idle.corkIt.readyTick).toBe(100)
 
-    expect(corkIt(emptyCorridor()).corkIt.readyTick).toBe(150)
+    expect(corkIt(emptyCorridor()).corkIt.readyTick).toBe(100)
   })
 
   test('CI5: on cooldown it does nothing', () => {
@@ -4104,7 +4107,117 @@ describe('combatReducer — Cork It (seam CI)', () => {
     expect(reset.corkIt.readyTick).toBe(0)
   })
 
-  test('CI8: the tooltip numbers are the 15 s cooldown and 10 s lockout', () => {
-    expect(skillNumbers(10).corkIt).toEqual({ cooldownTicks: 150, lockoutTicks: 100 })
+  test('CI8: the tooltip number is the 10 s cooldown', () => {
+    expect(skillNumbers(10).corkIt).toEqual({ cooldownTicks: 100 })
+  })
+})
+
+// 보스의 뿌리 흡수 (2026-12-16 J). 3단부터, 등장 13초 뒤 첫 시전, 20초마다 4초 채널. 1초마다 최대 체력의 3%를
+// 회복하고, 끝까지 가면 보스 피해가 25%씩 쌓인다(최대 4). 시각은 보스가 등장한 틱을 0으로 센다.
+//
+// 3단 보스: 체력 2400 × 1.08² = 2799, 한 번 회복 2799 × 3% = 84, 평타 20 × 1.08² = 23, 돌진 300 × 1.08² = 350.
+function drainBossAt(player, { tier = 3, overrides = {} } = {}) {
+  const state = rootsBossAt(player, { tier })
+  return {
+    ...state,
+    monsters: state.monsters.map((m) => ({
+      ...m, hp: 1000, nextAttackTick: 100000, nextDrainTick: 130, nextRootsTick: m.hasRoots ? 100000 : undefined,
+      ...overrides,
+    })),
+  }
+}
+
+describe('combatReducer — the boss drains (seam RD)', () => {
+  const beside = { x: 22, y: 4 }
+
+  test('RD1: only tier 3 and above drains', () => {
+    expect(bossMechanicsFor(2)).toEqual(['charge'])
+    expect(bossMechanicsFor(3)).toEqual(['charge', 'drain'])
+    expect(bossMechanicsFor(5)).toEqual(['charge', 'roots', 'drain'])
+
+    const low = rootsBossAt(beside, { tier: 2, overrides: { nextDrainTick: undefined } })
+    expect(low.monsters[0].hasDrain).toBe(false)
+    expect(rootsBossAt(beside, { tier: 3, overrides: { nextDrainTick: undefined } }).monsters[0].hasDrain).toBe(true)
+  })
+
+  test('RD2: the first cast comes 13 s after the boss appears, lasts 4 s and repeats every 20 s', () => {
+    const casts = eventsOver(drainBossAt(beside), 340, 'cast', 'drain')
+    expect(casts.map((e) => e.tick)).toEqual([130, 330])
+    expect(runTicks(drainBossAt(beside), 169).monsters[0].drain).not.toBeNull()
+    expect(runTicks(drainBossAt(beside), 170).monsters[0].drain).toBeNull()
+  })
+
+  test('RD3: it heals 3% of its health each second, up to the maximum', () => {
+    const state = drainBossAt(beside)
+
+    expect(runTicks(state, 139).monsters[0].hp).toBe(1000)
+    expect(runTicks(state, 140).monsters[0].hp).toBe(1084)
+    expect(runTicks(state, 170).monsters[0].hp).toBe(1336)
+    expect(runTicks(state, 250).monsters[0].hp).toBe(1336)
+    expect(runTicks(drainBossAt(beside, { overrides: { hp: 2790 } }), 140).monsters[0].hp).toBe(2799)
+  })
+
+  test('RD4: a channel that runs out adds a stack, four at most', () => {
+    const state = drainBossAt(beside)
+
+    expect(runTicks(state, 169).monsters[0].empower).toBe(0)
+    expect(runTicks(state, 170).monsters[0].empower).toBe(1)
+    expect(runTicks(state, 370).monsters[0].empower).toBe(2)
+    expect(runTicks(state, 170).events.filter((e) => e.type === 'empower')).toMatchObject([{ source: 1, stacks: 1 }])
+    expect(runTicks(drainBossAt(beside, { overrides: { empower: 4 } }), 170).monsters[0].empower).toBe(4)
+  })
+
+  test('RD5: Cork It beside the body stops the heal and the stack, and the beat stays', () => {
+    const stopped = corkIt(runTicks(drainBossAt(beside), 145))
+
+    expect(stopped.monsters[0].drain).toBeNull()
+    expect(stopped.events.filter((e) => e.type === 'interrupt')).toMatchObject([{ target: 1 }])
+    expect(runTicks(stopped, 100).monsters[0]).toMatchObject({ hp: 1084, empower: 0 })
+    expect(eventsOver(stopped, 200, 'cast', 'drain').map((e) => e.tick)).toEqual([330])
+
+    // 시전이 시작된 뒤에 한 칸 물러선다. 처음부터 떨어져 서면 보스가 걸어와 붙는다.
+    const tooFar = corkIt(movePlayerTo(runTicks(drainBossAt(beside), 145), 23, 4))
+    expect(tooFar.monsters[0].drain).not.toBeNull()
+  })
+
+  test('RD6: each stack adds 25% to every hit of the boss', () => {
+    const swing = drainBossAt(beside, { overrides: { empower: 2, nextAttackTick: 0, nextDrainTick: 100000 } })
+    expect(eventsOver(swing, 1, 'damage', 'autoAttack').map((e) => e.amount)).toEqual([35])
+
+    const charge = drainBossAt(beside, { overrides: { empower: 1, nextChargeTick: 1, nextDrainTick: 100000 } })
+    expect(eventsOver(charge, 21, 'damage', 'charge').map((e) => e.amount)).toEqual([438])
+  })
+
+  test('RD7: while draining it neither walks nor swings', () => {
+    const state = drainBossAt(beside, { overrides: { nextAttackTick: 0 } })
+    const hits = eventsOver(state, 190, 'damage', 'autoAttack')
+    expect(hits.map((e) => e.tick)).toEqual([1, 21, 41, 61, 81, 101, 121, 170, 190])
+
+    const left = movePlayerTo(runTicks(drainBossAt(beside), 131), 40, 4)
+    expect(runTicks(left, 30).monsters[0].x).toBe(20)
+  })
+
+  test('RD8: the charge and roots wait for the channel to end', () => {
+    const charge = drainBossAt(beside, { overrides: { nextChargeTick: 140 } })
+    expect(eventsOver(charge, 200, 'cast', 'charge').map((e) => e.tick)).toEqual([171])
+
+    const roots = drainBossAt(beside, { tier: 5, overrides: { nextRootsTick: 140 } })
+    expect(eventsOver(roots, 200, 'cast', 'roots').map((e) => e.tick)).toEqual([171])
+  })
+
+  // 둘 다 채널에 밀리면 끝난 직후 같은 틱에 겹쳐서, 돌진선과 원 세 개를 한꺼번에 피해야 했다.
+  test('RD8b: a charge and roots held by the same channel do not warn together', () => {
+    const held = drainBossAt(beside, { tier: 5, overrides: { nextChargeTick: 140, nextRootsTick: 140 } })
+
+    expect(eventsOver(held, 200, 'cast', 'charge').map((e) => e.tick)).toEqual([171])
+    expect(eventsOver(held, 200, 'cast', 'roots').map((e) => e.tick)).toEqual([191])
+  })
+
+  test('RD9: the channel waits for a charge or roots warning to land', () => {
+    const charge = drainBossAt(beside, { overrides: { nextChargeTick: 120 } })
+    expect(eventsOver(charge, 160, 'cast', 'drain').map((e) => e.tick)).toEqual([140])
+
+    const roots = drainBossAt(beside, { tier: 5, overrides: { nextRootsTick: 120 } })
+    expect(eventsOver(roots, 160, 'cast', 'drain').map((e) => e.tick)).toEqual([140])
   })
 })

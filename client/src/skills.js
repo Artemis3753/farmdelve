@@ -136,7 +136,7 @@ export function tooltipLines(skill, attackPower, talents = []) {
         [t('Duration {base} +{per} / Rage', { base: seconds(n.bleedBaseTicks), per: seconds(n.bleedTicksPerPoint) })],
       ]
     case 'corkIt':
-      return [[t('Cooldown {time}', { time: seconds(n.cooldownTicks) })], [t('Interrupt'), t('Lockout {time}', { time: seconds(n.lockoutTicks) })]]
+      return [[t('Cooldown {time}', { time: seconds(n.cooldownTicks) })], [t('Interrupt')]]
     case 'packedLunch':
       // 회복량이 최대 체력의 비율이라 장비 숫자 없이 %로 적는다. 오른쪽은 1~5포인트를 다 썼을 때의 범위다.
       return [

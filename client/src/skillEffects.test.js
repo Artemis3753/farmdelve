@@ -200,6 +200,11 @@ describe('effectsFor', () => {
     expect(spec.stopAfter).toBeGreaterThan(0)
   })
 
+  test('SD1: each drain heal bursts on the boss', () => {
+    const [spec] = run([{ type: 'drain', source: 1, amount: 84, seq: 3 }], { 1: at(10, 4) })
+    expect(spec).toMatchObject({ effect: 'collect', x: 168, y: 80 })
+  })
+
   test('the lunch heal draws no burst', () => {
     expect(run([{ type: 'heal', ability: 'packedLunch', target: 'player', amount: 600 }], {})).toEqual([])
   })

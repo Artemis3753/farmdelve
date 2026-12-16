@@ -289,6 +289,8 @@ screen can watch, the same way it watches `defeated`.
 
 ## Out-of-combat regen rules (decided 2026-11-27)
 
+The rate became 1% per second on 2026-12-16 (2 a tick at 2000 health).
+
 The backlog set out-of-combat regeneration on 2026-09-30 at 20% per second, and it was
 never built. The first hand-played 22-monster run showed why it is needed: with no
 healing, damage only piles up. The author chose it over a heal-on-kill skill, the
@@ -507,7 +509,7 @@ the bleed ticks (their comments say how many).
 
 | ID | Behavior | Why it is needed | What it does not catch |
 |----|----------|------------------|------------------------|
-| K1 | With only sleeping monsters, health rises by 10 a tick (100 a second) | That regen happens, at the right amount, and that sleeping packs do not block it | Whether 5% feels right in a real run |
+| K1 | With only sleeping monsters, health rises by 2 a tick (20 a second) | That regen happens, at the right amount, and that sleeping packs do not block it | Whether 1% feels right in a real run |
 | K2 | While one aggroed monster is alive, health does not rise, even out of its reach | The out-of-combat test is aggro, not distance | — |
 | K3 | Health stops at the maximum | Regen never overfills | — |
 | K4 | On the tick a pack wakes up, health does not rise | Regen comes after aggro is pulled, not before | — |
@@ -1056,21 +1058,22 @@ it was run twice on the local development database, which held the old counts (`
 ### AF. The ranged volley and Cork It — `combatReducer`, screen helpers (2026-12-16)
 
 The hero stands at x = 20 and a Seedspitter is placed already aggroed, so the first cast is due at
-tick 21. It fires from tick 26, one shot every 3 ticks, until interrupted or killed.
+tick 21. It fires from tick 26, one shot every 3 ticks, ends at tick 51, and the next cast is due at
+tick 101.
 
 | Case | Checks |
 | --- | --- |
 | VL1 | it holds its tile 8 away and walks in only from farther |
-| VL2, VL2b | its auto-attack reaches 8 tiles and stops while it casts; only one from farther than a tile is marked as a shot |
-| VL3 | the cast starts 2 s after aggro and does not end on its own |
-| VL4, VL4b | from 0.5 s in it fires 25 every 0.3 s; tier, armor and Raging apply |
+| VL2, VL2b | its auto-attack reaches 8 tiles, stops while it casts and resumes between casts; only one from farther than a tile is marked as a shot |
+| VL3 | the cast starts 2 s after aggro, ends after 3 s and repeats every 8 s |
+| VL4, VL4b | from 0.5 s in it fires nine shots of 25; tier, armor and Raging apply |
 | VL5 | a started cast keeps firing however far the player walks, and the caster stands still |
 | VL6 | killing the caster mid-cast stops it |
 | VL7 | out of range when a cast is due, it walks in first |
 | VL8 | a sleeping spitter neither casts nor shoots |
-| CI1 | Cork It cancels an adjacent cast, silences the caster for 10 s and cools down 15 s |
-| CI2 | the caster starts again when the 10 s end |
-| CI3 | with two adjacent casters it takes the target, else the one firing longest |
+| CI1 | Cork It cancels an adjacent cast and cools down 10 s |
+| CI2 | the next cast still comes on the 8 s beat |
+| CI3 | with two adjacent casters it takes the target, else the one casting longest |
 | CI4 | with nothing adjacent casting, the cooldown is still spent |
 | CI5 | on cooldown it does nothing |
 | CI6 | it ignores the GCD and a channel and costs no Rage |
@@ -1081,13 +1084,26 @@ tick 21. It fires from tick 26, one shot every 3 ticks, until interrupted or kil
 | SV1, SV2 | a volley warns when it starts, each shot cracks, and only a landed interrupt pops |
 | RA1 | only the Seedspitter is ranged in the templates |
 
-Twelve rule mutations of the first version, a timed cast every 8 s (caster walking or auto-attacking
-mid-cast, a sleeping spitter shooting, range ignored by the cast or the interrupt, a whiff keeping
-the cooldown, the target ignored, the wrong cast picked, no lockout delay, the cooldown ignored, the
-interval counted from landing, Reset keeping the cooldown), were each caught. After the volley
-became a channel, eleven more (the channel ending after a shot, no wind-up, faster shots, the tier
-scale ignored, walking or auto-attacking while firing, no lockout, an interrupt that does not stop it
-or works at any range, the latest caster picked, no first-cast delay) were each caught.
+### AG. The boss drains — `combatReducer`, screen helpers (2026-12-16)
+
+The boss appears at tick 0 with its charge and Roots pushed out of the way, so the first drain is due
+at tick 130.
+
+| Case | Checks |
+| --- | --- |
+| RD1 | only tier 3 and above drains |
+| RD2 | the first cast comes 13 s after the boss appears, lasts 4 s and repeats every 20 s |
+| RD3 | it heals 3% of its health each second, up to the maximum |
+| RD4 | a channel that runs out adds a stack, four at most |
+| RD5 | Cork It beside the body stops the heal and the stack, and the beat stays; a tile farther it misses |
+| RD6 | each stack adds 25% to every hit of the boss |
+| RD7 | while draining it neither walks nor swings |
+| RD8, RD8b | the charge and Roots wait for the channel, and do not then warn together |
+| RD9 | the channel waits for a charge or Roots warning to land |
+| SD1, SV3 | a drain bursts on the boss and warns like a volley; a missed one growls |
+
+Eighteen rule mutations of the volley's beat, the drain, the boss patterns' turns, the rest rate and
+the cooldown were each caught.
 
 ## Mutation check
 
