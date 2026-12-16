@@ -1888,17 +1888,16 @@ Every step in the village and the dungeon hall kicks up a small puff on the tile
 
 ### Floor pickups (2026-12-15)
 
-A regular monster that dies sometimes leaves a sprout on its tile. Standing next to it heals 20% of
-maximum health. This came out of the first playtest, whose report said waiting to refill health is dull.
+A regular monster that dies sometimes leaves a sprout on its tile. Standing on it heals 10% of
+maximum health (changed 2026-12-16, see *Healing limits*). This came out of the first playtest, whose report said waiting to refill health is dull.
 
-- **25% per kill, 20% of maximum health, boss excluded.** The numbers are starting values to tune. The
+- **25% per kill, 10% of maximum health, boss excluded.** The numbers are starting values to tune. The
   boss is left out because its death ends the run.
 - **Both kills roll.** A monster dies in two places (a hit and a bleed tick), and both call `dropPickup`.
 - **State is `pickups` (`{ id, x, y, readyTick }`).** `id` is the dead monster's id, which is already unique.
   They never expire: a timer would punish a fight that moved on, and the sprout costs nothing to leave.
-- **Reach is the next tile, diagonals included**, not the same tile. Walking onto a tile to take something
-  would pull the hero out of position during a fight. One pickup is taken per tick, and nothing is taken
-  at full health, so it waits instead of being wasted.
+- **The hero has to stand on its tile.** It was the next tile until 2026-12-16. One pickup is taken per
+  tick, and nothing is taken at full health, so it waits instead of being wasted.
 - **A new drop cannot be taken for half a second.** In the first browser run, ten kills rolled four drops
   and none was ever seen: melee monsters die next to the hero, so the sprout was eaten within a tick.
   The delay also covers the gather light, so a drop reads as something that appeared.
@@ -1907,8 +1906,7 @@ maximum health. This came out of the first playtest, whose report said waiting t
   do not start from the same number, and without a seed nothing drops, which keeps older tests unchanged.
 - **Comparison.** Fellowship has no pickup like this that I could find. WoW's closest are the Demon Hunter's
   Soul Fragments (consumed by moving near them, gone after 20 seconds) and the Monk's Gift of the Ox
-  spheres (walk through to take). Here the sprout does not expire and is taken from one tile away,
-  because the corridor is narrow and a fight does not leave room to chase it.
+  spheres (walk through to take). Here the sprout does not expire and is taken by walking onto it.
 - **The sprout is drawn on the effect layer**, above the kill smoke. On the sprite layer a group kill
   (Whirling Slash) hid it behind the smoke for the whole half second.
 - **Events.** `drop` (`x`, `y`) when it appears and `heal` with ability `pickup` (`x`, `y`, `amount`) when
@@ -1916,7 +1914,8 @@ maximum health. This came out of the first playtest, whose report said waiting t
 - **Art and sound.** The sprout and the gather light were drawn for the game; the burst is pixelfx's
   `collect-burst`. The two sounds, `Bounce4` and `Bonus2`, are from the CC0 pack.
 - Checked in headless Chrome at 1440×800 on the local dev server: two natural drops, the sprout above the
-  smoke, taken from the next tile, and the green number. The sounds were not listened to.
+  smoke, taken from the next tile (the reach at the time), and the green number. The sounds were not
+  listened to.
 
 ### The boss (2026-12-02)
 
@@ -2809,12 +2808,33 @@ decided. A row says "planned" until it ships.
 | Report | Decision |
 |---|---|
 | Upgrading is too fast when it starts at 100% | +1 to +4 now 90 / 85 / 80 / 75%; the starting grant cut to 5 Seed Crests and 10 Refined Ironroot |
-| Waiting to refill health is dull; recover by chance instead | Planned: regular monsters sometimes leave a healing pickup. This reverses the 2026-12-10 rejection under Packed Lunch |
-| Cooking needs more dishes, mixed ingredients and several stats | Planned: three two-ingredient dishes |
+| Waiting to refill health is dull; recover by chance instead | Regular monsters sometimes leave a healing pickup. This reverses the 2026-12-10 rejection under Packed Lunch |
+| Cooking needs more dishes, mixed ingredients and several stats | Three two-ingredient dishes |
 | Gear should be discardable and have more variety | Discard from the bag is in (a Trash toggle in the Shelter, two clicks to confirm). Variety waits, since it needs drops first |
-| More ways to spend gold, such as a shop | Talents are bought with gold (server side in: five talents, 100 to 500 gold, each needing its dungeon tier cleared; the effects and the screen come next). Shops stay deferred |
-| Talents that strengthen skills, such as a wider 4th skill | One talent per tier; the purchase is built (`talent_template`, `player_talent`, `POST /api/talents/:id/buy`), the skill changes are not |
+| More ways to spend gold, such as a shop | Talents are bought with gold: five talents, 100 to 500 gold, each needing its dungeon tier cleared. Shops stay deferred |
+| Talents that strengthen skills, such as a wider 4th skill | One talent per tier, bought through `POST /api/talents/:id/buy` (`talent_template`, `player_talent`) |
 | Mounted characters | Not planned: new art with nothing behind it |
+
+### Healing limits (2026-12-16)
+
+The two heals added after playtest feedback made the dungeon too easy (the author's call). Worked out
+from the rule numbers, not measured in play: Packed Lunch had no cooldown and could restore about 5%
+of maximum health a second on a single target, while a tier-1 pack of four deals at most 1.25% a
+second before armor. Pickups added about 110% of maximum health over a run.
+
+- **Packed Lunch has a 25 s cooldown.** A press that fails (full health, under one point) does not
+  start it, and kills do not reset it: with 22 monsters a run, a reset would cancel the limit.
+- **State is `packedLunch: { readyTick }`**, the same shape as the two cooldown skills, without an
+  `endTick` since nothing lasts.
+- **A pickup heals 10%, down from 20%, and only on its own tile.** At reach 1 a hero in melee took it
+  without wanting to. Walking over it while wounded still takes it.
+- **Comparison.** WoW's [Impending Victory](https://warcraft.wiki.gg/wiki/Impending_Victory) is a 30%
+  self-heal on a 25 s cooldown that a kill resets, and the
+  [Healthstone](https://warcraft.wiki.gg/wiki/Healthstone) cooldown starts only out of combat. Both
+  limit how often a heal can be used. Nothing on Fellowship's limits could be checked.
+- Rejected: a smaller heal per point (at 3% it still outruns a pack) and harder-hitting monsters (it
+  would take over four times the damage and change the conditions of recorded runs).
+- The numbers are first values and have not been balanced by play.
 
 ---
 

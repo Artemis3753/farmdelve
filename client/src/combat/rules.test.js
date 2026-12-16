@@ -3333,7 +3333,38 @@ describe('combatReducer — Packed Lunch (seam LU)', () => {
   })
 
   test('LU10: the tooltip numbers are the rule numbers', () => {
-    expect(skillNumbers(10).packedLunch).toEqual({ minPoints: 1, maxPoints: 5, healRatioPerPoint: 0.06 })
+    expect(skillNumbers(10).packedLunch).toEqual({
+      minPoints: 1, maxPoints: 5, healRatioPerPoint: 0.06, cooldownTicks: 250,
+    })
+  })
+
+  // 쿨타임 25초(2026-12-16 J). 처치로 초기화되지 않는다. LU4·LU5가 state를 그대로 돌려받는 것이
+  // "눌러도 안 나간 경우에는 쿨이 돌지 않는다"까지 고정한다.
+  test('LU11: using it starts a 25 s cooldown', () => {
+    const after = useLunch(hungry({ tick: 20 }))
+
+    expect(after.packedLunch).toEqual({ readyTick: 270 })
+  })
+
+  test('LU12: on cooldown nothing happens: no heal, no Rage spent, no GCD', () => {
+    const state = hungry({ tick: 100, packedLunch: { readyTick: 270 } })
+
+    expect(useLunch(state)).toBe(state)
+  })
+
+  test('LU13: it is usable again on the tick the cooldown ends, not one before', () => {
+    const early = hungry({ tick: 269, packedLunch: { readyTick: 270 } })
+    expect(useLunch(early)).toBe(early)
+
+    const ready = useLunch(hungry({ tick: 270, packedLunch: { readyTick: 270 } }))
+    expect(ready.playerHp).toBe(1600)
+    expect(ready.packedLunch).toEqual({ readyTick: 520 })
+  })
+
+  test('LU14: the practice Reset clears the cooldown', () => {
+    const dummy = { ...hungry({ packedLunch: { readyTick: 270 } }), monsters: [{ id: 0, dummy: true, bleed: null }] }
+
+    expect(combatReducer(dummy, { type: 'reset' }).packedLunch).toEqual({ readyTick: 0 })
   })
 })
 
@@ -3399,59 +3430,69 @@ describe('combatReducer — floor pickups (seam PK)', () => {
     expect(withDrops.rngState).toBe(without.rngState)
   })
 
-  test('PK7: within one tile, diagonals included, it heals 20% of max health and is gone', () => {
-    const after = runTicks(lying([{ x: 1, y: 3 }]), 1)
+  // emptyCorridor의 플레이어는 (0,4)에 서 있다.
+  test('PK7: standing on its tile, it heals 10% of max health and is gone', () => {
+    const after = runTicks(lying([{ x: 0, y: 4 }]), 1)
 
-    expect(after.playerHp).toBe(1410)
+    expect(after.playerHp).toBe(1210)
     expect(after.pickups).toEqual([])
     expect(eventsOf(after)).toEqual([
-      { type: 'heal', source: 'player', target: 'player', ability: 'pickup', amount: 400, x: 1, y: 3 },
+      { type: 'heal', source: 'player', target: 'player', ability: 'pickup', amount: 200, x: 0, y: 4 },
     ])
   })
 
-  test('PK8: two tiles away it stays', () => {
-    const after = runTicks(lying([{ x: 2, y: 4 }]), 1)
+  test('PK8: on a neighbouring tile, diagonals included, it stays', () => {
+    const after = runTicks(lying([{ x: 1, y: 4 }, { x: 1, y: 3 }]), 1)
 
     expect(after.playerHp).toBe(1010)
-    expect(after.pickups).toHaveLength(1)
+    expect(after.pickups).toHaveLength(2)
   })
 
   test('PK9: at full health it waits, and is eaten once health drops', () => {
-    const full = runTicks(lying([{ x: 1, y: 4 }], { playerHp: 2000 }), 30)
+    const full = runTicks(lying([{ x: 0, y: 4 }], { playerHp: 2000 }), 30)
     expect(full.pickups).toHaveLength(1)
 
     const hurt = runTicks({ ...full, playerHp: 1500 }, 1)
-    expect(hurt.playerHp).toBe(1910)
+    expect(hurt.playerHp).toBe(1710)
     expect(hurt.pickups).toEqual([])
   })
 
   test('PK10: a small wound still uses it, and the event holds only what was healed', () => {
-    const after = runTicks(lying([{ x: 1, y: 4 }], { playerHp: 1900 }), 1)
+    const after = runTicks(lying([{ x: 0, y: 4 }], { playerHp: 1900 }), 1)
 
     expect(after.playerHp).toBe(2000)
     expect(after.pickups).toEqual([])
     expect(after.events.at(-1).amount).toBe(90)
   })
 
-  test('PK11: with several in reach, one is eaten per tick', () => {
-    const first = runTicks(lying([{ x: 1, y: 4 }, { x: 0, y: 3 }], { playerHp: 500 }), 1)
-    expect(first.playerHp).toBe(910)
+  test('PK11: with several on the tile, one is eaten per tick', () => {
+    const first = runTicks(lying([{ x: 0, y: 4 }, { x: 0, y: 4 }], { playerHp: 500 }), 1)
+    expect(first.playerHp).toBe(710)
     expect(first.pickups).toHaveLength(1)
 
     const second = runTicks(first, 1)
-    expect(second.playerHp).toBe(1320)
+    expect(second.playerHp).toBe(920)
     expect(second.pickups).toEqual([])
   })
 
   test('PK12: a new drop cannot be taken for half a second', () => {
-    const dropped = { ...castSwing(rat(DROPS)), playerHp: 1000 }
+    const dropped = { ...castSwing(rat(DROPS)), playerHp: 1000, player: { x: 6, y: 4 } }
 
     const waiting = runTicks(dropped, 4)
     expect(waiting.pickups).toHaveLength(1)
 
     const taken = runTicks(waiting, 1)
     expect(taken.pickups).toEqual([])
-    expect(taken.playerHp).toBe(waiting.playerHp + 400)
+    expect(taken.playerHp).toBe(waiting.playerHp + 200)
+  })
+
+  test('PK15: walking onto its tile takes it', () => {
+    const stepped = combatReducer(lying([{ x: 1, y: 4 }]), { type: 'moveStart', direction: 'right' })
+    const after = runTicks(combatReducer(stepped, { type: 'moveStop', direction: 'right' }), 1)
+
+    expect(after.player).toMatchObject({ x: 1, y: 4 })
+    expect(after.playerHp).toBe(1210)
+    expect(after.pickups).toEqual([])
   })
 
   test('PK13: a drop is announced where it lies, so the screen can show it appear', () => {
