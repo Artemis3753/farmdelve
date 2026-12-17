@@ -12,6 +12,27 @@ own save without signing up, and crops grow ten times faster than their
 design times so a harvest comes within minutes. Add `?lang=ko` to the address
 for Korean on-screen text; the signs on the buildings stay in English.
 
+## Contents
+
+**Overview**
+[Screenshots](#-screenshots) ·
+[Tech at a glance](#-tech-at-a-glance) ·
+[Devlog](#-devlog) ·
+[Features](#-features)
+
+**Run it**
+[Running it locally](#-running-it-locally) — [Docker](#with-docker), [no Docker](#without-docker), [tests](#tests)
+
+**Under the hood**
+[Architecture](#-architecture) — [Deployment](#deployment) ·
+[API](#-api)
+
+**Project notes**
+[Known limitations](#-known-limitations) ·
+[Planned](#-planned) ·
+[Working with Claude Code](#-working-with-claude-code) ·
+[Credits](#-credits)
+
 ## 📸 Screenshots
 
 <table>
@@ -56,7 +77,9 @@ for Korean on-screen text; the signs on the buildings stay in English.
 
 The details are under [Architecture](#-architecture).
 
-## 🎬 Devlog #2 (December 2026)
+## 🎬 Devlog
+
+### #2 (December 2026)
 
 A minute and a half on what changed since #1: the four things it listed as
 next (deploying to AWS, clearing tier 1, a crafting screen and a leaderboard),
@@ -66,7 +89,7 @@ music on the title and end cards was added in editing.
 
 https://github.com/user-attachments/assets/3ef1418a-6e14-4c6f-b478-941581d56356
 
-## 🎬 Devlog #1 (November 2026)
+### #1 (November 2026)
 
 A two-and-a-half-minute look at where the game stands: farming, gear
 upgrades, the dungeon, guest players, and how the repo is built and checked.
@@ -83,7 +106,7 @@ Playable end to end, from the screen to the database:
 - **Gear upgrading** — spend materials and gold on a `+1` roll that can fail
 - **Crafting and cooking** — the smithy refines Ironroot into the upgrade
   material, and the shelter turns the other crops into food for one dungeon run
-- **Dungeon** — real-time combat in the browser across ten tiers, with a timed
+- **Dungeon** — real-time combat in the browser across twenty tiers, with a timed
   run the server opens and a boss at the end
 - **Leaderboard** — ranked by the highest tier cleared in time, then by the
   fastest time at it
@@ -92,51 +115,8 @@ Playable end to end, from the screen to the database:
 - **Shared village** — other players on the main screen are shown live, with
   their names
 
-<details>
-<summary>The rules in detail</summary>
-
-The smithy's Craft window refines Ironroot into the upgrade material. The
-shelter's Cook window turns the other three crops into food that boosts max
-health, attack power or crit chance for one dungeon run. Upgraded gear raises
-the attack, health, armor and crit chance the hero fights with.
-
-The dungeon screen runs combat in the browser. Arrow keys or WASD move one
-tile at a time, Esc opens the run menu, monster packs aggro and chase, both sides auto-attack, and
-five skills share a global cooldown: two build Rage, three spend it, one of
-the spenders leaves a bleed and one turns Rage into health. Two more are cooldowns off the global cooldown:
-one raises all damage, the other marks a patch of ground where enemies take
-more. The seed-spitting monster stays eight tiles back and fires volleys of seeds, which
-Cork It, a melee interrupt on its own cooldown, can stop. From tier 3 the boss also channels a heal to interrupt;
-every second it gets off makes it hit harder, turn redder and burn with a fiercer aura. A damage meter breaks the damage down by skill. Hits have some weight: a
-monster slides back when struck, and a critical hit shakes the corridor and
-freezes the picture for a moment.
-
-The dungeon's door leads to a room with a door for each of ten tiers. Doors
-open up to two tiers above your best in-time clear. Monsters gain 8% health and
-damage per tier up to tier 4 and 12% from tier 5, so the early tiers can be
-cleared on skill alone and the later ones need upgraded gear. Two affixes,
-named after retired World of Warcraft Mythic+ ones, come in by band: from tier 5
-Raging makes a monster hit for double at low health, and from tier 9 Bursting
-leaves a stacking damage-over-time on the player each time a monster dies. A start is
-confirmed at the door, and after a three-second count behind a fence the server
-opens a run and a panel counts down the time limit (five to seven minutes by
-tier) and the kills. The last pack's death brings out a boss with a charge
-attack. From tier 3 it also drinks from its roots, healing and hitting harder unless
-it is interrupted, and from tier 5 it marks circles on the ground that go off after two
-seconds. Killing it reports the clear, and the server pays gold and crests that
-the smithy can spend. An overtime clear pays half the gold and no crests.
-
-A ladder in the room with the tier doors leads down to a training room (press
-E on it): one dummy and a cluster of five that never die, move or attack. The
-damage meter there counts from the first hit to the last, and R resets it
-along with Rage and the cooldowns. It runs in the browser only, with no run on
-the server.
-
-A leaderboard on the main screen and the clear screen ranks players by their
-highest tier cleared in time, then by the fastest time at it. A nickname can be
-set on the clear screen.
-
-</details>
+Combat, tiers, affixes, boss patterns and rewards are written out in
+[`docs/game-rules.md`](docs/game-rules.md).
 
 ## 🏃 Running it locally
 
@@ -321,7 +301,7 @@ holds a random UUID, is `HttpOnly` and `SameSite=Lax`, and is `Secure` when
 the sixth gets a **429**. Each new guest starts from the same database
 function, `create_player()`, that the seed uses for its development player.
 
-## ⚠️ Known limitations
+## 🚧 Known limitations
 
 - **No accounts.** A save belongs to a browser cookie, so clearing cookies
   or switching browsers starts a new guest, and the old save cannot be
