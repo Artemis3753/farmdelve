@@ -635,6 +635,24 @@ with a fake one-rat dungeon.
 | DH4 | Ten doors, tiers 1–10 once each, in their columns | — |
 | DH5 | With three open tiers doors 1–3 can be entered and 4 cannot | For when tiers are opened |
 
+The second floor (2026-12-17) added FL1–FL8 to `hall.test.js` and GT1 to `grades.test.js`. The DH cases above
+now pass the floor to each function.
+
+| # | Case | Why |
+|---|---|---|
+| FL1 | `floorOfTier`: tiers 1 and 10 are floor 1, 11 and 20 floor 2 | The return after a run depends on it |
+| FL2 | Floor 2 has ten doors, tiers 11–20, on the same tiles as floor 1 | — |
+| FL3 | The same tile is tier 1 on floor 1 and tier 11 on floor 2; non-door tiles stay null | — |
+| FL4 | With 15 tiers open, all of floor 1 and doors 11–15 of floor 2 can be entered | Doors open up to the best clear plus two |
+| FL5 | Floor 2 has no way to the home exit and its bottom row is a wall; the same step enters the exit on floor 1 | Nobody leaves the game from upstairs |
+| FL6a–c | The stairs tile can be stepped onto from three sides on both floors, `onStairs` is true on that tile only, and arrival is on it facing down | The ladder pattern |
+| FL7 | The lectern and the training ladder work on floor 1 only | — |
+| FL8 | The spot in front of door 11 equals door 1's, and 20's equals 10's | The camera and run start use it |
+| GT1 | Door plates: no colour for 1–10, Heirloom for 11–15, Prize for 16–20 | — |
+
+Mutations of the floor rules were run and caught (the count was not recorded). A case for "10 tiers open means every door on
+floor 2 is locked" has not been written.
+
 Breakages added for both: 24, all caught. The server's `TT1` checks the `tiers` list of `/api/templates`.
 
 ### Q. Gear stats — `stats.test.js`, `createInitialState`, `combatReducer` (2026-12-03)
@@ -1634,6 +1652,10 @@ showed one, the box hid on the gear waiting for a discard confirmation, and the 
 appeared with `?lang=ko`. No console errors with `?lang=ko`. With gear at +0, +5, +10, +15 and
 +20 the badges and glows matched their grades and the stat panel showed the bag preview without
 overflowing. Not checked: a disabled seed card, the reduced-motion setting, touch, other browsers.
+
+The second floor (2026-12-17, headless Chrome against the local server): floor 1 → floor 2 with E on the ladder
+tile, starting tier 11, the Esc menu's Tiers back to floor 2, and returning to floor 1; the plate colours for 11–15
+(purple) and 16–20 (blue) looked right. No console errors. Not checked: other browsers, touch, a real player's run.
 
 ## Tiers 11–20 and +20 upgrades (2026-12-16)
 

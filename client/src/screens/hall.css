@@ -46,6 +46,33 @@
   image-rendering: pixelated;
 }
 
+/* 층을 잇는 계단. 그림(16×24)은 사다리와 같은 방식으로 칸 아래에 맞추고, 위로 솟는 부분만 칸 위로 나간다.
+   두 층에서 같은 칸이고 층에 따라 그림만 바뀐다. */
+.hall-stairs {
+  position: absolute;
+  width: calc(16px * var(--scale));
+  height: calc(16px * var(--scale));
+}
+
+.hall-stairs::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: calc(24px * var(--scale));
+  background: 0 0 / 100% 100% no-repeat;
+  image-rendering: pixelated;
+}
+
+.hall-stairs-up::before {
+  background-image: url(/art/hall/StairsUp.png);
+}
+
+.hall-stairs-down::before {
+  background-image: url(/art/hall/StairsDown.png);
+}
+
 .hall-door-locked::before {
   background-image: url(/art/HallDoorLocked.png);
 }

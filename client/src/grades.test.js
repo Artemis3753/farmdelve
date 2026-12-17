@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { crestGrade, gearGrade } from './grades.js'
+import { crestGrade, gearGrade, tierGrade } from './grades.js'
 
 describe('grades', () => {
   test('gear changes colour at +5, +10, +15 and +20', () => {
@@ -17,5 +17,13 @@ describe('grades', () => {
 
     expect(names.map(crestGrade)).toEqual(['crest-seed', 'crest-sprout', 'crest-harvest', 'crest-heirloom', 'crest-prize'])
     expect(crestGrade('Wheat')).toBeUndefined()
+  })
+
+  test('GT1: door plates take the Heirloom colour for tiers 11-15 and the Prize colour for 16-20', () => {
+    const at = (tier) => tierGrade(tier)
+
+    expect([at(1), at(10)]).toEqual([undefined, undefined])
+    expect([at(11), at(15)]).toEqual(['crest-heirloom', 'crest-heirloom'])
+    expect([at(16), at(20)]).toEqual(['crest-prize', 'crest-prize'])
   })
 })
