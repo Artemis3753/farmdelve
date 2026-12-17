@@ -35,13 +35,13 @@ const WARDROBE = {
 // 궤짝 속 가방 칸(18×18), 10×3.
 const bagCell = (i) => [141 + 20 * (i % 10), 119 + 19 * Math.floor(i / 10)]
 
-// 선반의 재료 칸(18×23), 6×2. 가로 간격이 18.4라서 칸 사이가 0px 또는 1px이다(시안 그대로).
-const materialCell = (i) => [227 + Math.floor(18.4 * (i % 6)), 39 + 25 * Math.floor(i / 6)]
+// 선반의 재료 칸(18×23), 7×2. 문장이 둘 늘면서 6×2에서 넓혔다(2026-12-16). 램프 탁자와 옆벽 사이에 넣느라 칸을 붙였다.
+const materialCell = (i) => [220 + 18 * (i % 7), 39 + 25 * Math.floor(i / 7)]
 
 // 선반에 놓는 순서. DB 순서(문장이 먼저)를 따르지 않고 시안대로 씨앗 → 문장 → 작물 → 정제 철뿌리로 놓는다.
 const MATERIALS = [
   'Wheat Seed', 'Potato Seed', 'Chili Pepper Seed', 'Ironroot Seed', 'Seed Crest', 'Sprout Crest',
-  'Harvest Crest', 'Wheat', 'Potato', 'Chili Pepper', 'Ironroot', 'Refined Ironroot',
+  'Harvest Crest', 'Heirloom Crest', 'Prize Crest', 'Wheat', 'Potato', 'Chili Pepper', 'Ironroot', 'Refined Ironroot',
 ]
 
 // 거처. 옷장(장착한 다섯 개)·선반(재료)·궤짝(가방)이 한 방에 있다. 장비 이름은 칸에 쓰지 않고, 가리키면 툴팁으로
@@ -325,7 +325,7 @@ function Shelter({ templates, player, onPlayerChange, onLeave }) {
 
             <h1 className="shelter-sign" style={place(18, 13, 64, 15)}>{t('Shelter')}</h1>
             <span className="shelter-sign" style={place(315, 13, 26, 15)}>{player.gold}</span>
-            <span className="shelter-label" style={place(225, 29, 39, 8)}>{t('Materials')}</span>
+            <span className="shelter-label" style={place(219, 29, 39, 8)}>{t('Materials')}</span>
             <span className="shelter-label" style={place(174, 178, 40, 9)}>{t('Bag')}</span>
             <button
               type="button"

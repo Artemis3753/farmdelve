@@ -436,10 +436,10 @@ export function secondsToTicks(seconds) {
   return Math.round(seconds * TICKS_PER_SECOND);
 }
 
-// Monster health and damage compound per tier: 8% for tiers 1–4, 12% from tier 5.
-// A flat 8% (tier 10 ≈ 2x, matching +10 upgrades) let +0 gear reach about tier 6
-// on skill alone; the bend makes tier 5 onward need upgrades while tiers 1–4 and
-// their records stay unchanged. Tier 5 is also where Raging starts.
+// Monster health and damage compound per tier: 8% for tiers 1–4, 12% for 5–10,
+// 5% from tier 11. A flat 8% let +0 gear reach about tier 6 on skill alone; the
+// bend at 5 makes upgrades necessary while tiers 1–4 stay unchanged. Past 10 the
+// rate drops because +20 gear is only 3x: keeping 12% would put tier 20 at 7.7x.
 //
 // The server sends tier 1 values and this code, which runs the combat, does the
 // multiplying (templates.ts). Armor is not multiplied: it feeds damage
@@ -447,13 +447,19 @@ export function secondsToTicks(seconds) {
 const TIER_GROWTH = 0.08;
 const HARD_TIER_START = 5;
 const HARD_TIER_GROWTH = 0.12;
+const DEEP_TIER_START = 11;
+const DEEP_TIER_GROWTH = 0.05;
 
 export function tierScale(tier) {
-  // Only the part before tier 5 is 8% and only tiers beyond it get the extra 12%,
-  // so the two bands join at tier 5 without a break.
+  // Each band only counts its own steps, so the bands join without a break.
   const easySteps = Math.min(tier, HARD_TIER_START - 1) - 1;
-  const hardSteps = Math.max(tier - (HARD_TIER_START - 1), 0);
-  return Math.pow(1 + TIER_GROWTH, easySteps) * Math.pow(1 + HARD_TIER_GROWTH, hardSteps);
+  const hardSteps = Math.max(Math.min(tier, DEEP_TIER_START - 1) - (HARD_TIER_START - 1), 0);
+  const deepSteps = Math.max(tier - (DEEP_TIER_START - 1), 0);
+  return (
+    Math.pow(1 + TIER_GROWTH, easySteps) *
+    Math.pow(1 + HARD_TIER_GROWTH, hardSteps) *
+    Math.pow(1 + DEEP_TIER_GROWTH, deepSteps)
+  );
 }
 
 // Raging, from WoW keystones: a regular monster at 30% health or less deals double

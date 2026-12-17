@@ -21,6 +21,8 @@ const KO = {
   Jackpot: '대박',
   'Sprout Crest': '새싹 문장',
   'Harvest Crest': '수확 문장',
+  'Heirloom Crest': '가보 문장',
+  'Prize Crest': '특등 문장',
   'Refined Ironroot': '정제 무쇠뿌리',
   Ironroot: '무쇠뿌리',
   'Wheat Seed': '밀 씨앗',

@@ -118,7 +118,8 @@ Last updated: 2026-11-26
 
 - Both **probability and resource cost**, with probability weighted
   **lower** than resource cost as the limiting factor.
-- **Maximum +10**, on the same scale as the ten dungeon tiers.
+- **Maximum +10**, on the same scale as the ten dungeon tiers. Raised to +20
+  on 2026-12-16 with tiers 11–20 (see *Tiers 11–20* below).
 - Cost and success rate fall into three bands, the same bands as the crest
   tiers and the dungeon time limits:
 
@@ -444,6 +445,34 @@ Last updated: 2026-11-26
   the pressure on. This said "we have no affixes" until 2026-12-03; see
   *Affixes* below.
 
+### Tiers 11–20 (2026-12-16)
+
+The author chose to take the dungeon from ten tiers to twenty.
+
+- **Gear grows to +20**, three times the base stats. Growing only the monsters
+  was not an option: at 12% a tier, tier 20 would be 7.7× tier 1 while a +10
+  set is 2×. Rejected: a new gear rarity (drops, inventory and art for the
+  same effect), and no new growth (tiers nobody could clear). WoW and
+  Fellowship both let difficulty rise past the point where gear rewards stop
+  (read in third-party guides, 2026-12-16, not an official source); here the
+  new tiers are meant to be cleared.
+- **Monsters grow 5% a tier from 11**, so tier 20 is 4.05× tier 1. On the
+  risk index above, tier 15 on +15 is 1.40 and tier 20 on +20 is 1.52, against
+  1.40 for tier 10 on +10. This is the same unmeasured model.
+- **Two new crests**, so a deeper upgrade still needs a deeper clear:
+  Heirloom (tiers 11–15, +11 to +15) and Prize (tiers 16–20, +16 to +20).
+  Rejected: one new crest, or reusing Harvest, since either lets one shallow
+  tier be farmed all the way to +20. They convert downward 1:2 like the others.
+- **Numbers (provisional).** Time limit 7 minutes and gold `100 ×` the monster
+  multiplier, as before; 5 crests a clear. Each step costs one Refined Ironroot,
+  crests 1, 1, 2, 2, 3 across a band, 50% and 120 gold for +11 to +15, 40% and
+  160 gold for +16 to +20. On average all five slots from +10 to +20 take about
+  113 Refined Ironroot (565 Ironroot).
+- **Still open:** the second tier room (doors 11–20), and the Sanguine affix
+  from tier 15 (the author's choice).
+- A running database needs `server/db/update-tiers20-2026-12.sql` once, right
+  before the deploy.
+
 ### Affixes (2026-12-03)
 
 Both are built (2026-12-04). Fixed per band of tiers, so tiers 1–4 have none:
@@ -452,7 +481,7 @@ Both are built (2026-12-04). Fixed per band of tiers, so tiers 1–4 have none:
 |---|---|
 | 1–4 | none |
 | 5–8 | Raging |
-| 9–10 | Raging, Bursting |
+| 9–20 | Raging, Bursting |
 
 - **Raging:** a monster below 30% health deals double damage. **Bursting:**
   each monster that dies puts a 4-second damage-over-time on the player,

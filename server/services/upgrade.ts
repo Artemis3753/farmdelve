@@ -10,7 +10,7 @@ import { serviceError } from './errors.js';
 import { spendStack } from './stack.js';
 
 // Attempts one upgrade. Success or failure, materials are spent and the result
-// returned. If materials are short or the gear is at +10, nothing is spent and
+// returned. If materials are short or the gear is at +20, nothing is spent and
 // it throws.
 export async function attemptUpgrade(playerId: number, gearInstanceId: number) {
   // pool.connect(), not pool.query(): BEGIN and COMMIT must share a connection.
@@ -42,13 +42,13 @@ export async function attemptUpgrade(playerId: number, gearInstanceId: number) {
 
     const currentLevel = gear.rows[0].upgrade_level;
 
-    // The cap of 10 must match the CHECK on gear_instance.upgrade_level.
-    if (currentLevel >= 10) {
+    // The cap of 20 must match the CHECK on gear_instance.upgrade_level.
+    if (currentLevel >= 20) {
       throw serviceError(409, 'already_max_level', { upgradeLevel: currentLevel });
     }
 
     // A cost row is "the cost of going from n-1 to n", so it is looked up by the
-    // target level. After the cap check this is 1–10 and seed.sql has every row,
+    // target level. After the cap check this is 1–20 and seed.sql has every row,
     // so the lookup is never empty (TS does not check that either).
     const targetLevel = currentLevel + 1;
 

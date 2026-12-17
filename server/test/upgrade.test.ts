@@ -141,8 +141,8 @@ describe('attemptUpgrade', () => {
     }
   });
 
-  it('rejects with 409 already_max_level and consumes nothing when the gear is already +10', async () => {
-    const maxedGearId = await createGear(10);
+  it('rejects with 409 already_max_level and consumes nothing when the gear is already +20', async () => {
+    const maxedGearId = await createGear(20);
     const stacksBefore = await readStacks();
 
     // 에러를 던지는 비동기 함수는 await expect(...).rejects로 받는다. 이 줄이 빠지면
@@ -206,6 +206,41 @@ describe('attemptUpgrade', () => {
     // 골드도 재료와 같이 사라진다. +5의 비용은 40이다.
     expect(await readGold()).toBe(960);
     expect(result.gold).toBe(960);
+  });
+
+  // 11단 이상의 문장은 번호가 시드 순서에 달려 있어 이름으로 찾는다. 돌려주는 값은 [번호, 남은 개수 읽기]에 쓴다.
+  async function giveCrest(name: string, amount: number) {
+    const result = await pool.query<{ stack_template_id: number }>(
+      `INSERT INTO player_stack (player_id, stack_template_id, amount)
+       VALUES ($1, (SELECT stack_template_id FROM stack_template WHERE name = $2), $3)
+       ON CONFLICT (player_id, stack_template_id) DO UPDATE SET amount = EXCLUDED.amount
+       RETURNING stack_template_id`,
+      [playerId, name, amount],
+    );
+    return result.rows[0].stack_template_id;
+  }
+
+  async function amountOf(stackTemplateId: number) {
+    return (await readStacks()).find((s) => s.stack_template_id === stackTemplateId)?.amount ?? 0;
+  }
+
+  // +19는 마지막 단계다. 상한을 19로 잘못 잡으면 여기서 걸린다. 문장 3개를 넣고 남는 수를 본다.
+  it.each([
+    [10, 'Heirloom Crest', 2, 880],
+    [15, 'Prize Crest', 2, 840],
+    [19, 'Prize Crest', 0, 840],
+  ])('DT3: from +%i the next step spends %s, leaving %i, at the higher gold cost', async (level, crestName, crestsLeft, goldLeft) => {
+    const gearId = await createGear(level);
+    const crestId = await giveCrest(crestName, 3);
+    vi.spyOn(Math, 'random').mockReturnValue(0);
+
+    const result = await attemptUpgrade(playerId, gearId);
+
+    expect(result.upgraded).toBe(true);
+    expect(await readUpgradeLevel(gearId)).toBe(level + 1);
+    expect(await amountOf(crestId)).toBe(crestsLeft);
+    expect(await amountOf(4)).toBe(39);
+    expect(await readGold()).toBe(goldLeft);
   });
 
   it('UG1: fails the first step on a roll of 91, spending the materials', async () => {

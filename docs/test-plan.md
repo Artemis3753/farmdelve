@@ -1635,6 +1635,20 @@ appeared with `?lang=ko`. No console errors with `?lang=ko`. With gear at +0, +5
 +20 the badges and glows matched their grades and the stat panel showed the bag preview without
 overflowing. Not checked: a disabled seed card, the reduced-motion setting, touch, other browsers.
 
+## Tiers 11–20 and +20 upgrades (2026-12-16)
+
+Cases approved by the author before writing: DT1 (tier 11–20 multipliers), DT2
+(tier table and upgrade costs), DT3 (+11 and higher upgrades), DT4 (entry up to
+tier 20), DT5 (+20 stats), DT6 (crest conversion). One case was added after
+approval and the author has not reviewed it: DT3 from +19, because a cap of 19
+would have passed the others. Five mutations of the tier bands and the upgrade
+cap were all caught. DT5 passed before any code changed, since `upgradedStat`
+never had a cap.
+
+The update script was run twice on a database built from the previous schema and
+seed: the result matched a fresh one (stack names, upgrade and tier rows, recipes,
+check constraints), and the second run inserted nothing.
+
 ## Not covered yet
 
 - The rest of the skill kit: the tier 2 talent that spreads the bleed to a second target,

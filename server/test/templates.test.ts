@@ -4,19 +4,41 @@ import { describe, it, expect } from 'vitest';
 import { getTemplates } from '../services/templates.js';
 
 describe('getTemplates upgrades', () => {
-  it('UG2: success rates fall from 90 to 75 over the first four steps, then 70 and 40', async () => {
+  it('UG2: success rates are 90 to 75, then 70, 40, then 50 for +11 to +15 and 40 for +16 to +20', async () => {
     const { upgrades } = await getTemplates();
 
-    expect(upgrades.map((u) => u.successRate)).toEqual([90, 85, 80, 75, 70, 70, 70, 70, 40, 40]);
+    expect(upgrades.map((u) => u.successRate)).toEqual([
+      90, 85, 80, 75, 70, 70, 70, 70, 40, 40, 50, 50, 50, 50, 50, 40, 40, 40, 40, 40,
+    ]);
+  });
+
+  it('DT2a: +11 to +15 cost Heirloom Crests and 120 gold, +16 to +20 cost Prize Crests and 160 gold', async () => {
+    const { upgrades, stacks } = await getTemplates();
+    const nameOf = (id: number) => stacks.find((s) => s.stackTemplateId === id)?.name;
+
+    expect(
+      upgrades.slice(10).map((u) => [u.upgradeLevel, nameOf(u.crestStackTemplateId), u.crestAmount, u.goldCost]),
+    ).toEqual([
+      [11, 'Heirloom Crest', 1, 120],
+      [12, 'Heirloom Crest', 1, 120],
+      [13, 'Heirloom Crest', 2, 120],
+      [14, 'Heirloom Crest', 2, 120],
+      [15, 'Heirloom Crest', 3, 120],
+      [16, 'Prize Crest', 1, 160],
+      [17, 'Prize Crest', 1, 160],
+      [18, 'Prize Crest', 2, 160],
+      [19, 'Prize Crest', 2, 160],
+      [20, 'Prize Crest', 3, 160],
+    ]);
   });
 });
 
 describe('getTemplates tiers', () => {
-  it('TT1: ten tiers in order, and tier 1 is 300 seconds for 100 gold and 5 Seed Crests', async () => {
+  it('TT1: twenty tiers in order, and tier 1 is 300 seconds for 100 gold and 5 Seed Crests', async () => {
     const { tiers, stacks } = await getTemplates();
     const seedCrest = stacks.find((s) => s.name === 'Seed Crest');
 
-    expect(tiers.map((t) => t.tier)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(tiers.map((t) => t.tier)).toEqual(Array.from({ length: 20 }, (_, i) => i + 1));
     expect(tiers[0]).toEqual({
       tier: 1,
       timeLimitSeconds: 300,
@@ -26,13 +48,28 @@ describe('getTemplates tiers', () => {
     });
   });
 
-  it('TT2: time limits step 5 / 6 / 7 minutes by band, and gold grows from 100 to 249', async () => {
+  it('TT2: time limits step 5 / 6 / 7 minutes by band, and gold grows from 100 to 405', async () => {
     const { tiers } = await getTemplates();
 
-    expect(tiers.map((t) => t.timeLimitSeconds)).toEqual([300, 300, 300, 300, 360, 360, 360, 360, 420, 420]);
+    expect(tiers.map((t) => t.timeLimitSeconds)).toEqual([
+      300, 300, 300, 300, 360, 360, 360, 360, 420, 420, 420, 420, 420, 420, 420, 420, 420, 420, 420, 420,
+    ]);
     // 100 × 몬스터 배율 반올림 — 1~4단 8%, 5단부터 12%(2026-12-06). 손으로 계산한 값이다:
     // 4단 배율이 1.08³ = 1.2597이라 5단은 100 × 1.2597 × 1.12 = 141, 10단은 100 × 1.2597 × 1.12⁶ = 249.
-    expect(tiers.map((t) => t.rewardGold)).toEqual([100, 108, 117, 126, 141, 158, 177, 198, 222, 249]);
+    // 11단부터는 10단 배율에 5%씩이다: 100 × 2.4864 × 1.05^(단 - 10).
+    expect(tiers.map((t) => t.rewardGold)).toEqual([
+      100, 108, 117, 126, 141, 158, 177, 198, 222, 249, 261, 274, 288, 302, 317, 333, 350, 367, 386, 405,
+    ]);
+  });
+
+  it('DT2b: tiers 11-15 pay 5 Heirloom Crests, tiers 16-20 pay 5 Prize Crests', async () => {
+    const { tiers, stacks } = await getTemplates();
+    const nameOf = (id: number) => stacks.find((s) => s.stackTemplateId === id)?.name;
+
+    expect(tiers.slice(10).map((t) => [nameOf(t.rewardCrestStackTemplateId), t.rewardCrestAmount])).toEqual([
+      ...Array(5).fill(['Heirloom Crest', 5]),
+      ...Array(5).fill(['Prize Crest', 5]),
+    ]);
   });
 });
 

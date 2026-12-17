@@ -145,6 +145,14 @@ describe('createInitialState — initial layout (seam A)', () => {
     expect(state.monsters[0]).toMatchObject({ hp: 199, maxHp: 199, armor: 250, attackDamage: 50 })
   })
 
+  test('DT1: from tier 11 each tier grows 5%, and tiers 1-10 keep their numbers', () => {
+    // 손으로 쓴 정답: 10단 2.4864에서 11단 = × 1.05 = 2.6108, 15단 = × 1.05⁵ = 3.1734, 20단 = × 1.05¹⁰ = 4.0502.
+    expect(tierScale(10)).toBeCloseTo(2.4864, 4)
+    expect(tierScale(11)).toBeCloseTo(2.6108, 4)
+    expect(tierScale(15)).toBeCloseTo(3.1734, 4)
+    expect(tierScale(20)).toBeCloseTo(4.0502, 4)
+  })
+
   test('A-talents: the owned effect keys are kept in state, and default to none', () => {
     const owned = createInitialState(MONSTERS, [], true, 1, undefined, null, ['brutal_swing_wide'])
     const none = createInitialState(MONSTERS, [])

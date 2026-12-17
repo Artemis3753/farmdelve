@@ -48,7 +48,7 @@ export async function enterDungeon(playerId: number, tier: number, foodId: numbe
 
     const { highest_tier_cleared: highest, open_tiers: openTiers } = player.rows[0];
 
-    // Capped at the top tier: best + 2 alone let 11 and 12 reach the INSERT and 500.
+    // Capped at the top tier: best + 2 alone lets tiers past the table reach the INSERT and 500.
     if (tier > openTiers) {
       throw serviceError(409, 'tier_too_high', { highestTierCleared: highest });
     }

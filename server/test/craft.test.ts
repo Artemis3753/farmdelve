@@ -125,6 +125,35 @@ describe('craftItem', () => {
     expect(await amountOf(sproutId)).toBe(sproutBefore + 2);
   });
 
+  it.each([
+    ['Prize Crest', 'Heirloom Crest'],
+    ['Heirloom Crest', 'Harvest Crest'],
+  ])('DT6: converts 1 %s into 2 %s, one way only', async (from, to) => {
+    const fromId = await stackTemplateIdOf(from);
+    const toId = await stackTemplateIdOf(to);
+    await pool.query(
+      `INSERT INTO player_stack (player_id, stack_template_id, amount) VALUES ($1, $2, 3)
+       ON CONFLICT (player_id, stack_template_id) DO UPDATE SET amount = 3`,
+      [playerId, fromId],
+    );
+    const toBefore = await amountOf(toId);
+    const recipes = await pool.query<{ recipe_id: number; ingredient: number; crafted: number }>(
+      `SELECT r.recipe_id, ri.stack_template_id AS ingredient, r.crafted_stack_template_id AS crafted
+         FROM recipe r
+         JOIN recipe_ingredient ri ON ri.recipe_id = r.recipe_id
+        WHERE ri.stack_template_id IN ($1, $2) AND r.crafted_stack_template_id IN ($1, $2)`,
+      [fromId, toId],
+    );
+    // 반대 방향 레시피가 있으면 두 줄이 나온다.
+    expect(recipes.rows).toHaveLength(1);
+    expect(recipes.rows[0]).toMatchObject({ ingredient: fromId, crafted: toId });
+
+    await craftItem(playerId, recipes.rows[0].recipe_id);
+
+    expect(await amountOf(fromId)).toBe(2);
+    expect(await amountOf(toId)).toBe(toBefore + 2);
+  });
+
   // 조합 음식(2026-12-15). 재료가 둘인 레시피. 새 플레이어의 가방에 이미 있을 수 있어 upsert로 개수를 맞춘다.
   async function setAmount(stackTemplateId: number, amount: number) {
     await pool.query(

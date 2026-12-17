@@ -29,9 +29,10 @@ const PLAYER = {
 }
 
 describe('gear stats (Q)', () => {
-  test('GS1: +0 keeps the base, +10 doubles it, and 28 at +7 (47.6) rounds to 48', () => {
+  test('GS1: +0 keeps the base, +10 doubles it, +20 triples it, and 28 at +7 (47.6) rounds to 48', () => {
     expect(upgradedStat(500, 0)).toBe(500)
     expect(upgradedStat(10, 10)).toBe(20)
+    expect(upgradedStat(10, 20)).toBe(30)
     expect(upgradedStat(28, 7)).toBe(48)
   })
 

@@ -4,7 +4,7 @@
 //
 // Rules:
 //   - One board: a higher tier ranks above, and within a tier the faster run
-//     does. One board per tier would leave ten nearly empty with few players.
+//     does. One board per tier would leave twenty nearly empty with few players.
 //   - Only runs cleared in time, the same line as highest_tier_cleared in
 //     dungeon.ts: what is not progress does not rank.
 //   - One row per player, their fastest run at their highest tier. Listing every

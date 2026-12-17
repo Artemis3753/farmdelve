@@ -7,7 +7,7 @@
 -- 에러가 나는 것이 아니라 조용히 다른 물건을 가리키게 된다.
 
 
--- 1. 쌓이는 물건 15종. stack_template_id는 GENERATED ALWAYS라 목록에서 뺀다.
+-- 1. 쌓이는 물건 20종. stack_template_id는 GENERATED ALWAYS라 목록에서 뺀다.
 --
 --    여기 있던 icon 열은 지웠다. 이름이 곧 아이콘 키라서 Icon.jsx의 표가 이
 --    name으로 그림을 찾는다 — 그래서 이 목록의 이름을 고치면 화면에서 아이콘이
@@ -34,7 +34,11 @@ VALUES
   ('Bread',             99),
   ('Potato Pie',        99),
   ('Chili Toast',       99),
-  ('Spicy Mash',        99);
+  ('Spicy Mash',        99),
+
+  -- 11단 이상의 문장(2026-12-16). 운영 DB에는 뒤에 붙으므로 여기서도 맨 끝에 둔다.
+  ('Heirloom Crest',    99),
+  ('Prize Crest',       99);
 
 
 -- 2. 시작 장비 5종의 정의. 2026-12-03 장비를 전투에 이으면서 체력·방어력을 정했다.
@@ -68,14 +72,14 @@ VALUES
   ('Muck Boots',    'feet',   'common',  0, 500, 28, 10);
 
 
--- 3. 강화 비용표 10행. 한 행이 "n-1에서 n으로 올리는 비용"이라 1부터 시작한다.
+-- 3. 강화 비용표 20행. 한 행이 "n-1에서 n으로 올리는 비용"이라 1부터 시작한다.
 --
 --    맨 아래 FROM (VALUES ...) AS v(...) 가 이름 없는 임시 표를 만들고,
 --    SELECT가 그 표를 한 행씩 읽어 INSERT한다. 이렇게 하면 서브쿼리를 열 번이
 --    아니라 두 번만 쓴다.
 --
 --    두 서브쿼리의 모양이 다른 이유: crest는 단계마다 달라지므로 임시 표의
---    컬럼(v.crest_name)을 읽고, 정제 재료는 열 단계가 전부 같아서 이름을
+--    컬럼(v.crest_name)을 읽고, 정제 재료는 모든 단계가 같아서 이름을
 --    직접 적었다.
 INSERT INTO upgrade (
   upgrade_level, success_rate,
@@ -101,7 +105,18 @@ FROM (VALUES
   ( 7,  70, 'Sprout Crest',  3, 40),
   ( 8,  70, 'Sprout Crest',  4, 40),
   ( 9,  40, 'Harvest Crest', 1, 80),
-  (10,  40, 'Harvest Crest', 2, 80)
+  (10,  40, 'Harvest Crest', 2, 80),
+  -- +11부터(2026-12-16). 다섯 단계마다 새 문장이고, 그 문장은 같은 구간의 단에서만 나온다.
+  (11,  50, 'Heirloom Crest', 1, 120),
+  (12,  50, 'Heirloom Crest', 1, 120),
+  (13,  50, 'Heirloom Crest', 2, 120),
+  (14,  50, 'Heirloom Crest', 2, 120),
+  (15,  50, 'Heirloom Crest', 3, 120),
+  (16,  40, 'Prize Crest',    1, 160),
+  (17,  40, 'Prize Crest',    1, 160),
+  (18,  40, 'Prize Crest',    2, 160),
+  (19,  40, 'Prize Crest',    2, 160),
+  (20,  40, 'Prize Crest',    3, 160)
 ) AS v(level, rate, crest_name, crest_amount, gold);
 
 
@@ -169,7 +184,9 @@ SELECT
   2
 FROM (VALUES
   ('Sprout Crest'),
-  ('Seed Crest')
+  ('Seed Crest'),
+  ('Heirloom Crest'),
+  ('Harvest Crest')
 ) AS v(to_name);
 
 -- 5-3. 조합 음식 셋(2026-12-15, 플레이테스트 1). 재료 둘이 각 3개이고 능력치 둘을 올린다. 각 수치(7·7·4)는 단일
@@ -197,6 +214,8 @@ FROM (VALUES
   ('Bread',            'Wheat',         3),
   ('Sprout Crest',     'Harvest Crest', 1),
   ('Seed Crest',       'Sprout Crest',  1),
+  ('Heirloom Crest',   'Prize Crest',   1),
+  ('Harvest Crest',    'Heirloom Crest', 1),
   ('Potato Pie',       'Potato',        3),
   ('Potato Pie',       'Wheat',         3),
   ('Chili Toast',      'Chili Pepper',  3),
@@ -235,7 +254,7 @@ INSERT INTO dungeon_template (name)
 VALUES ('The Fallow Deep');
 
 
--- 7. 티어 10단의 제한 시간과 클리어 보상. 백로그 §1 Dungeon loop and rewards가 밴드로
+-- 7. 티어 20단의 제한 시간과 클리어 보상. 백로그 §1 Dungeon loop and rewards가 밴드로
 --     정해놨다 — 1~4는 5분, 5~8은 6분, 9~10은 7분.
 --
 --     2026-12-03에 10·15분에서 6·7분으로 줄였다(J). 10단 모두 같은 복도라서, 몬스터가
@@ -265,10 +284,16 @@ VALUES ('The Fallow Deep');
 --     식이지만 표에 넣는 이유: 보상은 서버가 주고 서버는 이 표를 읽는다. 배율처럼 클라이언트가 곱하는 값이 아니다.
 --     운영 DB는 update-balance-2026-12.sql을 한 번 돌려야 한다.
 --
+--     11~20단(2026-12-16)은 배율이 단당 5%이고 골드도 같은 식이다. 문장은 11~15 Heirloom, 16~20 Prize,
+--     제한 시간은 7분 그대로다. 운영 DB는 update-tiers20-2026-12.sql을 한 번 돌려야 한다.
+--
 --     문장 번호는 이름으로 찾는다. 3번 블록(강화 비용표)이 문장을 찾는 방식과 같다.
 INSERT INTO dungeon_tier_template
   (tier, time_limit, reward_gold, reward_crest_stack_template_id, reward_crest_amount)
-SELECT v.tier, v.time_limit, round(100 * power(1.08, least(v.tier, 4) - 1) * power(1.12, greatest(v.tier - 4, 0)))::int,
+SELECT v.tier, v.time_limit,
+       round(100 * power(1.08, least(v.tier, 4) - 1)
+                 * power(1.12, greatest(least(v.tier, 10) - 4, 0))
+                 * power(1.05, greatest(v.tier - 10, 0)))::int,
        (SELECT stack_template_id FROM stack_template WHERE name = v.crest_name),
        5
 FROM (VALUES
@@ -276,7 +301,13 @@ FROM (VALUES
   ( 3, INTERVAL '5 minutes', 'Seed Crest'), ( 4, INTERVAL '5 minutes', 'Seed Crest'),
   ( 5, INTERVAL '6 minutes', 'Sprout Crest'), ( 6, INTERVAL '6 minutes', 'Sprout Crest'),
   ( 7, INTERVAL '6 minutes', 'Sprout Crest'), ( 8, INTERVAL '6 minutes', 'Sprout Crest'),
-  ( 9, INTERVAL '7 minutes', 'Harvest Crest'), (10, INTERVAL '7 minutes', 'Harvest Crest')
+  ( 9, INTERVAL '7 minutes', 'Harvest Crest'), (10, INTERVAL '7 minutes', 'Harvest Crest'),
+  (11, INTERVAL '7 minutes', 'Heirloom Crest'), (12, INTERVAL '7 minutes', 'Heirloom Crest'),
+  (13, INTERVAL '7 minutes', 'Heirloom Crest'), (14, INTERVAL '7 minutes', 'Heirloom Crest'),
+  (15, INTERVAL '7 minutes', 'Heirloom Crest'),
+  (16, INTERVAL '7 minutes', 'Prize Crest'), (17, INTERVAL '7 minutes', 'Prize Crest'),
+  (18, INTERVAL '7 minutes', 'Prize Crest'), (19, INTERVAL '7 minutes', 'Prize Crest'),
+  (20, INTERVAL '7 minutes', 'Prize Crest')
 ) AS v(tier, time_limit, crest_name);
 
 
