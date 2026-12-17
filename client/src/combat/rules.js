@@ -46,10 +46,11 @@ const TAB_RANGE = 8;
 // by passing no seed (see createInitialState).
 const DEFAULT_STATS = { attackPower: 10, maxHp: 2000, armor: 0, crit: 0 };
 
-// Recovery with no aggroed monster alive: 1% of max health per second. Without any,
+// Recovery with no aggroed monster alive: 2% of max health per second. Without any,
 // solo damage only piled up. 20% filled during one walk between packs, and at 5%
-// pickups and Packed Lunch hardly mattered. Resting trades record against safety.
-const REST_HEAL_PER_SECOND = 0.01;
+// pickups and Packed Lunch hardly mattered. 1% was too slow in play: a Bursting
+// pack cost more than a whole walk could win back. Resting trades record against safety.
+const REST_HEAL_PER_SECOND = 0.02;
 
 // Floor pickups: waiting out the rest heal was the playtest complaint, so a kill
 // sometimes leaves health behind. 32 regular monsters give about 8 of them. The
@@ -482,7 +483,9 @@ export const BURSTING_DURATION = secondsToTicks(4);
 // The affixes a tier carries. They are fixed by tier band, not rotated weekly,
 // because rotating would make records at the same tier incomparable.
 export function affixesFor(tier) {
-  if (tier >= 9) return ['raging', 'bursting'];
+  // Bursting starts at 12, the second floor's second tier: at 9 the author found it
+  // too punishing. WoW also moved it later (keystone 7 to 14, Dragonflight season 2).
+  if (tier >= 12) return ['raging', 'bursting'];
   return tier >= 5 ? ['raging'] : [];
 }
 
