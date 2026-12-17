@@ -109,6 +109,8 @@ const KO = {
   Dungeon: '던전',
   Training: '훈련장',
   Talents: '특성',
+  'Floor 1': '1층',
+  'Floor 2': '2층',
   Leaderboard: '순위표',
   Controls: '조작법',
   // 특성 이름(talentRows.js의 TALENT_LABELS)과 특성 창 글자

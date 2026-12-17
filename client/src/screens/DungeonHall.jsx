@@ -9,9 +9,13 @@ import TalentPanel from '../components/TalentPanel.jsx'
 import SignFace from '../components/SignFace.jsx'
 import { WALL_HEIGHT } from '../barn.js'
 import { hasSeenControls, markControlsSeen } from '../controls.js'
+import { tierGrade } from '../grades.js'
 import {
+  doorsOnFloor,
+  floorOfTier,
   isHallExit,
   nearTalentStand,
+  onStairs,
   onTrainingLadder,
   spotInFront,
   stepInHall,
@@ -19,8 +23,9 @@ import {
   HALL_HEIGHT,
   HALL_START,
   HALL_WIDTH,
+  STAIRS,
+  STAIRS_ARRIVAL,
   TALENT_STAND,
-  TIER_DOORS,
   TRAINING_LADDER,
   TRAINING_RETURN,
 } from '../hall.js'
@@ -53,14 +58,18 @@ function DungeonHall({ templates, profile, onPlayerChange, openTiers, attackPowe
   const timerRef = useRef(null)
   useEffect(() => () => clearTimeout(timerRef.current), [])
 
+  // 지금 있는 층. 런을 마치고 돌아오면 방금 들어갔던 문의 층에 서고, 홈이나 연습장에서 오면 1층이다. 그 뒤로는
+  // 계단으로만 바뀐다. 서버에는 알리지 않는다 — 층은 보는 위치일 뿐 저장할 값이 아니다.
+  const [floor, setFloor] = useState(() => (fromTraining || fromTier === null ? 1 : floorOfTier(fromTier)))
+
   const { player, walking, resume, puffs, clearPuff } = useWalk({
     start: () => {
       if (fromTraining) return TRAINING_RETURN
       return fromTier === null ? HALL_START : spotInFront(fromTier)
     },
-    step: (from, direction) => stepInHall(from, direction, openTiers),
+    step: (from, direction) => stepInHall(from, direction, openTiers, floor),
     onStep: ({ x, y }) => {
-      const tier = tierDoorAt(x, y)
+      const tier = tierDoorAt(x, y, floor)
       const leaving = isHallExit(x, y)
       if (tier === null && !leaving) return false
       // 문까지 걸어 들어가는 모습이 보이도록 한 걸음을 기다린다.
@@ -81,7 +90,7 @@ function DungeonHall({ templates, profile, onPlayerChange, openTiers, attackPowe
 
   // 특성 창이 열려 있는가. 홈 기념비의 순위판처럼 받침대 옆에서 E로 열고 닫는다.
   const [talentsOpen, setTalentsOpen] = useState(false)
-  const atStand = nearTalentStand(player.x, player.y)
+  const atStand = nearTalentStand(player.x, player.y, floor)
   useEffect(() => {
     function handleKeyDown(event) {
       if (event.metaKey || event.ctrlKey || event.altKey) return
@@ -92,7 +101,7 @@ function DungeonHall({ templates, profile, onPlayerChange, openTiers, attackPowe
   }, [atStand])
 
   // 사다리 위에서 E를 누르면 확인 창 없이 바로 내려간다. 런도 비용도 없다.
-  const onLadder = onTrainingLadder(player.x, player.y)
+  const onLadder = onTrainingLadder(player.x, player.y, floor)
   const onTrainRef = useRef(onTrain)
   useEffect(() => {
     onTrainRef.current = onTrain
@@ -106,6 +115,21 @@ function DungeonHall({ templates, profile, onPlayerChange, openTiers, attackPowe
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [onLadder])
+
+  // 사다리(층 이동 지점) 위에서 E를 누르면 층이 바뀌고, 옮겨 간 층의 같은 칸에 선다. 두 층에서 같은 칸이라 서 있는 칸은
+  // 그대로고 층만 바뀐다. setFloor에 함수를 넘겨서, 리스너가 처음 만들어졌을 때의 floor가 아니라 지금 값에서 뒤집는다.
+  const atStairs = onStairs(player.x, player.y)
+  useEffect(() => {
+    if (!atStairs) return
+    function handleKeyDown(event) {
+      if (event.metaKey || event.ctrlKey || event.altKey) return
+      if (event.code !== 'KeyE' || event.repeat) return
+      setFloor((current) => (current === 1 ? 2 : 1))
+      resume(STAIRS_ARRIVAL)
+    }
+    window.addEventListener('keydown', handleKeyDown)
+    return () => window.removeEventListener('keydown', handleKeyDown)
+  }, [atStairs, resume])
 
   function handleCancel() {
     resume(spotInFront(askedTier))
@@ -130,7 +154,7 @@ function DungeonHall({ templates, profile, onPlayerChange, openTiers, attackPowe
         >
           <img
             className="hall-room"
-            src="/art/Hall.png"
+            src={floor === 1 ? '/art/Hall.png' : '/art/Hall2.png'}
             alt=""
             style={{
               left: -PICTURE.marginLeft * scale,
@@ -139,63 +163,88 @@ function DungeonHall({ templates, profile, onPlayerChange, openTiers, attackPowe
               height: PICTURE.height * scale,
             }}
           />
-          {/* 등불 좌표는 Hall.png 기준이라 방 그림과 같은 자리에 놓는다. 캐릭터보다 먼저 나와서 그 뒤에 깔린다. */}
+          {/* 등불 좌표는 Hall.png 기준이라 방 그림과 같은 자리에 놓는다. 캐릭터보다 먼저 나와서 그 뒤에 깔린다.
+              2층 그림(Hall2.png)은 같은 모양에 색만 돌린 것이라 좌표는 그대로고, 불꽃 시트만 hall2 폴더의 같은 이름 파일을 쓴다. */}
           <LoopEffects
             effects={HALL_EFFECTS}
-            folder="hall"
+            folder={floor === 1 ? 'hall' : 'hall2'}
             left={-PICTURE.marginLeft * scale}
             top={-PICTURE.marginTop * scale}
             scale={scale}
           />
-          {TIER_DOORS.map(({ tier, x, y }) => (
+          {doorsOnFloor(floor).map(({ tier, x, y }) => (
             <div
               key={tier}
               className={tier <= openTiers ? 'hall-door' : 'hall-door hall-door-locked'}
               style={{ left: x * tile, top: y * tile }}
             >
               {/* 문패 안쪽(7px)에 들어가는 크기. 12px의 배수에서만 픽셀이 또렷하다. */}
-              <span className="hall-door-number" style={{ fontSize: 12 * Math.max(2, Math.floor(scale / 2)) }}>
+              <span
+                className={`hall-door-number ${tierGrade(tier) ?? ''}`}
+                style={{ fontSize: 12 * Math.max(2, Math.floor(scale / 2)) }}
+              >
                 {tier}
               </span>
             </div>
           ))}
-          {/* 연습장 사다리. 바닥에 뚫린 구멍이라 몸보다 아래에 깔린다. 이름표는 받침대 이름표와 같은 모양·높이다. */}
+          {/* 연습장 사다리와 특성 받침대는 1층에만 있다(hall.js의 판정과 같다). */}
+          {floor === 1 && (
+            <>
+              {/* 연습장 사다리. 바닥에 뚫린 구멍이라 몸보다 아래에 깔린다. 이름표는 받침대 이름표와 같은 모양·높이다. */}
+              <div
+                className="hall-training-ladder"
+                style={{ left: TRAINING_LADDER.x * tile, top: TRAINING_LADDER.y * tile }}
+              />
+              <span
+                className={`sign hall-stand-label${onLadder ? ' sign-active' : ''}`}
+                style={{
+                  left: (TRAINING_LADDER.x + 0.5) * tile,
+                  top: (TRAINING_LADDER.y + 1) * tile + 6 * scale,
+                  fontSize: 12 * Math.max(2, Math.floor(scale / 2)),
+                }}
+              >
+                <SignFace icon="sword" showKey={onLadder}>{t('Training')}</SignFace>
+              </span>
+              {/* 받침대는 발을 칸 바닥에 맞추고 위로 솟는다(주인공과 같다). 앞줄에 있는 것이 앞에 보여야 하므로, 몸이
+                  받침대 뒤 칸(위)에 서면 받침대를 몸(.avatar, z-index 1) 위로 올린다. 그 밖에는 몸 아래에 깔린다 — 아래
+                  칸에 선 몸의 머리가 받침대 밑동에 걸친다. */}
+              <img
+                className="hall-stand"
+                src="/art/hall/Lectern.png"
+                alt=""
+                style={{
+                  left: TALENT_STAND.x * tile,
+                  top: (TALENT_STAND.y + 1) * tile,
+                  zIndex: player.y < TALENT_STAND.y ? 2 : 0,
+                }}
+              />
+              <span
+                className={`sign hall-stand-label${atStand && !talentsOpen ? ' sign-active' : ''}`}
+                style={{
+                  left: (TALENT_STAND.x + 0.5) * tile,
+                  top: (TALENT_STAND.y + 1) * tile + 6 * scale,
+                  fontSize: 12 * Math.max(2, Math.floor(scale / 2)),
+                }}
+              >
+                <SignFace icon="book" showKey={atStand && !talentsOpen}>{t('Talents')}</SignFace>
+              </span>
+            </>
+          )}
+          {/* 층 사다리. 두 층에서 같은 칸이고, 연습장 사다리처럼 바닥에 놓여 몸보다 아래에 깔린다. 이름표는 가는 곳을 적는다 —
+              1층에서는 'Floor 2', 2층에서는 'Floor 1'. */}
           <div
-            className="hall-training-ladder"
-            style={{ left: TRAINING_LADDER.x * tile, top: TRAINING_LADDER.y * tile }}
+            className={`hall-stairs ${floor === 1 ? 'hall-stairs-up' : 'hall-stairs-down'}`}
+            style={{ left: STAIRS.x * tile, top: STAIRS.y * tile }}
           />
           <span
-            className={`sign hall-stand-label${onLadder ? ' sign-active' : ''}`}
+            className={`sign hall-stand-label${atStairs ? ' sign-active' : ''}`}
             style={{
-              left: (TRAINING_LADDER.x + 0.5) * tile,
-              top: (TRAINING_LADDER.y + 1) * tile + 6 * scale,
+              left: (STAIRS.x + 0.5) * tile,
+              top: (STAIRS.y + 1) * tile + 6 * scale,
               fontSize: 12 * Math.max(2, Math.floor(scale / 2)),
             }}
           >
-            <SignFace icon="sword" showKey={onLadder}>{t('Training')}</SignFace>
-          </span>
-          {/* 받침대는 발을 칸 바닥에 맞추고 위로 솟는다(주인공과 같다). 앞줄에 있는 것이 앞에 보여야 하므로, 몸이
-              받침대 뒤 칸(위)에 서면 받침대를 몸(.avatar, z-index 1) 위로 올린다. 그 밖에는 몸 아래에 깔린다 — 아래
-              칸에 선 몸의 머리가 받침대 밑동에 걸친다. */}
-          <img
-            className="hall-stand"
-            src="/art/hall/Lectern.png"
-            alt=""
-            style={{
-              left: TALENT_STAND.x * tile,
-              top: (TALENT_STAND.y + 1) * tile,
-              zIndex: player.y < TALENT_STAND.y ? 2 : 0,
-            }}
-          />
-          <span
-            className={`sign hall-stand-label${atStand && !talentsOpen ? ' sign-active' : ''}`}
-            style={{
-              left: (TALENT_STAND.x + 0.5) * tile,
-              top: (TALENT_STAND.y + 1) * tile + 6 * scale,
-              fontSize: 12 * Math.max(2, Math.floor(scale / 2)),
-            }}
-          >
-            <SignFace icon="book" showKey={atStand && !talentsOpen}>{t('Talents')}</SignFace>
+            <SignFace icon="stairs" showKey={atStairs}>{floor === 1 ? t('Floor 2') : t('Floor 1')}</SignFace>
           </span>
           <FootDust puffs={puffs} onDone={clearPuff} scale={scale} />
           <Avatar player={player} walking={walking} scale={scale} />

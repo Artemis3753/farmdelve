@@ -468,8 +468,9 @@ The author chose to take the dungeon from ten tiers to twenty.
   crests 1, 1, 2, 2, 3 across a band, 50% and 120 gold for +11 to +15, 40% and
   160 gold for +16 to +20. On average all five slots from +10 to +20 take about
   113 Refined Ironroot (565 Ironroot).
-- **Still open:** the second tier room (doors 11–20), and the Sanguine affix
-  from tier 15 (the author's choice).
+- **Still open:** the Sanguine affix from tier 15 (the author's choice). The
+  second floor of the tier room (doors 11–20) is built, see *The second floor*
+  below.
 - A running database needs `server/db/update-tiers20-2026-12.sql` once, right
   before the deploy.
 
@@ -2151,6 +2152,32 @@ Stepping on the dungeon's door used to open the run at once, so the clock was al
   one talent, so there is no wrong pick, and a bought talent stays. The screen's block is only
   a hint; the server checks again. The names (Wide Swing, Wide Spin, Slam Refund, Rift Fury, Sure
   Crit) are the assistant's first draft for the author to change.
+
+### The second floor (2026-12-17)
+
+- **One room, two floors.** Floor 1 holds doors 1–10 and floor 2 doors 11–20, on the same ten tiles,
+  so a door's column does not change and `hall.js` only needs the floor to say which tier a tile
+  is. The home exit, the lectern and the training ladder exist on floor 1 only; floor 2's bottom
+  row is a wall.
+- **The stairs are a ladder tile in the floor, not an object.** A 16×32 stairs sprite was drawn
+  first and the author found it crude and badly placed, so it became a walkable tile at (4, 3), the
+  same pattern as the training ladder: stand on it and press E. You arrive on the same tile facing
+  down, as when coming back from the training room. After a run you return to the floor of the tier
+  you were in (`floorOfTier`).
+- **Floor 2 is a recolour of floor 1 (`Hall2.png`).** The warm colours (brick, wood, lantern
+  light) are rotated 225° on the colour wheel to navy; the dark background and the green moss are
+  left alone, and the home exit is painted over. Rotating by a relative amount rather than painting
+  an absolute colour keeps the gold and red band differences of the lanterns. The script is
+  `mockups/gfx/hall2/make.py` (not in git), so a change to `Hall.png` means running it again.
+- **The plates use the crest colours.** Door numbers 11–15 take the Heirloom colour and 16–20 the
+  Prize colour, the same bands as the crests that drop there.
+- **Known and left as is:** the doors on floor 2 are the same brown wood as floor 1, which the
+  author looked at and kept. The light beam on the floor stays, so it reads as light from a
+  skylight rather than an exit. The green moss and slime are still gathered near the right-hand
+  doors; placing them by difficulty is not designed yet.
+- **Checked:** `hall.test.js` (FL1–FL8, GT1 in `grades.test.js`), and by hand in headless Chrome:
+  floor 1 → floor 2 by E, starting tier 11, Esc menu → Tiers back to floor 2, returning to floor 1,
+  no console errors.
 
 ### Training room (2026-12-05)
 
