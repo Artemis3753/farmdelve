@@ -46,15 +46,23 @@ for Korean on-screen text; the signs on the buildings stay in English.
 <table>
   <tr>
     <td align="center"><img src="docs/images/village.png" alt="The village, with the greenhouse, smithy, shelter and dungeon door" width="480"><br><sub>Village</sub></td>
-    <td align="center"><img src="docs/images/greenhouse.png" alt="The greenhouse with every plot ripe" width="480"><br><sub>Greenhouse</sub></td>
+    <td align="center"><img src="docs/images/greenhouse.png" alt="The greenhouse with every plot ripe and the seed odds" width="480"><br><sub>Greenhouse</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/images/dungeon.png" alt="A tier 5 dungeon fight with the damage meter and the last five skills used" width="480"><br><sub>Dungeon, tier 5</sub></td>
-    <td align="center"><img src="docs/images/smithy.png" alt="The smithy upgrade window" width="480"><br><sub>Smithy</sub></td>
+    <td align="center"><img src="docs/images/smithy.png" alt="The smithy upgrade window with a gear tooltip" width="480"><br><sub>Smithy</sub></td>
+    <td align="center"><img src="docs/images/craft.png" alt="The craft window, refining ironroot and converting the five crest tiers" width="480"><br><sub>Craft</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/images/craft.png" alt="The craft window, refining ironroot and converting crests" width="480"><br><sub>Craft</sub></td>
-    <td align="center"><img src="docs/images/cook.png" alt="The cooking window, turning crops into food with stat bonuses" width="480"><br><sub>Cook</sub></td>
+    <td align="center"><img src="docs/images/shelter.png" alt="The shelter, with equipped gear, combat stats, materials and the bag" width="480"><br><sub>Shelter</sub></td>
+    <td align="center"><img src="docs/images/cook.png" alt="The cooking window, turning crops into single and combo dishes with stat bonuses" width="480"><br><sub>Cook</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/hall-floor1.png" alt="Floor 1 of the dungeon hall, with the doors for tiers 1 to 10, the talent stand and the training ladder" width="480"><br><sub>Dungeon hall, floor 1</sub></td>
+    <td align="center"><img src="docs/images/hall-floor2.png" alt="Floor 2 of the dungeon hall, with the doors for tiers 11 to 20, the first two open" width="480"><br><sub>Dungeon hall, floor 2</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/images/talents.png" alt="The talent window, with two talents owned and three for sale" width="480"><br><sub>Talents</sub></td>
+    <td align="center"><img src="docs/images/dungeon.png" alt="A tier 11 dungeon fight with the damage meter and the last five skills used" width="480"><br><sub>Dungeon, tier 11</sub></td>
   </tr>
 </table>
 
