@@ -162,6 +162,27 @@
 
 .talent-tier { display: contents; }
 
+/* 아이콘이 왼쪽에서 두 줄(스킬·조건, 전 → 후)을 차지한다. */
+.talent-effect {
+  display: grid;
+  grid-template-columns: max-content max-content;
+  column-gap: 12px;
+  align-items: center;
+  text-align: left;
+}
+
+.talent-effect img {
+  grid-row: span 2;
+  width: 48px;
+  height: 48px;
+  image-rendering: pixelated;
+}
+
+.talent-effect-skill {
+  font-size: 18px;
+  color: #bfb0bf;
+}
+
 .talent-gold {
   margin: 0;
   font-size: 24px;
