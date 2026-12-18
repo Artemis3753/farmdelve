@@ -720,7 +720,7 @@ function DungeonRun({ templates, run, tier, stats, talents, foodId, heldStacks, 
     <div className="dungeon">
       <div className="dungeon-stage" style={{ '--scale': scale, width: stageWidth, height: stageHeight }}>
         {/* 헛간의 벽과 바닥, 그 위의 어둠과 등불. 칸과 몸은 이 둘보다 위라 어두워지지 않는다. */}
-        <BarnLayer barnRef={barnRef} scale={scale} top={mapTop} />
+        <BarnLayer barnRef={barnRef} scale={scale} top={mapTop} tier={tier?.tier} />
         <LightLayer
           motionsRef={motionsRef}
           slowFromRef={slowFromRef}
