@@ -289,7 +289,7 @@ screen can watch, the same way it watches `defeated`.
 
 ## Out-of-combat regen rules (decided 2026-11-27)
 
-The rate became 1% per second on 2026-12-16 (2 a tick at 2000 health).
+The rate became 1% per second on 2026-12-16, and 2% on 2026-12-17 (4 a tick at 2000 health).
 
 The backlog set out-of-combat regeneration on 2026-09-30 at 20% per second, and it was
 never built. The first hand-played 22-monster run showed why it is needed: with no
@@ -509,7 +509,7 @@ the bleed ticks (their comments say how many).
 
 | ID | Behavior | Why it is needed | What it does not catch |
 |----|----------|------------------|------------------------|
-| K1 | With only sleeping monsters, health rises by 2 a tick (20 a second) | That regen happens, at the right amount, and that sleeping packs do not block it | Whether 1% feels right in a real run |
+| K1 | With only sleeping monsters, health rises by 4 a tick (40 a second) | That regen happens, at the right amount, and that sleeping packs do not block it | Whether 2% feels right in a real run |
 | K2 | While one aggroed monster is alive, health does not rise, even out of its reach | The out-of-combat test is aggro, not distance | — |
 | K3 | Health stops at the maximum | Regen never overfills | — |
 | K4 | On the tick a pack wakes up, health does not rise | Regen comes after aggro is pulled, not before | — |
@@ -696,7 +696,7 @@ the generator and the crit stat not reaching the state, which is why CR1 and GS4
 
 | # | Case | Why |
 |---|---|---|
-| RG1 | `affixesFor` gives `[]` at tier 4, `['raging']` at tiers 5 and 8, and `['raging', 'bursting']` at tiers 9 and 10 | The band edges. Until Bursting was built (2026-12-04) tiers 9–10 gave only Raging, so the start screen never named an affix that did nothing |
+| RG1 | `affixesFor` gives `[]` at tier 4, `['raging']` at tiers 5, 8 and 11, and `['raging', 'bursting']` at tier 12 | The band edges. Until Bursting was built (2026-12-04) tiers 9–10 gave only Raging, so the start screen never named an affix that did nothing |
 | RG2 | At tier 5 a Furious Thrust taking a monster from 350 to 300 of 1000 sets `enraged`, and its next swing deals 20 instead of 10; 351 → 301 does not | "30% or less", and the 2× |
 | RG3 | The same hit at tier 4 leaves `enraged` false and the swing at 10 | Tiers without the affix are untouched |
 | RG4 | At tier 5 a bleed tick taking a monster from 350 to 300 sets `enraged` | The second place health drops (`bleedStep`) enrages too |
@@ -751,7 +751,7 @@ Breakages added for this slice: 10, all caught after that change.
 
 | # | Case | Why |
 |---|---|---|
-| BU1 | `affixesFor` gives `['raging']` at tier 8 and `['raging', 'bursting']` at tiers 9 and 10 | The band edge |
+| BU1 | `affixesFor` gives `['raging']` at tier 11 and `['raging', 'bursting']` at tiers 12 and 20 | The band edge |
 | BU2 | With Bursting on, a pack monster killed at tick 0 leaves `bursting: { stacks: 1, endTick: 40, nextTickTick: 10 }` | A death adds a stack; first tick after 1 s, gone after 4 s |
 | BU3 | With tier 5's affixes the run starts with `bursting: null` and the same death leaves it `null` | Tiers without the affix are untouched |
 | BU4 | One second later the player takes 30 (1.5% of 2,000) as a `bursting` damage event, and still 30 with armor 1,000 | The percentage, the event shape, and that armor is ignored |
@@ -760,12 +760,12 @@ Breakages added for this slice: 10, all caught after that change.
 | BU7 | One stack ticks four times (30 each) over 60 ticks, and `bursting` is `null` from tick 40 | Exactly four ticks, then it ends |
 | BU8 | A monster the bleed kills at tick 1 leaves `{ stacks: 1, endTick: 41, nextTickTick: 11 }` | The second place monsters die (`bleedStep`) adds a stack too |
 | BU9 | At 20 health a tick of 30 leaves health at 0, `defeated` true and a player `death` event | Bursting can kill, and health does not go below 0 |
-| BU10 | Out of combat (the only monster left is far and calm), health is 1,880 at tick 40 and 1,890 at tick 41 | Resting does not heal while Bursting is on and starts the tick after it ends |
+| BU10 | Out of combat (the only monster left is far and calm), health is 1,880 at tick 40 and 1,884 at tick 41 | Resting does not heal while Bursting is on and starts the tick after it ends |
 | BU11 | Two monsters killed by one Brutal Swing record two `{ type: 'burst', source, target: 'player' }` events, one from each dead monster | The screen sends one orb from each body |
-| BU12 | No burst event at tier 8, or when the boss dies at tier 9 | No orb where no stack is added |
+| BU12 | No burst event at tier 11, or when the boss dies at tier 12 | No orb where no stack is added |
 
 The author approved BU1–BU9 and the rest rule behind BU10. RG1 changed with BU1: it expected only
-Raging at tiers 9–10. The tests use `swingWith` with `affixes` set to `['bursting']` alone, so Raging
+Raging below tier 12 (it was 9–10 until 2026-12-17). The tests use `swingWith` with `affixes` set to `['bursting']` alone, so Raging
 does not mix into the monster numbers, and keep one aggroed rat far away (30, 4): killing the last
 monster clears the run, which stops the fight, and with no aggroed monster resting would heal.
 

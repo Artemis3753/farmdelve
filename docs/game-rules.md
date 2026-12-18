@@ -40,7 +40,7 @@ best in-time clear.
   alone and the later ones need upgraded gear.
 - **Affixes.** Two affixes, named after retired World of Warcraft Mythic+ ones,
   come in by band. From tier 5 Raging makes a monster hit for double at low
-  health, and from tier 9 Bursting leaves a stacking damage-over-time on the
+  health, and from tier 12 Bursting leaves a stacking damage-over-time on the
   player each time a monster dies.
 - **A run.** A start is confirmed at the door, and after a three-second count
   behind a fence the server opens a run. A panel counts down the time limit

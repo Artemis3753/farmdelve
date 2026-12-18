@@ -1970,10 +1970,10 @@ describe('combatReducer — dungeon clear (seam J)', () => {
 
 
 // 전투 밖 회복. 규칙(2026-11-27 J 합의): 어그로 붙은 몬스터가 하나도 살아 있지 않으면 매 틱
-// 최대 체력의 0.1%가 찬다(초당 1%, 2026-12-16 J: 5%에서 너프). 최대 체력은 넘지 않는다.
+// 최대 체력의 0.2%가 찬다(초당 2%, 2026-12-17 J: 1%가 너무 더뎌 상향 — 1%는 12-16에 5%에서 너프한 값). 최대 체력은 넘지 않는다.
 // 한 틱 안에서는 어그로를 붙인 다음에 본다 — 새 팩에 들어선 그 틱에는 차지 않는다.
 //
-// 정답은 최대 체력 2000 × 1% ÷ 10틱 = 틱당 2에서 손으로 뽑았다.
+// 정답은 최대 체력 2000 × 2% ÷ 10틱 = 틱당 4에서 손으로 뽑았다.
 describe('combatReducer — out-of-combat regen (seam K)', () => {
   // 1번 팩 한 마리는 x 10 근처에서 자고 있고 플레이어는 (0, 4)에서 시작한다 — 5칸 밖이라 깨지 않는다.
   function restingAt(hp) {
@@ -1981,14 +1981,14 @@ describe('combatReducer — out-of-combat regen (seam K)', () => {
     return { ...base, playerHp: hp }
   }
 
-  test('K1: with only sleeping monsters, health rises by 2 a tick (20 a second)', () => {
+  test('K1: with only sleeping monsters, health rises by 4 a tick (40 a second)', () => {
     const state = restingAt(1000)
 
     const oneTick = runTicks(state, 1)
-    expect(oneTick.playerHp).toBe(1002)
+    expect(oneTick.playerHp).toBe(1004)
     expect(oneTick.monsters[0].aggro).toBe(false)
 
-    expect(runTicks(state, 10).playerHp).toBe(1020)
+    expect(runTicks(state, 10).playerHp).toBe(1040)
   })
 
   test('K2: while one aggroed monster is alive, health does not rise, even out of its reach', () => {
@@ -2028,7 +2028,7 @@ describe('combatReducer — out-of-combat regen (seam K)', () => {
     expect(killTick.cleared).toBe(false)
     expect(killTick.playerHp).toBe(1000)
 
-    expect(runTicks(killTick, 1).playerHp).toBe(1002)
+    expect(runTicks(killTick, 1).playerHp).toBe(1004)
   })
 })
 
@@ -2908,9 +2908,9 @@ const monsterSwings = (state) =>
   runTicks({ ...state, monsters: state.monsters.map((m) => ({ ...m, nextAttackTick: 0 })) }, 1)
 
 describe('Raging affix (S)', () => {
-  test('RG1: tiers 1–4 have no affix and tiers 5–10 have Raging', () => {
-    expect([4, 5, 8, 9, 10].map((tier) => affixesFor(tier))).toEqual(
-      [[], ['raging'], ['raging'], ['raging', 'bursting'], ['raging', 'bursting']],
+  test('RG1: tiers 1–4 have no affix and tiers 5–11 have Raging', () => {
+    expect([4, 5, 8, 11, 12].map((tier) => affixesFor(tier))).toEqual(
+      [[], ['raging'], ['raging'], ['raging'], ['raging', 'bursting']],
     )
   })
 
@@ -3012,8 +3012,8 @@ function burstHitsOver(state, n) {
 }
 
 describe('Bursting affix (U)', () => {
-  test('BU1: tiers 9–10 add Bursting to Raging, tier 8 does not', () => {
-    expect([8, 9, 10].map((tier) => affixesFor(tier))).toEqual(
+  test('BU1: tiers 12 and up add Bursting to Raging, tier 11 does not', () => {
+    expect([11, 12, 20].map((tier) => affixesFor(tier))).toEqual(
       [['raging'], ['raging', 'bursting'], ['raging', 'bursting']],
     )
   })
@@ -3080,7 +3080,7 @@ describe('Bursting affix (U)', () => {
 
   test('BU10: resting does not heal while Bursting is on, and starts again once it ends', () => {
     // 남은 쥐가 어그로 없이 멀리 있어 전투 밖이다. 틱 10·20·30·40에 30씩 빠지고, 만료된 다음 틱(41)부터 한 틱에
-    // 2000 × 1% ÷ 10 = 2씩 찬다.
+    // 2000 × 2% ÷ 10 = 4씩 찬다.
     const start = burstingWith([{ x: 6, y: 4, hp: 25 }])
     const calmRest = {
       ...start,
@@ -3088,7 +3088,7 @@ describe('Bursting affix (U)', () => {
     }
     const killed = castSwing(calmRest)
     expect(runTicks(killed, 40).playerHp).toBe(1880)
-    expect(runTicks(killed, 41).playerHp).toBe(1882)
+    expect(runTicks(killed, 41).playerHp).toBe(1884)
   })
 
   test('BU11: every stack records a burst event from the monster that died', () => {
@@ -3100,11 +3100,11 @@ describe('Bursting affix (U)', () => {
     expect(bursts).toEqual(dead.sort((a, b) => a - b).map((id) => ({ type: 'burst', source: id, target: 'player' })))
   })
 
-  test('BU12: no burst event at tier 8 or when the boss dies', () => {
+  test('BU12: no burst event at tier 11 or when the boss dies', () => {
     const bursts = (state) => eventsOf(state).filter((e) => e.type === 'burst')
-    expect(bursts(castSwing(burstingWith([{ x: 6, y: 4, hp: 25 }], { affixes: affixesFor(8) })))).toEqual([])
-    // 9단에서 보스를 세운 쥐의 사건은 한 틱 흘려 비운다. 보스 체력 40이라 Furious Thrust 40에 죽는다.
-    const boss = runTicks(bossAfterRat(9), 1)
+    expect(bursts(castSwing(burstingWith([{ x: 6, y: 4, hp: 25 }], { affixes: affixesFor(11) })))).toEqual([])
+    // 12단에서 보스를 세운 쥐의 사건은 한 틱 흘려 비운다. 보스 체력 40이라 Furious Thrust 40에 죽는다.
+    const boss = runTicks(bossAfterRat(12), 1)
     const killed = castFurious({ ...boss, monsters: boss.monsters.map((m) => ({ ...m, hp: 40 })) })
     expect(killed.cleared).toBe(true)
     expect(bursts(killed)).toEqual([])
@@ -3337,9 +3337,9 @@ describe('combatReducer — Packed Lunch (seam LU)', () => {
     const queued = useLunch(state)
     expect(queued.playerHp).toBe(1000)
 
-    // 휴식 회복(틱당 2)이 먼저 들어가고 그 위에 600이 얹힌다.
+    // 휴식 회복(틱당 4)이 먼저 들어가고 그 위에 600이 얹힌다.
     const after = runTicks(queued, 2)
-    expect(after.playerHp).toBe(1604)
+    expect(after.playerHp).toBe(1608)
     expect(after.rage).toBe(0)
   })
 
@@ -3445,7 +3445,7 @@ describe('combatReducer — floor pickups (seam PK)', () => {
   test('PK7: standing on its tile, it heals 10% of max health and is gone', () => {
     const after = runTicks(lying([{ x: 0, y: 4 }]), 1)
 
-    expect(after.playerHp).toBe(1202)
+    expect(after.playerHp).toBe(1204)
     expect(after.pickups).toEqual([])
     expect(eventsOf(after)).toEqual([
       { type: 'heal', source: 'player', target: 'player', ability: 'pickup', amount: 200, x: 0, y: 4 },
@@ -3455,7 +3455,7 @@ describe('combatReducer — floor pickups (seam PK)', () => {
   test('PK8: on a neighbouring tile, diagonals included, it stays', () => {
     const after = runTicks(lying([{ x: 1, y: 4 }, { x: 1, y: 3 }]), 1)
 
-    expect(after.playerHp).toBe(1002)
+    expect(after.playerHp).toBe(1004)
     expect(after.pickups).toHaveLength(2)
   })
 
@@ -3464,7 +3464,7 @@ describe('combatReducer — floor pickups (seam PK)', () => {
     expect(full.pickups).toHaveLength(1)
 
     const hurt = runTicks({ ...full, playerHp: 1500 }, 1)
-    expect(hurt.playerHp).toBe(1702)
+    expect(hurt.playerHp).toBe(1704)
     expect(hurt.pickups).toEqual([])
   })
 
@@ -3473,16 +3473,16 @@ describe('combatReducer — floor pickups (seam PK)', () => {
 
     expect(after.playerHp).toBe(2000)
     expect(after.pickups).toEqual([])
-    expect(after.events.at(-1).amount).toBe(98)
+    expect(after.events.at(-1).amount).toBe(96)
   })
 
   test('PK11: with several on the tile, one is eaten per tick', () => {
     const first = runTicks(lying([{ x: 0, y: 4 }, { x: 0, y: 4 }], { playerHp: 500 }), 1)
-    expect(first.playerHp).toBe(702)
+    expect(first.playerHp).toBe(704)
     expect(first.pickups).toHaveLength(1)
 
     const second = runTicks(first, 1)
-    expect(second.playerHp).toBe(904)
+    expect(second.playerHp).toBe(908)
     expect(second.pickups).toEqual([])
   })
 
@@ -3502,7 +3502,7 @@ describe('combatReducer — floor pickups (seam PK)', () => {
     const after = runTicks(combatReducer(stepped, { type: 'moveStop', direction: 'right' }), 1)
 
     expect(after.player).toMatchObject({ x: 1, y: 4 })
-    expect(after.playerHp).toBe(1202)
+    expect(after.playerHp).toBe(1204)
     expect(after.pickups).toEqual([])
   })
 

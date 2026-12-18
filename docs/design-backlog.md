@@ -481,8 +481,16 @@ Both are built (2026-12-04). Fixed per band of tiers, so tiers 1–4 have none:
 | Tier | Affixes |
 |---|---|
 | 1–4 | none |
-| 5–8 | Raging |
-| 9–20 | Raging, Bursting |
+| 5–11 | Raging |
+| 12–20 | Raging, Bursting |
+
+- **Bursting moved from tier 9 to 12 (2026-12-17, the author's choice).** In play it hurt too much at 9, and the author
+  judged it harder than the Sanguine affix planned for 15. WoW's own move, found by search: in Dragonflight
+  season 2 Blizzard raised the group that holds Bursting and Sanguine from keystone 7 to 14
+  ([Wowhead](https://www.wowhead.com/news/weekly-season-2-mythic-affixes-update-explosive-removed-volcanic-returns-332425)).
+  12 is the second tier of the second floor, so tiers 9–11 are Raging alone. Rejected: 15 or 16 (a
+  seven-tier stretch with one affix, or a jump of two affixes at once) and keeping 9 with only the
+  resting rate raised. Any record at tiers 9–11 from before this change was set with Bursting and is not comparable with new ones.
 
 - **Raging:** a monster below 30% health deals double damage. **Bursting:**
   each monster that dies puts a 4-second damage-over-time on the player,
@@ -557,7 +565,7 @@ Both are built (2026-12-04). Fixed per band of tiers, so tiers 1–4 have none:
     middle, the stack count in the corner and the same sweep as the buff.
     The first choice was above the health bar, but the band's height is
     fixed and an icon there would cover the map. The start screen shows
-    `Raging` and `Bursting` for tiers 9 and 10.
+    `Raging` and `Bursting` for the tiers that carry them (Bursting from 12 since 2026-12-17).
 - **Effects and sounds (2026-12-04).** The author picked each one from a
   mockup page of pixelfx drafts with the pack's sounds beside them. The
   effects are pixelfx's `exclamation`, `magic-missile` and `burning`,
@@ -578,7 +586,7 @@ Both are built (2026-12-04). Fixed per band of tiers, so tiers 1–4 have none:
     Swing that kills three sends three orbs and one `Explosion`.
 - **Why this pair:** they push in opposite directions. Raging asks for a
   fast finish once a pack is low; Bursting punishes killing a whole pack at
-  once. At tiers 9–10 the two collide, which is a decision the Scythe's
+  once. Where the two overlap (tier 12 and up) they collide, which is a decision the Scythe's
   area kit does not answer by itself. Raging is also the cheapest mechanic
   to build: one health check on a monster's hit. Bursting reuses the bleed
   tick code, pointed at the player.
@@ -1369,7 +1377,7 @@ costs 420, under half of 1000.
 | Potion | 600 (60%), 180 s cooldown |
 | Ground pickup | 150 (15%), 60 s cooldown — 2.5 per second against the potion's 3.3 |
 | Whirling Slash completion | 20 |
-| **Out of combat** | **5% per second** — 20 seconds from empty to full (was 20%, see below; 1% since 2026-12-16) |
+| **Out of combat** | **5% per second** — 20 seconds from empty to full (was 20%, see below; 1% since 2026-12-16; 2% since 2026-12-17) |
 
 - **Out-of-combat regeneration is a new rule** (2026-09-30). Nothing
   before it said whether health comes back between packs, and without it
@@ -2876,7 +2884,7 @@ Playtest feedback: standing still to refill health was dull.
 - **The cost is the damage that Rage would have dealt**, as with WoW's Death Strike and Impending
   Victory. Rage is kept between packs, so a saved bar can be eaten after a fight.
 - **Rest healing stays at 5% per second.** It is the way back when there is no Rage. (1% since
-  2026-12-16.)
+  2026-12-16, 2% since 2026-12-17.)
 - **Healing past max health is lost** and the points are still spent: one rule is easier to read
   than a partial spend.
 - Rejected: healing from kills (an orb to step on, a chance, or a fixed share) and healing on a
@@ -2960,6 +2968,10 @@ interrupt (the author's decisions; the numbers are first values, not balanced by
   one does. The author picked this over a damage barrage, a shield and a root.
 - **Resting heals 1% per second, down from 5%** (the author's decision): pickups and Packed Lunch
   carry a run now. Potions were considered and left unbuilt, with two heals already there.
+- **Resting heals 2% per second, up from 1% (2026-12-17, the author's decision).** Playtest: 1% was too slow,
+  and a Bursting pack hurt more than a walk between packs could win back. 2% fills health in 50 s; a pickup
+  is worth 5 s of rest and Packed Lunch at five points 15 s. Bursting still stops resting while it is on.
+  3% and the old 5% were offered and passed over: they make waiting the easy answer again.
 
 ---
 
