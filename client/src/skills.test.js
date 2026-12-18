@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { bleedRatio, talentEffectText, tooltipLines } from './skills.js'
+import { bleedRatio, talentEffect, tooltipLines } from './skills.js'
 import { TICKS_PER_SECOND } from './combat/rules.js'
 
 // 출혈 줄의 길이는 5c 출혈(14초)을 꽉 찬 줄로 잡는다.
@@ -61,17 +61,22 @@ describe('tooltipLines', () => {
   })
 })
 
-describe('talentEffectText', () => {
-  it('TE1: each talent shows the same short number its tooltip cell shows', () => {
-    expect(talentEffectText('brutal_swing_wide')).toBe('3×3')
-    expect(talentEffectText('whirling_slash_wide')).toBe('5×5')
-    expect(talentEffectText('overhead_slam_refund')).toBe('Refund 2')
-    expect(talentEffectText('tilling_double_rage')).toBe('In rift +1')
-    expect(talentEffectText('spender_always_crit')).toBe('Crit')
+describe('talentEffect', () => {
+  it('TE1: each talent names the skill it changes, when it applies, and the number before and after', () => {
+    const rows = [
+      ['brutal_swing_wide', 'brutalSwing', null, 'Range 3×2 → 3×3'],
+      ['whirling_slash_wide', 'whirlingSlash', null, 'Range 3×3 → 5×5'],
+      ['overhead_slam_refund', 'overheadSlam', 'At 5 Rage', 'Rage refund 0 → 2'],
+      ['tilling_double_rage', 'brutalSwing', 'In Tilling rift', 'Rage / target 0.5 → 1'],
+      ['spender_always_crit', 'overheadSlam', 'At 5 Rage', 'Crit 100%'],
+    ]
+    for (const [effectKey, skill, condition, change] of rows) {
+      expect(talentEffect(effectKey)).toEqual({ skill, condition, change })
+    }
   })
 
-  it('TE2: an unknown effect key gives an empty text, so a talent added to the table before the screen knows it still lists', () => {
-    expect(talentEffectText('not_a_talent')).toBe('')
+  it('TE2: an unknown effect key gives null, so a talent added to the table before the screen knows it still lists', () => {
+    expect(talentEffect('not_a_talent')).toBeNull()
   })
 })
 

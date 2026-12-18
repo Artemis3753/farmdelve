@@ -71,27 +71,36 @@ const seconds = (ticks) => t('{n}s', { n: ticks / TICKS_PER_SECOND })
 const points = (rage) => `${rage / RAGE_PER_POINT}`
 const percent = (multiplier) => `${Math.round((multiplier - 1) * 100)}%`
 
-// 특성 창의 효과 칸 글자(2026-12-16). 툴팁이 같은 특성에서 보여 주는 칸과 같은 숫자를 규칙서에서 읽어 와서,
-// 두 곳의 표기가 어긋나지 않는다. 아는 특성이 아니면 빈 글자라서, 표에 먼저 들어온 특성도 줄은 선다.
-export function talentEffectText(effectKey) {
-  const own = [effectKey]
+// 특성 창의 효과 칸(2026-12-18). 결과 숫자만으로는 어느 스킬이 바뀌는지 안 읽혀서 바뀌는 스킬·조건·전→후를 돌려준다.
+// 전은 특성 없이, 후는 그 특성 하나만 넣고 규칙서에서 읽어서 규칙이 바뀌어도 어긋나지 않는다. 아는 특성이 아니면 null이라,
+// 표에 먼저 들어온 특성도 줄은 선다.
+export function talentEffect(effectKey) {
+  const before = skillNumbers(0)
+  const after = skillNumbers(0, [effectKey])
+  const atMaxRage = t('At {n} Rage', { n: before.overheadSlam.maxPoints })
   switch (effectKey) {
     case 'brutal_swing_wide': {
-      const n = skillNumbers(0, own).brutalSwing
-      return `${n.width}×${n.depth}`
+      const area = (n) => `${n.width}×${n.depth}`
+      const change = t('Range {from} → {to}', { from: area(before.brutalSwing), to: area(after.brutalSwing) })
+      return { skill: 'brutalSwing', condition: null, change }
     }
     case 'whirling_slash_wide': {
-      const n = skillNumbers(0, own).whirlingSlash
-      return `${n.size}×${n.size}`
+      const area = (n) => `${n.size}×${n.size}`
+      const change = t('Range {from} → {to}', { from: area(before.whirlingSlash), to: area(after.whirlingSlash) })
+      return { skill: 'whirlingSlash', condition: null, change }
     }
-    case 'overhead_slam_refund':
-      return t('Refund {n}', { n: points(skillNumbers(0, own).overheadSlam.refund) })
-    case 'tilling_double_rage':
-      return t('In rift +{n}', { n: points(skillNumbers(0, own).brutalSwing.riftRageGain) })
+    case 'overhead_slam_refund': {
+      const change = t('Rage refund {from} → {to}', { from: points(before.overheadSlam.refund), to: points(after.overheadSlam.refund) })
+      return { skill: 'overheadSlam', condition: atMaxRage, change }
+    }
+    case 'tilling_double_rage': {
+      const change = t('Rage / target {from} → {to}', { from: points(before.brutalSwing.rageGain), to: points(after.brutalSwing.riftRageGain) })
+      return { skill: 'brutalSwing', condition: t('In Tilling rift'), change }
+    }
     case 'spender_always_crit':
-      return t('Crit')
+      return { skill: 'overheadSlam', condition: atMaxRage, change: t('Crit {n}', { n: '100%' }) }
     default:
-      return ''
+      return null
   }
 }
 

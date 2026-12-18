@@ -74,6 +74,13 @@ const KO = {
   'Range': '범위',
   'Refund {n}': '환불 {n}',
   'In rift +{n}': '균열 안 +{n}',
+  // 특성 창의 효과 칸
+  'At {n} Rage': '분노 {n} 사용 시',
+  'In Tilling rift': '밭갈이 균열 안',
+  'Range {from} → {to}': '범위 {from} → {to}',
+  'Rage refund {from} → {to}': '분노 환불 {from} → {to}',
+  'Rage / target {from} → {to}': '대상당 분노 {from} → {to}',
+  'Crit {n}': '치명타 {n}',
   '{time} / Rage': '{time} / 분노',
   'Bleed {n} +{per} / Rage': '출혈 {n} +{per} / 분노',
   '{time} tick': '{time}마다',

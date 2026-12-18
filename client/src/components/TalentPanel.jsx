@@ -1,8 +1,25 @@
 import { useEffect, useState } from 'react'
 import { playSound } from '../audio.js'
 import { t } from '../i18n.js'
-import { talentEffectText } from '../skills.js'
+import { SKILL_ICONS, SKILL_LABELS, talentEffect } from '../skills.js'
 import { TALENT_LABELS, talentRows } from '../talentRows.js'
+
+// 특성이 무엇을 바꾸는지 적는 칸. 위는 스킬 이름과 조건, 아래는 전 → 후다. 모르는 특성이면 빈 칸이라 열이 밀리지 않는다.
+function TalentEffect({ effectKey }) {
+  const effect = talentEffect(effectKey)
+  if (!effect) return <span />
+
+  return (
+    <span className="talent-effect">
+      <img src={`/art/${SKILL_ICONS[effect.skill]}.png`} alt="" />
+      <span className="talent-effect-skill">
+        {t(SKILL_LABELS[effect.skill])}
+        {effect.condition && ` — ${effect.condition}`}
+      </span>
+      <span>{effect.change}</span>
+    </span>
+  )
+}
 
 // 특성 창. 단마다 특성 하나를 골드로 산다(한 번 사면 영구, 되돌리기 없음). 단마다 하나뿐이라 잘못 고를 일이 없어서
 // 확인 창 없이 버튼 한 번으로 산다(2026-12-16 J 결정). 가격·단 조건은 서버가 다시 검사하므로 화면의 막힘은 안내일 뿐이다.
@@ -58,7 +75,7 @@ function TalentPanel({ templates, profile, onPlayerChange, onClose }) {
           <li key={row.talentTemplateId} className="talent-tier">
             <span>{t('Tier {n}', { n: row.tier })}</span>
             <span className={row.state === 'owned' ? 'talent-owned' : undefined}>{t(TALENT_LABELS[row.effectKey] ?? row.effectKey)}</span>
-            <span>{talentEffectText(row.effectKey)}</span>
+            <TalentEffect effectKey={row.effectKey} />
             {/* 가격 칸: 샀으면 보유 표시, 단을 못 깼으면 조건, 아니면 가격(모자라면 빨강). */}
             {row.state === 'owned' && <span className="talent-owned">{t('Owned')}</span>}
             {row.state === 'locked' && <span className="talent-locked">{t('Clear tier {n}', { n: row.requiredTierCleared })}</span>}
