@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   doorsOnFloor,
   floorOfTier,
+  dungeonMusic,
   isHallExit,
   nearTalentStand,
   onStairs,
@@ -134,6 +135,10 @@ describe('dungeon hall', () => {
 
 // 2층(11~20단 문)은 2026-12-17 J 결정. 문은 1층과 같은 칸에 있고, 계단으로 오르내리며, 홈 출구·책받침대·사다리는 1층에만 있다.
 describe('dungeon hall, second floor', () => {
+  it('FL0: dungeonMusic changes at tier 11', () => {
+    expect([1, 10, 11, 20].map(dungeonMusic)).toEqual(['dungeon', 'dungeon', 'deepDungeon', 'deepDungeon'])
+  })
+
   it('FL1: floorOfTier puts tiers 1 and 10 on floor 1 and tiers 11 and 20 on floor 2', () => {
     expect(floorOfTier(1)).toBe(1)
     expect(floorOfTier(10)).toBe(1)

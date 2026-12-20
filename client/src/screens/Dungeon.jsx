@@ -28,6 +28,7 @@ import { useHitStops } from '../useHitStops.js'
 import { useMotions } from '../useMotions.js'
 import { useScale } from '../useScale.js'
 import { useShake } from '../useShake.js'
+import { dungeonMusic } from '../hall.js'
 import './hall.css'
 import {
   createInitialState,
@@ -410,8 +411,8 @@ function DungeonRun({ templates, run, tier, stats, talents, foodId, heldStacks, 
   // 연습장은 App이 고른 곡(단수 방과 같은 곡)을 그대로 둔다.
   useEffect(() => {
     if (training) return
-    playMusic(state.cleared || state.defeated ? null : 'dungeon')
-  }, [state.cleared, state.defeated, training])
+    playMusic(state.cleared || state.defeated ? null : dungeonMusic(tier.tier))
+  }, [state.cleared, state.defeated, training, tier])
 
   // 마지막 몬스터(보스)가 죽은 순간부터 그림이 SLOW_MS 동안 느려지고, 결과창과 승리 소리는 그 뒤에 나온다
   // (J 결정, 2026-12-02). 시작 시각을 state가 아니라 ref에 두는 이유: 그림 레이어들은 렌더가 아니라 매 프레임
