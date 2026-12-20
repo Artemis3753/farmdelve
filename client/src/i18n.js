@@ -101,6 +101,7 @@ const KO = {
   Interrupt: '차단',
   'Interrupted!': '차단 성공!',
   'Root Drain': '뿌리 흡수',
+  'Call the Swarm': '무리 호출',
   'ATK +{n}%': '공격력 +{n}%',
 
   // 능력치

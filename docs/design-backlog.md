@@ -3013,6 +3013,25 @@ one per tier, so there was nothing to choose: every player ended with the same f
 - **Effects live in the combat rules**, looked up by `effect_key`; the server only knows the cost.
 - **Talents bought under the old system are deleted without a refund** (the author's decision).
 
+### Call the Swarm (2026-12-20)
+
+- **Call the Swarm (tier 12+):** once, when the boss is at half health, it casts for 2 s and then
+  2 Seedspitters and 5 Field Rats join. Cork It cannot stop it (the author's decision, with the tier and
+  the monsters). The boss stands still while casting, and takes turns with its other patterns.
+- **The swarm is regular monsters** (the author's decision): Raging, Bursting and health pickups apply.
+  Seven dying together under Bursting is 7 stacks, 42% of max health over 4 s, so killing order matters.
+- **It is a clear condition.** A dead boss does not remove the swarm. Dying during the cast does.
+  They are not part of the kill count.
+- **Where they land:** rats around the boss, Seedspitters behind it, seen from the player, so they have
+  to be walked to. Their volleys can be interrupted like any other.
+- **Picture and sound:** a grey cast bar under the boss bar (the reading of an uninterruptible cast),
+  the Raging sound, and a puff of smoke under each arrival.
+- **Weight:** their base health together is 4000, 83% of the boss's. Time limits are unchanged; both
+  numbers and the 2 s cast are first drafts.
+- **Comparison.** WoW's [King Dazar calls pets at fixed health marks](https://warcraft.wiki.gg/wiki/Dazar,_The_First_King);
+  a Fellowship boss, [Noor, calls a squad now and then](https://www.method.gg/fellowship/dungeons/cithrels-fall).
+  A single health mark was picked over a timer: it happens once and at a known point.
+
 ---
 
 ## 2. Open questions

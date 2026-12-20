@@ -2481,8 +2481,8 @@ const WITH_BOSS = [
 ]
 
 // 마지막 몬스터(쥐 한 마리)가 (x, y)에 서 있고, 플레이어가 바로 왼쪽 칸에서 한 방이면 죽이는 상태.
-function beforeLastKill(x, y, templates = WITH_BOSS) {
-  const base = createInitialState(templates, [{ packNumber: 1, monsterTemplateId: 1, amount: 1 }])
+function beforeLastKill(x, y, templates = WITH_BOSS, tier = 1) {
+  const base = createInitialState(templates, [{ packNumber: 1, monsterTemplateId: 1, amount: 1 }], true, tier)
   return {
     ...base,
     player: { x: x - 1, y, facing: 'right' },
@@ -4024,5 +4024,94 @@ describe('combatReducer — the boss drains (seam RD)', () => {
 
     const roots = drainBossAt(beside, { tier: 5, overrides: { nextRootsTick: 120 } })
     expect(eventsOver(roots, 160, 'cast', 'drain').map((e) => e.tick)).toEqual([140])
+  })
+})
+
+// 무리 호출(12단부터, 2026-12-20). 보스가 체력 절반 이하가 되면 2초 시전 뒤 씨뱉이 2 + 쥐 5가 합류한다.
+const WITH_SWARM = [
+  ...WITH_BOSS.map((m) => (m.monsterTemplateId === 1 ? { ...m, name: 'Field Rat' } : m)),
+  { monsterTemplateId: 6, name: 'Seedspitter', hp: 750, armor: 0, autoAttack: 10, autoAttackSeconds: 2, isRanged: true },
+]
+
+describe('combatReducer — Call the Swarm (seam SM)', () => {
+  // 보스가 (20, 4), 플레이어가 바로 왼쪽. 체력은 최대의 hpRatio배다.
+  const facing = (hpRatio, { tier = 12, overrides = {} } = {}) => {
+    const spawned = castFurious(beforeLastKill(20, 4, WITH_SWARM, tier))
+    return {
+      ...spawned,
+      targetId: null,
+      player: { x: 18, y: 4, facing: 'right' },
+      monsters: spawned.monsters.map((m) => ({
+        ...m, x: 20, y: 4, hp: Math.floor(m.maxHp * hpRatio), nextAttackTick: 1000, nextChargeTick: 1000,
+        nextRootsTick: 1000, nextDrainTick: 1000, ...overrides,
+      })),
+    }
+  }
+  const cast = (state) => state.events.filter((e) => e.type === 'cast' && e.ability === 'summon')
+
+  test('SM1: tier 12 up has it, tier 11 does not', () => {
+    expect(bossMechanicsFor(11)).not.toContain('summon')
+    expect(bossMechanicsFor(12)).toContain('summon')
+    expect(runTicks(facing(0.4, { tier: 11 }), 40).monsters).toHaveLength(1)
+  })
+
+  test('SM2: it starts at half health, not above, and the swarm joins after 2 s', () => {
+    expect(runTicks(facing(0.51), 40).monsters).toHaveLength(1)
+
+    const casting = runTicks(facing(0.5), 1)
+    expect(cast(casting)).toHaveLength(1)
+    expect(runTicks(casting, 19).monsters).toHaveLength(1)
+
+    const joined = runTicks(casting, 20)
+    const adds = joined.monsters.filter((m) => m.summoned)
+    expect(adds.map((m) => m.monsterTemplateId)).toEqual([6, 6, 1, 1, 1, 1, 1])
+    expect(adds.every((m) => m.aggro && m.nextAttackTick > joined.tick)).toBe(true)
+    expect(new Set(joined.monsters.map((m) => m.id)).size).toBe(8)
+    expect(joined.events.filter((e) => e.type === 'spawn')).toHaveLength(7)
+  })
+
+  test('SM3: the Seedspitters land on the far side of the boss from the player', () => {
+    const xs = (state) => runTicks(state, 21).monsters.filter((m) => m.ranged).map((m) => m.x)
+    const fromLeft = facing(0.5)
+
+    expect(xs(fromLeft)).toEqual([26, 26])
+    expect(xs({ ...fromLeft, player: { x: 22, y: 4, facing: 'left' } })).toEqual([14, 14])
+  })
+
+  test('SM4: it happens once', () => {
+    const after = runTicks(facing(0.5), 120)
+
+    expect(after.monsters).toHaveLength(8)
+  })
+
+  test('SM5: Cork It cannot stop it', () => {
+    const casting = runTicks(facing(0.5), 1)
+    const pressed = corkIt({ ...casting, player: { x: 18, y: 4, facing: 'right' } })
+
+    expect(pressed.events.some((e) => e.type === 'interrupt')).toBe(false)
+    expect(runTicks(pressed, 20).monsters).toHaveLength(8)
+  })
+
+  test('SM6: it waits for a drain, and a drain waits for it', () => {
+    const draining = facing(0.3, { overrides: { drain: { startTick: 0, nextHealTick: 100, endTick: 100 } } })
+    expect(cast(runTicks(draining, 1))).toHaveLength(0)
+
+    const casting = runTicks(facing(0.5, { overrides: { nextDrainTick: 0, nextChargeTick: 1000 } }), 1)
+    expect(casting.monsters[0].summon).not.toBeNull()
+    expect(runTicks(casting, 10).monsters[0].drain).toBeNull()
+  })
+
+  test('SM7: killing the boss leaves the swarm, and the run clears when it is gone', () => {
+    const joined = runTicks(facing(0.5), 21)
+    const bossDown = castFurious({
+      ...joined,
+      targetId: 1,
+      gcdReadyTick: 0,
+      player: { x: 18, y: 4, facing: 'right' },
+      monsters: joined.monsters.map((m) => (m.summoned ? m : { ...m, hp: 1 })),
+    })
+
+    expect(bossDown.monsters).toHaveLength(7)
+    expect(bossDown.cleared).toBe(false)
   })
 })

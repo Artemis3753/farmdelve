@@ -44,6 +44,7 @@ import {
   CORRIDOR_HEIGHT,
   CORRIDOR_LENGTH,
   DRAIN_DURATION_TICKS,
+  SUMMON_WINDUP_TICKS,
   EMPOWER_PER_STACK,
   GATE_X,
   ROOTS_RADIUS,
@@ -509,8 +510,9 @@ function DungeonRun({ templates, run, tier, stats, talents, foodId, heldStacks, 
   // 전체 마릿수는 규칙서가 몬스터를 세운 재료(팩 구성)와 같은 곳에서 센다. 죽은 몬스터는 규칙서가
   // 배열에서 빼므로, 처치 수는 전체에서 남은 수를 뺀 것이다.
   const totalMonsters = templates.packs.reduce((sum, pack) => sum + pack.amount, 0)
-  // 보스는 팩에 없어서(packNumber가 null) 이 숫자에 들지 않는다. 팩 몬스터를 다 잡으면 32/32다.
-  const packMonsters = state.monsters.filter((m) => m.packNumber !== null)
+  // 보스는 팩에 없어서(packNumber가 null) 이 숫자에 들지 않는다. 팩 몬스터를 다 잡으면 32/32다. 보스가 부른
+  // 무리(summoned)도 처치 수와 상관없다.
+  const packMonsters = state.monsters.filter((m) => m.packNumber !== null && !m.summoned)
   const killed = totalMonsters - packMonsters.length
   // 풀했지만 아직 안 잡은 수. 숫자는 처치와 합치고 막대에서만 색으로 나눈다(J 결정, 2026-12-01).
   const pulled = packMonsters.filter((m) => m.aggro).length
@@ -803,6 +805,14 @@ function DungeonRun({ templates, run, tier, stats, talents, foodId, heldStacks, 
                 className="hud-bar-cast"
                 ratio={(boss.drain.endTick - state.tick) / DRAIN_DURATION_TICKS}
                 left={t('Root Drain')}
+              />
+            )}
+            {/* 끊을 수 없는 시전은 회색 막대가 차오른다(WoW의 차단 불가 시전과 같은 읽기). */}
+            {boss.summon && (
+              <HudBar
+                className="hud-bar-cast hud-bar-unstoppable"
+                ratio={1 - (boss.summon.releaseTick - state.tick) / SUMMON_WINDUP_TICKS}
+                left={t('Call the Swarm')}
               />
             )}
             {/* 끊긴 시전 막대는 초록으로 가득 채워 잠깐 남긴다. */}

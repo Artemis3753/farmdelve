@@ -291,6 +291,11 @@
   animation: cast-channel 0.25s linear infinite;
 }
 
+.hud-bar-cast.hud-bar-unstoppable .hud-bar-fill {
+  background: #8a8d96;
+  animation: none;
+}
+
 .hud-bar-stopped { justify-content: center; }
 .hud-bar-cast.hud-bar-stopped .hud-bar-fill {
   background: #2f9e44;

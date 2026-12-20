@@ -440,6 +440,26 @@ const DRAIN_HEAL_RATIO = 0.03;
 export const EMPOWER_PER_STACK = 0.06;
 export const EMPOWER_MAX_STACKS = 16;
 
+// Call the Swarm, from tier 12: once, when the boss is at half health, it casts
+// for 2 s and monsters join the fight. Cork It cannot stop it. They are regular
+// monsters (Raging, Bursting and pickups apply), so how to kill them is the
+// question; their health together is about 83% of the boss's. Matched by name
+// because the server sends no role for a monster.
+const SUMMON_MIN_TIER = 12;
+const SUMMON_HEALTH_RATIO = 0.5;
+export const SUMMON_WINDUP_TICKS = secondsToTicks(2);
+// Offsets from the boss. toward the player is negative dx, so the Seedspitters
+// land behind the boss and have to be walked to.
+const SUMMON_ADDS = [
+  { name: 'Seedspitter', dx: 6, dy: -3 },
+  { name: 'Seedspitter', dx: 6, dy: 3 },
+  { name: 'Field Rat', dx: -2, dy: -2 },
+  { name: 'Field Rat', dx: -2, dy: 2 },
+  { name: 'Field Rat', dx: 2, dy: -2 },
+  { name: 'Field Rat', dx: 2, dy: 2 },
+  { name: 'Field Rat', dx: 3, dy: 0 },
+];
+
 // Cork It, the interrupt. WoW's Pummel is 15 s; 10 s here so it can stop every
 // other volley and every drain.
 export const CORK_IT_COOLDOWN_TICKS = secondsToTicks(10);
@@ -502,11 +522,13 @@ export function affixesFor(tier) {
 }
 
 // The boss patterns for a tier, fixed by band like affixes: the charge always,
-// Root Drain from tier 3, Roots from tier 5 (the same boundary as Raging).
+// Root Drain from tier 3, Roots from tier 5 (the same boundary as Raging), Call
+// the Swarm from tier 12.
 export function bossMechanicsFor(tier) {
   const roots = tier >= 5 ? ['roots'] : [];
   const drain = tier >= DRAIN_MIN_TIER ? ['drain'] : [];
-  return ['charge', ...roots, ...drain];
+  const summon = tier >= SUMMON_MIN_TIER ? ['summon'] : [];
+  return ['charge', ...roots, ...drain, ...summon];
 }
 
 // Whether this monster is enraged after its health becomes hp. Once enraged it
@@ -560,6 +582,15 @@ function createBody(template, scale) {
   };
 }
 
+
+function summonBodies(monsters, scale, firstId) {
+  return SUMMON_ADDS.flatMap(({ name, dx, dy }, i) => {
+    const template = monsters.find((m) => m.name === name);
+    if (!template) return [];
+    // packNumber 0 is no pack of the corridor; it only says "not the boss".
+    return [{ ...createBody(template, scale), id: firstId + i, packNumber: 0, summoned: true, offset: { dx, dy } }];
+  });
+}
 
 // Builds the first state: the pack monsters placed in the corridor from the server's
 // monsters and packs. Passed to useReducer as its init argument.
@@ -619,6 +650,9 @@ export function createInitialState(monsters, packs, gateOpen = true, tier = 1, s
         rootsDamage: Math.round(ROOTS_DAMAGE * scale),
         hasRoots: bossMechanicsFor(tier).includes('roots'),
         hasDrain: bossMechanicsFor(tier).includes('drain'),
+        // The waiting swarm, scaled now like every other body; empty below tier
+        // 12 or without those templates. Ids follow the boss's.
+        adds: bossMechanicsFor(tier).includes('summon') ? summonBodies(monsters, scale, placed.length + 1) : [],
       }
     : null;
 
@@ -824,7 +858,7 @@ function chaseStep(state) {
     monsters: state.monsters.map((m) => {
       // A boss winding up stands still; chasing would put the painted tiles and
       // the real ones apart. A caster stands still too.
-      if (!m.aggro || m.dummy || m.charge || isCasting(m) || distanceBetween(m, player) <= attackRange(m)) return m;
+      if (!m.aggro || m.dummy || m.charge || m.summon || isCasting(m) || distanceBetween(m, player) <= attackRange(m)) return m;
 
       const dx = player.x - m.x;
       const dy = player.y - m.y;
@@ -903,7 +937,7 @@ function chargeStep(state) {
   if (!boss) return state;
 
   if (!boss.charge) {
-    if (state.tick < boss.nextChargeTick || boss.drain) return state;
+    if (state.tick < boss.nextChargeTick || boss.drain || boss.summon) return state;
     const charge = {
       direction: directionTo(boss, state.player),
       releaseTick: state.tick + CHARGE_WINDUP_TICKS,
@@ -976,7 +1010,7 @@ function rootsStep(state) {
   if (!boss) return state;
 
   if (!boss.roots) {
-    if (state.tick < boss.nextRootsTick || boss.drain || boss.charge) return state;
+    if (state.tick < boss.nextRootsTick || boss.drain || boss.charge || boss.summon) return state;
     const { spots, state: picked } = pickRootSpots(state);
     return changeMonster(
       record(picked, { type: 'cast', source: boss.id, ability: 'roots' }),
@@ -1088,7 +1122,7 @@ function drainStep(state) {
   if (!boss || state.defeated) return state;
 
   if (!boss.drain) {
-    if (state.tick < boss.nextDrainTick || boss.charge || boss.roots) return state;
+    if (state.tick < boss.nextDrainTick || boss.charge || boss.roots || boss.summon) return state;
     return changeMonster(record(state, { type: 'cast', source: boss.id, ability: 'drain' }), boss.id, {
       drain: {
         startTick: state.tick,
@@ -1116,6 +1150,35 @@ function drainStep(state) {
   });
 }
 
+
+// Call the Swarm. It takes turns with the other patterns: it waits for a warning
+// or a drain to finish, and they wait for it. It is not in isCasting, so Cork It
+// cannot pick it. A boss that dies during the cast takes the swarm with it.
+function summonStep(state) {
+  const boss = state.monsters.find((m) => m.adds?.length);
+  if (!boss || state.defeated) return state;
+
+  if (!boss.summon) {
+    if (boss.hp > boss.maxHp * SUMMON_HEALTH_RATIO || boss.charge || boss.roots || boss.drain) return state;
+    return changeMonster(record(state, { type: 'cast', source: boss.id, ability: 'summon' }), boss.id, {
+      summon: { releaseTick: state.tick + SUMMON_WINDUP_TICKS },
+    });
+  }
+  if (state.tick < boss.summon.releaseTick) return state;
+
+  // Mirrored so that positive dx is always away from the player.
+  const away = boss.x < state.player.x ? -1 : 1;
+  const joined = boss.adds.map(({ offset, ...body }) => ({
+    ...body,
+    ...clampInside({ x: boss.x + away * offset.dx, y: boss.y + offset.dy }, 0),
+    aggro: true,
+    // Like the boss: no hit on the tick it appears.
+    nextAttackTick: state.tick + body.attackTicks,
+  }));
+  const emptied = changeMonster(state, boss.id, { summon: null, adds: [] });
+  const arrived = { ...emptied, monsters: [...emptied.monsters, ...joined] };
+  return joined.reduce((s, m) => record(s, { type: 'spawn', target: m.id }), arrived);
+}
 
 // Cork It stops one adjacent cast: the target's if it is casting, else the one
 // that has been casting longest. It ignores the GCD and a channel, like WoW's kicks.
@@ -1161,6 +1224,7 @@ function attackStep(state) {
     (m) =>
       !m.dummy &&
       !m.charge &&
+      !m.summon &&
       !isCasting(m) &&
       (!m.ranged || m.aggro) &&
       distanceBetween(m, state.player) <= attackRange(m) &&
@@ -1356,6 +1420,8 @@ function spawnBoss(state, spot) {
       // ticks it got off. Like Roots, tiers without it have no nextDrainTick.
       drain: null,
       empower: 0,
+      // While Call the Swarm is casting: { releaseTick }; otherwise null.
+      summon: null,
       ...(state.boss.hasDrain ? { nextDrainTick: state.tick + DRAIN_FIRST_TICKS } : {}),
     }],
   };
@@ -1898,7 +1964,7 @@ function resetPractice(state) {
 function advanceCombat(state) {
   const pulled = pickupStep(regenStep(pullPacks(state)));
   const chased = pulled.tick % MOVE_TICKS === 0 ? spreadStep(chaseStep(pulled)) : pulled;
-  return playerAttackStep(queuedSkillStep(burstingStep(bleedStep(channelStep(attackStep(volleyStep(drainStep(rootsStep(chargeStep(chased))))))))));
+  return playerAttackStep(queuedSkillStep(burstingStep(bleedStep(channelStep(attackStep(volleyStep(drainStep(rootsStep(chargeStep(summonStep(chased)))))))))));
 }
 
 

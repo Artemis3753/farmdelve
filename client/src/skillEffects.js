@@ -221,7 +221,8 @@ function effectFor(event, player, positionOf) {
     })
   }
 
-  if (event.type === 'death' && event.target !== 'player') {
+  // 무리 호출로 나타난 몬스터의 발밑에도 죽을 때와 같은 연기가 핀다.
+  if ((event.type === 'death' && event.target !== 'player') || event.type === 'spawn') {
     const at = positionOf(event.target)
     return at && spec('poof', { x: at.x + HALF, y: at.y + FRAME_SIZE - 1 })
   }
