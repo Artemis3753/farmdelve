@@ -21,54 +21,39 @@ describe('bleedRatio', () => {
 })
 
 describe('tooltipLines', () => {
-  it('T1-9: the Brutal Swing size cell reads 3×2, and 3×3 with the talent', () => {
-    // 둘째 줄의 둘째 칸이 크기다(왼쪽은 피해, 오른쪽은 크기).
-    expect(tooltipLines('brutalSwing', 10)[1][1]).toBe('3×2')
-    expect(tooltipLines('brutalSwing', 10, ['brutal_swing_wide'])[1][1]).toBe('3×3')
+  it('T1: a talent line is added only to the tooltip of the skill it changes', () => {
+    const plain = tooltipLines('brutalSwing', 10)
+
+    expect(tooltipLines('brutalSwing', 10, ['swing_extends_bleed'])).toEqual([...plain, ['Bleeding target', 'Bleed +1s']])
+    expect(tooltipLines('brutalSwing', 10, ['channel_guard'])).toEqual(plain)
   })
 
-  it('T2-9: the Whirling Slash size cell reads 3×3, and 5×5 with the talent', () => {
-    // 둘째 줄의 둘째 칸이 크기다(왼쪽은 이름, 오른쪽은 크기).
-    expect(tooltipLines('whirlingSlash', 10)[1][1]).toBe('3×3')
-    expect(tooltipLines('whirlingSlash', 10, ['whirling_slash_wide'])[1][1]).toBe('5×5')
-  })
+  it('T2: two talents on one skill make two lines, and one without a condition is a single cell', () => {
+    const plain = tooltipLines('whirlingSlash', 10)
 
-  it('T3-9: only the 5-point Overhead Slam row gets a refund cell, and only with the talent', () => {
-    // 첫 줄은 분노 범위, 그 아래가 1~5포인트 줄이다(5포인트는 여섯째).
-    const without = tooltipLines('overheadSlam', 10)
-    const withTalent = tooltipLines('overheadSlam', 10, ['overhead_slam_refund'])
-
-    expect(without[5]).toHaveLength(1)
-    expect(withTalent[5]).toHaveLength(2)
-    expect(withTalent[4]).toHaveLength(1)
-  })
-
-  it('T4-12: the Brutal Swing Rage row gets an in-rift cell only with the talent', () => {
-    // 첫 줄이 분노 줄이다(왼쪽 "분노 +0.5 / 대상", 오른쪽에 균열 안의 값).
-    expect(tooltipLines('brutalSwing', 10)[0]).toHaveLength(1)
-    expect(tooltipLines('brutalSwing', 10, ['tilling_double_rage'])[0]).toHaveLength(2)
-  })
-
-  it('T5-12: only the 5-point Overhead Slam row gets a crit cell, and only with the talent', () => {
-    const without = tooltipLines('overheadSlam', 10)
-    const withTalent = tooltipLines('overheadSlam', 10, ['spender_always_crit'])
-    const both = tooltipLines('overheadSlam', 10, ['spender_always_crit', 'overhead_slam_refund'])
-
-    expect(without[5]).toHaveLength(1)
-    expect(withTalent[5]).toHaveLength(2)
-    expect(withTalent[4]).toHaveLength(1)
-    expect(both[5]).toHaveLength(3)
+    expect(tooltipLines('whirlingSlash', 10, ['bleed_spread', 'channel_guard']).slice(plain.length)).toEqual([
+      ['Bleeding enemy dies', 'Bleed jumps 1 tile'],
+      ['While spinning', 'Damage taken -30%'],
+    ])
+    expect(tooltipLines('packedLunch', 10, ['lunch_shield']).at(-1)).toEqual(['Overheal → Shield'])
   })
 })
 
 describe('talentEffect', () => {
-  it('TE1: each talent names the skill it changes, when it applies, and the number before and after', () => {
+  it('TE1: each talent names the skill it changes, when it applies, and what changes', () => {
     const rows = [
-      ['brutal_swing_wide', 'brutalSwing', null, 'Range 3×2 → 3×3'],
-      ['whirling_slash_wide', 'whirlingSlash', null, 'Range 3×3 → 5×5'],
-      ['overhead_slam_refund', 'overheadSlam', 'At 5 Rage', 'Rage refund 0 → 2'],
-      ['tilling_double_rage', 'brutalSwing', 'In Tilling rift', 'Rage / target 0.5 → 1'],
-      ['spender_always_crit', 'overheadSlam', 'At 5 Rage', 'Crit 100%'],
+      ['thrust_execute', 'furiousThrust', 'Target 30% HP or less', 'Rage 1 → 2'],
+      ['thrust_crit_rage', 'furiousThrust', 'On crit', 'Rage 1 → 1.5'],
+      ['slam_vs_bleed', 'overheadSlam', 'Bleeding target', 'Damage +25%'],
+      ['rage_cheap_slam', 'overheadSlam', 'Market Price Rage, 2+ Rage', 'Rage cost -1'],
+      ['swing_extends_bleed', 'brutalSwing', 'Bleeding target', 'Bleed +1s'],
+      ['tilling_bleed', 'tilling', null, 'Bleed 8s'],
+      ['spin_momentum', 'brutalSwing', 'After full spin', 'Rage / target 0.5 → 1'],
+      ['bleed_spread', 'whirlingSlash', 'Bleeding enemy dies', 'Bleed jumps 1 tile'],
+      ['pickup_rage', 'pickup', null, 'Rage +1'],
+      ['lunch_shield', 'packedLunch', null, 'Overheal → Shield'],
+      ['channel_guard', 'whirlingSlash', 'While spinning', 'Damage taken -30%'],
+      ['interrupt_lunch_reset', 'corkIt', 'On interrupt', 'Resets Packed Lunch'],
     ]
     for (const [effectKey, skill, condition, change] of rows) {
       expect(talentEffect(effectKey)).toEqual({ skill, condition, change })

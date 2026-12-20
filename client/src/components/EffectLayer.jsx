@@ -30,6 +30,7 @@ import * as burning from '../pixelfx/fx/status/burning.js'
 import * as rage from '../pixelfx/fx/status/rage.js'
 import * as exclamation from '../pixelfx/fx/ui/exclamation.js'
 import * as magicMissile from '../pixelfx/fx/projectiles/magic-missile.js'
+import { t } from '../i18n.js'
 import { soundsFor } from '../sounds.js'
 import {
   burstAuraEffect, effectsFor, rageAuraEffect, riftQuakeEffect, riftRuneEffect, spinCue, spinEffect, EFFECT_SCALE,
@@ -161,8 +162,10 @@ function numbersFor(event, start, positionOf) {
     // 비켜서 겹친 숫자도 따로 읽히게 한다. 무작위가 아니라 번호로 정해서 같은 사건은 늘 같은 자리다.
     const offset = (event.seq % 3) - 1
     if (event.target === 'player') {
+      // 보호막이 다 받아 낸 타격은 0 대신 흡수라고 띄운다.
+      const text = event.amount === 0 && event.absorbed > 0 ? t('Absorb') : String(event.amount)
       return [
-        { kind: 'number', ...pos, start, duration: NUMBER_MS, offset, text: String(event.amount), color: PLAYER_HIT_TEXT, steps: 2 },
+        { kind: 'number', ...pos, start, duration: NUMBER_MS, offset, text, color: PLAYER_HIT_TEXT, steps: 2 },
       ]
     }
     // 치명타는 큰 글자에 터지는 별을 붙인다(평타 24px → 48px, 출혈 24px → 36px). 직접 피해는 빨강으로 바꾸고,
@@ -230,7 +233,7 @@ function spreadNumbers(effects) {
   return effects
 }
 
-function EffectLayer({ events, monsters, nameOf, player, talents, pickups, channel, tick, raging, bursting, rift, motionsRef, slowFromRef, stopsRef, width, heroLeft, tile }) {
+function EffectLayer({ events, monsters, nameOf, player, pickups, channel, tick, raging, bursting, rift, motionsRef, slowFromRef, stopsRef, width, heroLeft, tile }) {
   const canvasRef = useRef(null)
   // 지금 도는 이펙트 목록. 그리기는 React 렌더가 아니라 requestAnimationFrame이 하므로, 바뀌어도
   // 화면을 다시 렌더할 필요가 없는 ref에 둔다.
@@ -299,7 +302,7 @@ function EffectLayer({ events, monsters, nameOf, player, talents, pickups, chann
     const cue = spinCue(channel, tick)
     if (cue !== null && cue !== lastSpinRef.current) {
       lastSpinRef.current = cue
-      specs.push(spinEffect(talents))
+      specs.push(spinEffect())
       playSound('spin')
     }
     // 오라는 사건이 아니라 상태(버프가 도는가)를 따른다. 켜질 때 한 번 만들고, 꺼지면 멈춰서 0.3초에 걸쳐 사라진다.
@@ -347,7 +350,7 @@ function EffectLayer({ events, monsters, nameOf, player, talents, pickups, chann
       if (spec.skip > 0) fx.update(spec.skip)
       skillsRef.current.push({ spec, fx, wait: spec.delay, sounded: false })
     }
-  }, [events, player, talents, channel, tick, raging, bursting, rift, motionsRef, slowFromRef, stopsRef, tile])
+  }, [events, player, channel, tick, raging, bursting, rift, motionsRef, slowFromRef, stopsRef, tile])
 
   // canvas 크기와 그리기 루프.
   useEffect(() => {

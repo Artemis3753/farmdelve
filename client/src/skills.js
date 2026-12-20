@@ -19,6 +19,8 @@ export const SKILL_LABELS = {
   tilling: 'Tilling',
   packedLunch: 'Packed Lunch',
   corkIt: 'Cork It',
+  // 스킬은 아니지만 특성이 바꾸는 것이라 특성 창이 이름을 찾는다(바닥에 떨어진 회복 새싹).
+  pickup: 'Pickup',
   // 딜 미터의 줄 이름(2026-12-04). 스킬 칸에는 없지만 피해 사건의 ability로 남는 둘이다.
   autoAttack: 'Auto Attack',
   bleed: 'Bleed',
@@ -44,6 +46,8 @@ export const SKILL_ICONS = {
   packedLunch: 'Heal',
   // 차단(2026-12-16). 팩의 주먹 그림이라 "끊어 친다"로 읽힌다(WoW Pummel).
   corkIt: 'Punch',
+  // 회복 새싹. 팩에 따로 맞는 아이콘이 없어서 도시락과 같은 하트를 쓴다.
+  pickup: 'Heal',
   // 파열 어픽스의 디버프(2026-12-04). 스킬은 아니지만 같은 팩의 아이콘이라 여기서 이름을 찾는다. 몹이 터지는 규칙이라
   // 폭발 그림(Explosion)이다.
   bursting: 'Explosion',
@@ -71,34 +75,51 @@ const seconds = (ticks) => t('{n}s', { n: ticks / TICKS_PER_SECOND })
 const points = (rage) => `${rage / RAGE_PER_POINT}`
 const percent = (multiplier) => `${Math.round((multiplier - 1) * 100)}%`
 
-// 특성 창의 효과 칸(2026-12-18). 결과 숫자만으로는 어느 스킬이 바뀌는지 안 읽혀서 바뀌는 스킬·조건·전→후를 돌려준다.
-// 전은 특성 없이, 후는 그 특성 하나만 넣고 규칙서에서 읽어서 규칙이 바뀌어도 어긋나지 않는다. 아는 특성이 아니면 null이라,
-// 표에 먼저 들어온 특성도 줄은 선다.
+// 특성 창의 효과 칸(2026-12-18, 12개로 2026-12-20). 결과 숫자만으로는 어느 스킬이 바뀌는지 안 읽혀서 바뀌는
+// 스킬·조건·바뀌는 것을 돌려준다. 숫자는 그 특성 하나만 넣고 규칙서에서 읽어서 규칙이 바뀌어도 어긋나지 않는다.
+// 아는 특성이 아니면 null이라, 표에 먼저 들어온 특성도 버튼은 선다.
 export function talentEffect(effectKey) {
-  const before = skillNumbers(0)
-  const after = skillNumbers(0, [effectKey])
-  const atMaxRage = t('At {n} Rage', { n: before.overheadSlam.maxPoints })
+  const n = skillNumbers(0, [effectKey])
+  const rage = (from, to) => t('Rage {from} → {to}', { from: points(from), to: points(to) })
+  const ratio = (value) => `${Math.round(value * 100)}%`
+  const effect = (skill, condition, change) => ({ skill, condition, change })
+
   switch (effectKey) {
-    case 'brutal_swing_wide': {
-      const area = (n) => `${n.width}×${n.depth}`
-      const change = t('Range {from} → {to}', { from: area(before.brutalSwing), to: area(after.brutalSwing) })
-      return { skill: 'brutalSwing', condition: null, change }
+    case 'thrust_execute': {
+      const { rageGain, executeRageGain, executeRatio } = n.furiousThrust
+      return effect('furiousThrust', t('Target {n} HP or less', { n: ratio(executeRatio) }), rage(rageGain, executeRageGain))
     }
-    case 'whirling_slash_wide': {
-      const area = (n) => `${n.size}×${n.size}`
-      const change = t('Range {from} → {to}', { from: area(before.whirlingSlash), to: area(after.whirlingSlash) })
-      return { skill: 'whirlingSlash', condition: null, change }
+    case 'thrust_crit_rage': {
+      const { rageGain, critRageBonus } = n.furiousThrust
+      return effect('furiousThrust', t('On crit'), rage(rageGain, rageGain + critRageBonus))
     }
-    case 'overhead_slam_refund': {
-      const change = t('Rage refund {from} → {to}', { from: points(before.overheadSlam.refund), to: points(after.overheadSlam.refund) })
-      return { skill: 'overheadSlam', condition: atMaxRage, change }
+    case 'slam_vs_bleed':
+      return effect('overheadSlam', t('Bleeding target'), t('Damage +{n}', { n: percent(n.overheadSlam.bleedMultiplier) }))
+    case 'rage_cheap_slam':
+      return effect(
+        'overheadSlam',
+        t('{name}, {n}+ Rage', { name: t(SKILL_LABELS.marketPriceRage), n: n.overheadSlam.discountMinPoints }),
+        t('Rage cost -{n}', { n: points(n.overheadSlam.discount) }),
+      )
+    case 'swing_extends_bleed':
+      return effect('brutalSwing', t('Bleeding target'), t('Bleed +{time}', { time: seconds(n.brutalSwing.bleedExtendTicks) }))
+    case 'tilling_bleed':
+      return effect('tilling', null, t('Bleed {time}', { time: seconds(n.tilling.bleedTicks) }))
+    case 'spin_momentum': {
+      const { rageGain, momentumRageGain } = n.brutalSwing
+      const change = t('Rage / target {from} → {to}', { from: points(rageGain), to: points(momentumRageGain) })
+      return effect('brutalSwing', t('After full spin'), change)
     }
-    case 'tilling_double_rage': {
-      const change = t('Rage / target {from} → {to}', { from: points(before.brutalSwing.rageGain), to: points(after.brutalSwing.riftRageGain) })
-      return { skill: 'brutalSwing', condition: t('In Tilling rift'), change }
-    }
-    case 'spender_always_crit':
-      return { skill: 'overheadSlam', condition: atMaxRage, change: t('Crit {n}', { n: '100%' }) }
+    case 'bleed_spread':
+      return effect('whirlingSlash', t('Bleeding enemy dies'), t('Bleed jumps {n} tile', { n: n.whirlingSlash.spreadRange }))
+    case 'pickup_rage':
+      return effect('pickup', null, t('Rage +{n}', { n: points(n.pickup.rageGain) }))
+    case 'lunch_shield':
+      return effect('packedLunch', null, t('Overheal → Shield'))
+    case 'channel_guard':
+      return effect('whirlingSlash', t('While spinning'), t('Damage taken -{n}', { n: ratio(n.whirlingSlash.guardRatio) }))
+    case 'interrupt_lunch_reset':
+      return effect('corkIt', t('On interrupt'), t('Resets {name}', { name: t(SKILL_LABELS.packedLunch) }))
     default:
       return null
   }
@@ -109,16 +130,22 @@ export function talentEffect(effectKey) {
 // 규칙 설명은 docs/design-backlog.md에 있다. 숫자는 모두 규칙서의 skillNumbers에서 읽는다. 피해가 공격력 × 계수라
 // 지금 장비의 공격력을 받는다 — 낫을 강화하면 툴팁 숫자도 같이 오른다.
 export function tooltipLines(skill, attackPower, talents = []) {
-  const n = skillNumbers(attackPower, talents)[skill]
+  // 켜 둔 특성이 이 스킬을 바꾸면 맨 아래에 한 줄씩 붙는다(특성 창의 효과 칸과 같은 글자).
+  const talentLines = talents
+    .map(talentEffect)
+    .filter((effect) => effect?.skill === skill)
+    .map(({ condition, change }) => (condition ? [condition, change] : [change]))
+  return [...skillLines(skill, attackPower), ...talentLines]
+}
+
+function skillLines(skill, attackPower) {
+  const n = skillNumbers(attackPower)[skill]
   switch (skill) {
     case 'furiousThrust':
       return [[t('Rage +{n}', { n: points(n.rageGain) })], [t('Damage {n}', { n: n.damage })]]
     case 'brutalSwing':
       return [
-        [
-          t('Rage +{n} / target', { n: points(n.rageGain) }),
-          ...(n.riftRageGain === null ? [] : [t('In rift +{n}', { n: points(n.riftRageGain) })]),
-        ],
+        [t('Rage +{n} / target', { n: points(n.rageGain) })],
         [t('Damage {n} / target', { n: n.damage }), `${n.width}×${n.depth}`],
         [t('Max targets {n}', { n: n.maxTargets })],
       ]
@@ -126,12 +153,7 @@ export function tooltipLines(skill, attackPower, talents = []) {
       // 포인트별 한 줄(2026-12-03 J). 몇 점에서 얼마인지 계산 없이 읽힌다.
       return [
         [t('Rage {min}–{max}', { min: n.minPoints, max: n.maxPoints })],
-        // 환불은 5포인트 줄의 오른쪽에만 붙는다(특성이 있을 때만 refund가 0보다 크다).
-        ...n.damageByPoints.map((damage, i) => [
-          t('{points}  Damage {n}', { points: i + 1, n: damage }),
-          ...(i + 1 === n.maxPoints && n.refund > 0 ? [t('Refund {n}', { n: points(n.refund) })] : []),
-          ...(i + 1 === n.maxPoints && n.alwaysCrit ? [t('Crit')] : []),
-        ]),
+        ...n.damageByPoints.map((damage, i) => [t('{points}  Damage {n}', { points: i + 1, n: damage })]),
       ]
     case 'whirlingSlash':
       return [

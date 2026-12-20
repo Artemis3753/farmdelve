@@ -17,6 +17,8 @@ const CAST_SOUNDS = {
   volley: 'volleyWarn',
   // 끊어야 하는 시전은 같은 소리다.
   drain: 'volleyWarn',
+  // 끊을 수 없는 무리 호출. 다른 보스 예고와 겹치지 않게 분노 소리를 쓴다.
+  summon: 'enrage',
 }
 
 // 몬스터를 맞힌 소리. 여기 없는 것은 조용하다: 출혈은 몬스터마다 2초에 한 번이라 쉴 새 없이 울리고,

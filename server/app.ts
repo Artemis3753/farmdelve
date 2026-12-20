@@ -9,7 +9,7 @@ import { getPlayer, setNickname } from './services/player.js';
 import { getLeaderboard } from './services/leaderboard.js';
 import { equipGear } from './services/equip.js';
 import { discardGear } from './services/discard.js';
-import { buyTalent } from './services/talent.js';
+import { buyTalentPoint, setTalents } from './services/talent.js';
 import { plantSeed, harvestCrop } from './services/farm.js';
 import { craftItem } from './services/craft.js';
 import { enterDungeon, completeDungeon } from './services/dungeon.js';
@@ -333,24 +333,38 @@ export function createApp() {
     }
   });
 
-  // 특성 구매. 강화·제작처럼 골드가 나가는 POST다 — PUT으로 "이 특성을 가진 상태로 만들어라"고
-  // 하면 두 번째 요청이 조용히 200이 되어, 이중 결제를 숨길 수 있다. 이미 가진 특성은 409다.
-  // body는 없다. 가격·단수 조건은 서버가 talent_template에서 읽는다.
-  app.post('/api/talents/:talentTemplateId/buy', async (req, res) => {
-    const talentTemplateId = Number(req.params.talentTemplateId);
-
-    if (!Number.isInteger(talentTemplateId)) {
-      return res.status(404).json({ reason: 'talent_not_found' });
-    }
-
+  // 특성 포인트 구매. 강화·제작처럼 골드와 재료가 나가는 POST다 — 두 번 보내면 두 포인트를 산다.
+  // body는 없다. 다음 포인트의 가격·단수 조건은 서버가 talent_point_template에서 읽는다.
+  app.post('/api/talents/points/buy', async (req, res) => {
     try {
-      res.json(await buyTalent(res.locals.playerId, talentTemplateId));
+      res.json(await buyTalentPoint(res.locals.playerId));
     } catch (err) {
       if (err instanceof ServiceError) {
         // need/held·need/cleared를 reason과 함께 내보낸다. 클라이언트가 추가 조회 없이 안내할 수 있다.
         res.status(err.status).json({ reason: err.reason, details: err.details });
       } else {
-        console.error('talent purchase failed:', err);
+        console.error('talent point purchase failed:', err);
+        res.status(500).json({ reason: 'internal_error' });
+      }
+    }
+  });
+
+  // 특성 배분. PUT이다 — 켠 특성 전체를 보내 갈아끼우는 것이라 몇 번을 보내도 결과가 같다.
+  app.put('/api/talents', async (req, res) => {
+    const ids: unknown = req.body?.talentTemplateIds;
+
+    // 중복은 여기서 거른다. 서비스는 "보낸 수 = 찾은 수"로 없는 특성을 가리기 때문이다.
+    if (!Array.isArray(ids) || !ids.every((id): id is number => Number.isInteger(id)) || new Set(ids).size !== ids.length) {
+      return res.status(400).json({ reason: 'invalid_body' });
+    }
+
+    try {
+      res.json(await setTalents(res.locals.playerId, ids));
+    } catch (err) {
+      if (err instanceof ServiceError) {
+        res.status(err.status).json({ reason: err.reason, details: err.details });
+      } else {
+        console.error('talent save failed:', err);
         res.status(500).json({ reason: 'internal_error' });
       }
     }

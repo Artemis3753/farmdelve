@@ -19,10 +19,11 @@ export async function getPlayer(playerId: number) {
     // nickname lets the clear screen prefill the name field; null if none.
     // openTiers is the highest open door, computed here so only the server holds
     // the entry rule (best clear + ENTRY_MARGIN), capped at the top tier (20).
-    pool.query<{ gold: number; highestTierCleared: number; openTiers: number; nickname: string | null }>(
+    pool.query<{ gold: number; highestTierCleared: number; openTiers: number; nickname: string | null; talentPoints: number }>(
       `SELECT gold, highest_tier_cleared AS "highestTierCleared",
               LEAST(highest_tier_cleared + $2, (SELECT MAX(tier) FROM dungeon_tier_template)) AS "openTiers",
-              nickname
+              nickname,
+              talent_points AS "talentPoints"
          FROM player
         WHERE player_id = $1`,
       [playerId, ENTRY_MARGIN],

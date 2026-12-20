@@ -43,9 +43,10 @@ Four column rules, settled 2026-08-27 while naming the first slice:
 
 | Table | Holds |
 |---|---|
-| `player` | Gold, highest tier cleared, and since 2026-11-23 the guest's cookie token (`guest_token`) and when they were last seen (`last_seen_at`). Account details land here later if login is ever added. **No level or XP column** — gear is the only growth axis, and talent points derive from `highest_tier_cleared`. **Gold is a column here, not a row in `player_stack`** (2026-08-27): it has no max stack, it does not take a bag slot the way potions do, and upgrading, repairing, and shops all read and write it inside transactions where a join would only add a lock to take. A second currency would be the day to reconsider — the same call made for `recipe`. |
-| `talent_template` | One talent: its `effect_key` (the name the client's combat rules look it up by), its row in the tree, its gold price and the dungeon tier that must be cleared first (2026-12-15). Changed only on a balance patch, like `upgrade`. |
-| `player_talent` | Which talents this player has bought, one row each; the primary key `(player_id, talent_template_id)` forbids buying one twice. |
+| `player` | Gold, highest tier cleared, and since 2026-11-23 the guest's cookie token (`guest_token`) and when they were last seen (`last_seen_at`). Account details land here later if login is ever added. **No level or XP column** — gear is the only growth axis, and `talent_points` (bought talent points, 0 to 10, 2026-12-20) only widens what can be switched on. **Gold is a column here, not a row in `player_stack`** (2026-08-27): it has no max stack, it does not take a bag slot the way potions do, and upgrading, repairing, and shops all read and write it inside transactions where a join would only add a lock to take. A second currency would be the day to reconsider — the same call made for `recipe`. |
+| `talent_template` | One talent: its `effect_key` (the name the client's combat rules look it up by), its branch and its cost in points (2026-12-20). Changed only on a balance patch, like `upgrade`. |
+| `talent_point_template` | The price of the nth talent point: gold, the amount of each of the three crops, and the dungeon tier that must be cleared first. |
+| `player_talent` | Which talents this player has switched on, one row each; the primary key `(player_id, talent_template_id)` forbids the same one twice. Replaced as a whole on every change. |
 
 ## Items
 
@@ -67,9 +68,9 @@ turn a balance change into an update across every row in the game.
 **One value follows this rule:** crop growth (from `planted_at`). A stored
 copy can end up disagreeing with whatever produced it; a computed one cannot.
 Note what this does and does not buy: deriving keeps the *database* honest, not
-the client. (Talent points were the second such value until 2026-12-15, when
-talents became a gold purchase gated by `highest_tier_cleared`; no point total
-exists any more.)
+the client. (Talent points were once planned as a second such value, derived
+from `highest_tier_cleared`. Since 2026-12-20 they are bought, so the count is
+stored in `player.talent_points`; the points already spent are still derived.)
 
 ## Farm
 
@@ -145,7 +146,7 @@ Notes worth keeping:
   places at once is not.
 - `slot` is a plain value, not a foreign key. Five fixed strings do not
   earn a lookup table.
-- Nothing derived is stored: no computed stats, no talent point total, no
+- Nothing derived is stored: no computed stats, no spent-points total, no
   bag position.
 - `player.guest_token` is a `UUID` filled by `gen_random_uuid()`, so no
   insert can forget it, and `UNIQUE`, which also gives the per-request

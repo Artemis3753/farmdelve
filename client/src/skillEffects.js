@@ -221,7 +221,8 @@ function effectFor(event, player, positionOf) {
     })
   }
 
-  if (event.type === 'death' && event.target !== 'player') {
+  // 무리 호출로 나타난 몬스터의 발밑에도 죽을 때와 같은 연기가 핀다.
+  if ((event.type === 'death' && event.target !== 'player') || event.type === 'spawn') {
     const at = positionOf(event.target)
     return at && spec('poof', { x: at.x + HALF, y: at.y + FRAME_SIZE - 1 })
   }
@@ -319,10 +320,10 @@ export function spinCue(channel, tick) {
   return channel.nextTickTick
 }
 
-// 주인공을 따라다니며 3×3칸(whirling_slash_wide가 있으면 5×5칸)을 도는 고리. 반지름은 칸 수에 비례한다 — 크기는
+// 주인공을 따라다니며 3×3칸을 도는 고리. 반지름은 칸 수에 비례한다 — 크기는
 // 규칙서의 skillNumbers에서 읽어서, 고리와 실제 범위가 어긋나지 않는다.
-export function spinEffect(talents = []) {
-  const size = skillNumbers(0, talents).whirlingSlash.size
+export function spinEffect() {
+  const size = skillNumbers(0).whirlingSlash.size
   return spec('spin', anchor({ x: HALF, y: HALF }, SPIN_HEIGHT), {
     radius: (AREA_RADIUS * size) / 3 / EFFECT_SCALE, palette: WHEAT,
   }, { body: 'player' })

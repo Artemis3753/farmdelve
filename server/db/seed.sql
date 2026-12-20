@@ -335,8 +335,8 @@ FROM (VALUES
 --
 --     이름은 "농장 소재 몬스터"라는 백로그 방향에 맞춰 붙였다. 기믹이 이름에서 읽히게
 --     골랐다 — 탈곡기(Thresher)는 돈다, 민달팽이(Slug)는 지나간 자리에 장판을 남긴다,
---     씨앗을 뱉는 것(Seedspitter)은 멀리서 쏜다. 코드와 엮이지 않아 바꿔도 깨지는
---     곳이 없다.
+--     씨앗을 뱉는 것(Seedspitter)은 멀리서 쏜다. Field Rat과 Seedspitter는 보스의 무리
+--     호출(rules.js의 SUMMON_ADDS)이 이름으로 찾으므로, 이름을 바꾸면 그곳도 고친다.
 --
 --     보스 Rootmaw(2026-12-02)는 백로그의 60초 × DPS 100 = 유효 체력 6000을 다른 1단 몬스터처럼
 --     절반으로 내린 3000이다. 엘리트와 같은 방어 250이라 hp는 2400이었다. 돌진의 수치는 규칙서(rules.js)에 있다.
@@ -382,14 +382,34 @@ SELECT d.dungeon_template_id, v.pack_number, m.monster_template_id, v.amount
  WHERE d.name = 'The Fallow Deep';
 
 
--- 10. 특성 5개. 단마다 하나, 가격 100~500골드에 해당 단 클리어가 조건이다(2026-12-15 계획표).
---     effect_key는 클라이언트 전투 규칙이 효과를 찾는 열쇠라 PR 6에서 같은 이름으로 쓴다.
-INSERT INTO talent_template (effect_key, tier, gold_cost, required_tier_cleared) VALUES
-  ('brutal_swing_wide',    1, 100, 1),
-  ('whirling_slash_wide',  2, 200, 2),
-  ('overhead_slam_refund', 3, 300, 3),
-  ('tilling_double_rage',  4, 400, 4),
-  ('spender_always_crit',  5, 500, 5);
+-- 10. 특성 12개와 포인트 가격(2026-12-20). 축 셋(단일·광역·생존)에 비용 1·1·2·3이라 총비용이 21이고, 살 수 있는
+--     포인트는 10이라 절반쯤만 고른다. effect_key는 클라이언트 전투 규칙이 효과를 찾는 열쇠다.
+--     n번째 포인트는 골드 100×n, 작물 셋(Wheat·Potato·Chili Pepper) 각 3×n, 2n단 클리어다. 수치는 잠정이다.
+INSERT INTO talent_template (effect_key, branch, point_cost) VALUES
+  ('thrust_execute',        'single',   1),
+  ('thrust_crit_rage',      'single',   1),
+  ('slam_vs_bleed',         'single',   2),
+  ('rage_cheap_slam',       'single',   3),
+  ('swing_extends_bleed',   'area',     1),
+  ('tilling_bleed',         'area',     1),
+  ('spin_momentum',         'area',     2),
+  ('bleed_spread',          'area',     3),
+  ('pickup_rage',           'survival', 1),
+  ('lunch_shield',          'survival', 1),
+  ('channel_guard',         'survival', 2),
+  ('interrupt_lunch_reset', 'survival', 3);
+
+INSERT INTO talent_point_template (point_number, gold_cost, crop_amount, required_tier_cleared) VALUES
+  ( 1,  100,  3,  2),
+  ( 2,  200,  6,  4),
+  ( 3,  300,  9,  6),
+  ( 4,  400, 12,  8),
+  ( 5,  500, 15, 10),
+  ( 6,  600, 18, 12),
+  ( 7,  700, 21, 14),
+  ( 8,  800, 24, 16),
+  ( 9,  900, 27, 18),
+  (10, 1000, 30, 20);
 
 
 -- 11. 개발용 플레이어 한 명. 시작 상태(장비·재료·밭·씨앗)를 넣는 일은

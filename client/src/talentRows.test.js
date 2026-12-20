@@ -1,45 +1,67 @@
 import { describe, expect, test } from 'vitest'
-import { talentRows } from './talentRows.js'
+import { nextPoint, spentPoints, talentColumns, toggled } from './talentRows.js'
 
-// 서버 templates.talents와 같은 모양. 순서는 seed.sql과 같다(단 1~5, 가격 100~500).
+// 서버 templates와 같은 모양. 갈래와 비용은 seed.sql에서 몇 개만 가져왔다.
 const TALENTS = [
-  { talentTemplateId: 1, effectKey: 'brutal_swing_wide', tier: 1, goldCost: 100, requiredTierCleared: 1 },
-  { talentTemplateId: 2, effectKey: 'whirling_slash_wide', tier: 2, goldCost: 200, requiredTierCleared: 2 },
-  { talentTemplateId: 3, effectKey: 'overhead_slam_refund', tier: 3, goldCost: 300, requiredTierCleared: 3 },
-  { talentTemplateId: 4, effectKey: 'tilling_double_rage', tier: 4, goldCost: 400, requiredTierCleared: 4 },
-  { talentTemplateId: 5, effectKey: 'spender_always_crit', tier: 5, goldCost: 500, requiredTierCleared: 5 },
+  { talentTemplateId: 1, effectKey: 'thrust_execute', branch: 'single', pointCost: 1 },
+  { talentTemplateId: 4, effectKey: 'rage_cheap_slam', branch: 'single', pointCost: 3 },
+  { talentTemplateId: 7, effectKey: 'spin_momentum', branch: 'area', pointCost: 2 },
+  { talentTemplateId: 9, effectKey: 'pickup_rage', branch: 'survival', pointCost: 1 },
 ]
-const profile = (overrides = {}) => ({ gold: 0, highestTierCleared: 0, talents: [], ...overrides })
-const stateOf = (rows, effectKey) => rows.find((row) => row.effectKey === effectKey).state
+const PRICES = [
+  { pointNumber: 1, goldCost: 100, cropAmount: 3, requiredTierCleared: 2 },
+  { pointNumber: 2, goldCost: 200, cropAmount: 6, requiredTierCleared: 4 },
+]
+const CROPS = [11, 12, 13]
+const stacks = (amount) => CROPS.map((stackTemplateId) => ({ stackTemplateId, amount }))
+const profile = (overrides = {}) => ({ gold: 0, highestTierCleared: 0, talentPoints: 0, talents: [], stacks: [], ...overrides })
 
-describe('talentRows', () => {
-  test('TR1: one row per talent, in the template order, keeping the price and the tier', () => {
-    const rows = talentRows(TALENTS, profile())
+describe('talentColumns', () => {
+  test('TR1: three columns in the single, area, survival order, keeping the template order', () => {
+    const columns = talentColumns(TALENTS, profile())
 
-    expect(rows.map((row) => row.effectKey)).toEqual(TALENTS.map((talent) => talent.effectKey))
-    expect(rows[2]).toMatchObject({ talentTemplateId: 3, tier: 3, goldCost: 300, requiredTierCleared: 3 })
+    expect(columns.map((column) => column.branch)).toEqual(['single', 'area', 'survival'])
+    expect(columns[0].talents.map((talent) => talent.talentTemplateId)).toEqual([1, 4])
   })
 
-  test('TR2: a talent whose tier is not cleared is locked, even with enough gold', () => {
-    const rows = talentRows(TALENTS, profile({ gold: 9999, highestTierCleared: 2 }))
+  test('TR2: what is left of the points decides between available and short', () => {
+    const [single, area, survival] = talentColumns(TALENTS, profile({ talentPoints: 3, talents: [1] }))
 
-    expect(stateOf(rows, 'whirling_slash_wide')).toBe('buyable')
-    expect(stateOf(rows, 'overhead_slam_refund')).toBe('locked')
+    expect(single.talents.map((talent) => talent.state)).toEqual(['selected', 'short'])
+    expect(area.talents[0].state).toBe('available')
+    expect(survival.talents[0].state).toBe('available')
   })
 
-  test('TR3: a cleared tier with too little gold is short, and exactly enough gold is buyable', () => {
-    expect(stateOf(talentRows(TALENTS, profile({ gold: 99, highestTierCleared: 1 })), 'brutal_swing_wide')).toBe('short')
-    expect(stateOf(talentRows(TALENTS, profile({ gold: 100, highestTierCleared: 1 })), 'brutal_swing_wide')).toBe('buyable')
+  test('TR3: spent points are the costs of the switched-on talents', () => {
+    expect(spentPoints(TALENTS, [4, 7])).toBe(5)
+    expect(spentPoints(TALENTS, [])).toBe(0)
   })
 
-  test('TR4: an owned talent is owned, before the tier and gold are looked at', () => {
-    const rows = talentRows(TALENTS, profile({ talents: [3] }))
+  test('TR4: a click adds the talent, and a second click takes it off', () => {
+    expect(toggled([1], 7)).toEqual([1, 7])
+    expect(toggled([1, 7], 1)).toEqual([7])
+  })
+})
 
-    expect(stateOf(rows, 'overhead_slam_refund')).toBe('owned')
-    expect(stateOf(rows, 'brutal_swing_wide')).toBe('locked')
+describe('nextPoint', () => {
+  test('TR5: the next price is the one after the bought points', () => {
+    expect(nextPoint(PRICES, CROPS, profile({ talentPoints: 1 }))).toMatchObject({ pointNumber: 2, goldCost: 200 })
+    expect(nextPoint(PRICES, CROPS, profile({ talentPoints: 2 }))).toEqual({ state: 'maxed' })
   })
 
-  test('TR5: a locked talent stays locked when the gold is short too (the tier is the reason shown first)', () => {
-    expect(stateOf(talentRows(TALENTS, profile({ gold: 0, highestTierCleared: 0 })), 'tilling_double_rage')).toBe('locked')
+  test('TR6: an uncleared tier is locked even with everything in the bag', () => {
+    const rich = profile({ gold: 999, highestTierCleared: 1, stacks: stacks(99) })
+
+    expect(nextPoint(PRICES, CROPS, rich).state).toBe('locked')
+  })
+
+  test('TR7: short gold or one short crop is short, and exactly enough is buyable', () => {
+    const exact = profile({ gold: 100, highestTierCleared: 2, stacks: stacks(3) })
+    const noChili = { ...exact, stacks: stacks(3).slice(0, 2) }
+
+    expect(nextPoint(PRICES, CROPS, exact).state).toBe('buyable')
+    expect(nextPoint(PRICES, CROPS, { ...exact, gold: 99 })).toMatchObject({ state: 'short', goldShort: true })
+    expect(nextPoint(PRICES, CROPS, noChili).state).toBe('short')
+    expect(nextPoint(PRICES, CROPS, noChili).crops.map((crop) => crop.short)).toEqual([false, false, true])
   })
 })

@@ -154,10 +154,10 @@ describe('createInitialState — initial layout (seam A)', () => {
   })
 
   test('A-talents: the owned effect keys are kept in state, and default to none', () => {
-    const owned = createInitialState(MONSTERS, [], true, 1, undefined, null, ['brutal_swing_wide'])
+    const owned = createInitialState(MONSTERS, [], true, 1, undefined, null, ['bleed_spread'])
     const none = createInitialState(MONSTERS, [])
 
-    expect(owned.talents).toEqual(['brutal_swing_wide'])
+    expect(owned.talents).toEqual(['bleed_spread'])
     expect(none.talents).toEqual([])
   })
 
@@ -2481,8 +2481,8 @@ const WITH_BOSS = [
 ]
 
 // 마지막 몬스터(쥐 한 마리)가 (x, y)에 서 있고, 플레이어가 바로 왼쪽 칸에서 한 방이면 죽이는 상태.
-function beforeLastKill(x, y, templates = WITH_BOSS) {
-  const base = createInitialState(templates, [{ packNumber: 1, monsterTemplateId: 1, amount: 1 }])
+function beforeLastKill(x, y, templates = WITH_BOSS, tier = 1) {
+  const base = createInitialState(templates, [{ packNumber: 1, monsterTemplateId: 1, amount: 1 }], true, tier)
   return {
     ...base,
     player: { x: x - 1, y, facing: 'right' },
@@ -3345,7 +3345,7 @@ describe('combatReducer — Packed Lunch (seam LU)', () => {
 
   test('LU10: the tooltip numbers are the rule numbers', () => {
     expect(skillNumbers(10).packedLunch).toEqual({
-      minPoints: 1, maxPoints: 5, healRatioPerPoint: 0.06, cooldownTicks: 250,
+      minPoints: 1, maxPoints: 5, healRatioPerPoint: 0.06, cooldownTicks: 250, shields: false,
     })
   })
 
@@ -3520,386 +3520,177 @@ describe('combatReducer — floor pickups (seam PK)', () => {
 })
 
 
-// 특성 1 brutal_swing_wide(2026-12-15 합의): Brutal Swing이 내 줄 + 앞 1줄(6칸)에서 내 줄 + 앞 2줄(9칸)이 된다.
-// 한 번에 맞는 수의 상한 5는 기본 스킬의 것이라 그대로고, 피해와 분노도 그대로다(범위만). 플레이어는 (5, 4)에서
-// 오른쪽을 보니 범위는 x 5~7, y 3~5의 아홉 칸이다.
-describe('talent brutal_swing_wide — Brutal Swing area 3×3 (T1)', () => {
-  const wide = (state) => ({ ...state, talents: ['brutal_swing_wide'] })
-  const WIDE_AREA = [
-    [5, 3], [5, 4], [5, 5],
-    [6, 3], [6, 4], [6, 5],
-    [7, 3], [7, 4], [7, 5],
-  ]
+// 특성 12개(2026-12-20 리뉴얼). 축 셋(단일·광역·생존)이고, 규칙은 state.talents에 effectKey가 있을 때만 달라진다.
+// 정답은 손으로 뽑았다(공격력 10: Furious 50, Swing 25, Slam 140×c, 출혈 지속 4초 + 2초×c).
+const withTalents = (state, ...talents) => ({ ...state, talents })
+const slam = (state) => combatReducer(state, { type: 'useSkill', skill: 'overheadSlam' })
+const bleedOf = (endTick, points = 5) => ({ endTick, points, nextTickTick: 20 })
+const eventOf = (state, type, ability) => state.events.find((e) => e.type === type && e.ability === ability)
 
-  test('T1-1: without the talent the area stays six tiles — the third row ahead is missed', () => {
-    expect(castSwing(swingWith([{ x: 7, y: 4 }])).monsters[0].hp).toBe(1000)
-    expect(castSwing(swingWith([{ x: 6, y: 4 }])).monsters[0].hp).toBe(975)
-  })
-
-  test('T1-2: with the talent all nine tiles are hit, one monster per swing', () => {
-    for (const [x, y] of WIDE_AREA) {
-      expect(castSwing(wide(swingWith([{ x, y }]))).monsters[0].hp).toBe(975)
-    }
-  })
-
-  test('T1-3: with the talent the tiles around the nine are still missed', () => {
-    // 세 칸 앞, 둘째 줄의 옆 2칸, 내 줄의 옆 2칸, 바로 뒤와 뒤 구석.
-    const outside = [[8, 3], [8, 4], [8, 5], [7, 2], [7, 6], [6, 2], [6, 6], [5, 2], [5, 6], [4, 3], [4, 4], [4, 5]]
-    for (const [x, y] of outside) {
-      const after = castSwing(wide(swingWith([{ x, y }])))
-      expect(after.monsters[0].hp).toBe(1000)
-      expect(after.rage).toBe(0)
-    }
-  })
-
-  test('T1-4: the nine tiles turn with the player — each way hits the far corner and misses the next tile', () => {
-    // 맞는 칸 하나(앞 2줄째의 구석)와 안 맞는 두 칸(세 줄째, 옆으로 한 칸 더)을 놓는다.
-    const cases = [
-      { facing: 'up', inside: { x: 6, y: 2 }, outside: [{ x: 5, y: 1 }, { x: 7, y: 2 }] },
-      { facing: 'down', inside: { x: 4, y: 6 }, outside: [{ x: 5, y: 7 }, { x: 3, y: 6 }] },
-      { facing: 'left', inside: { x: 3, y: 3 }, outside: [{ x: 2, y: 4 }, { x: 3, y: 2 }] },
-    ]
-    for (const { facing, inside, outside } of cases) {
-      const after = castSwing(wide(swingWith([inside, ...outside], { facing })))
-      expect(hpsOf(after)).toEqual([975, 1000, 1000])
-    }
-  })
-
-  test('T1-5: the cap of five stays — nine monsters in the area give five hits and 2.5c', () => {
-    const after = castSwing(wide(swingWith(WIDE_AREA.map(([x, y]) => ({ x, y })))))
-
-    expect(hpsOf(after).filter((hp) => hp === 975)).toHaveLength(5)
-    expect(after.rage).toBe(25)
-  })
-
-  test('T1-6: another talent leaves the area at six tiles', () => {
-    const other = { ...swingWith([{ x: 7, y: 4 }]), talents: ['whirling_slash_wide'] }
-
-    expect(castSwing(other).monsters[0].hp).toBe(1000)
-  })
-
-  test('T1-7: inSwingArea gives the painted tiles — (7, 4) only with the talent, (8, 4) never', () => {
+describe('skill areas', () => {
+  const painted = (inArea) => {
     const player = { x: 5, y: 4, facing: 'right' }
-
-    expect(inSwingArea(player, 7, 4, [])).toBe(false)
-    expect(inSwingArea(player, 7, 4, ['brutal_swing_wide'])).toBe(true)
-    expect(inSwingArea(player, 8, 4, ['brutal_swing_wide'])).toBe(false)
-  })
-
-  test('T1-8: the tooltip numbers read 3 wide and 2 deep, and 3 deep with the talent; the cap is 5 either way', () => {
-    expect(skillNumbers(10).brutalSwing).toMatchObject({ width: 3, depth: 2, maxTargets: 5 })
-    expect(skillNumbers(10, ['brutal_swing_wide']).brutalSwing).toMatchObject({ width: 3, depth: 3, maxTargets: 5 })
-  })
-})
-
-
-// 특성 2 whirling_slash_wide(2026-12-15 합의): Whirling Slash의 회전과 출혈이 닿는 범위가 사거리 1(3×3)에서 사거리 2(5×5)가
-// 된다. 피해와 한 바퀴의 시간은 그대로다. 플레이어는 (5, 4)에 서니 범위는 x 3~7, y 2~6의 스물다섯 칸이다.
-//
-// 몬스터는 dummy로 세운다: 어그로가 켜져 있으면 7틱 사이에 쫓아와 거리 2의 쥐도 거리 1에서 맞아서, 사거리를 못 잰다.
-// dummy는 체력을 지키므로(훈련장 허수아비) 체력이 아니라 그 틱의 피해 사건으로 누가 맞았는지 본다.
-describe('talent whirling_slash_wide — Whirling Slash range 5×5 (T2)', () => {
-  const wide = (state) => ({ ...state, talents: ['whirling_slash_wide'] })
-  const still = (specs, { rage = 10 } = {}) => {
-    const state = spinWith(specs, { rage })
-    return { ...state, monsters: state.monsters.map((m) => ({ ...m, dummy: true })) }
+    let tiles = 0
+    for (let x = 0; x < 12; x += 1) for (let y = 0; y < 9; y += 1) if (inArea(player, x, y)) tiles += 1
+    return tiles
   }
-  // 1c를 쓰면 틱 7에 한 번 100이 들어간다. 출혈 틱(2초)은 그 뒤라 섞이지 않는다. 그 틱에 회전을 맞은 몬스터의 id 목록.
-  const spunAt7 = (state) =>
-    runTicks(castSpinOnly(state), 7).events
-      .filter((e) => e.type === 'damage' && e.ability === 'whirlingSlash')
-      .map((e) => e.target)
 
-  const ALL_25 = []
-  for (let y = 2; y <= 6; y++) for (let x = 3; x <= 7; x++) ALL_25.push([x, y])
-
-  test('T2-1: without the talent the spin reaches range 1 only — (6, 4) is hit and (7, 4) is not', () => {
-    expect(spunAt7(still([{ x: 6, y: 4 }]))).toEqual([0])
-    expect(spunAt7(still([{ x: 7, y: 4 }]))).toEqual([])
-  })
-
-  test('T2-2: with the talent all twenty-five tiles are hit, one monster per spin', () => {
-    for (const [x, y] of ALL_25) {
-      expect(spunAt7(wide(still([{ x, y }])))).toEqual([0])
-    }
-  })
-
-  test('T2-3: with the talent the tiles at range 3 are still missed', () => {
-    for (const [x, y] of [[8, 4], [2, 4], [5, 1], [5, 7], [8, 7]]) {
-      expect(spunAt7(wide(still([{ x, y }])))).toEqual([])
-    }
-  })
-
-  test('T2-4: the bleed reaches range 2 with the talent, and only range 1 without it', () => {
-    const bleeds = (state) => castSpin(state).monsters.map((m) => m.bleed !== null)
-
-    expect(bleeds(wide(still([{ x: 7, y: 4 }, { x: 8, y: 4 }])))).toEqual([true, false])
-    expect(bleeds(still([{ x: 7, y: 4 }, { x: 6, y: 4 }]))).toEqual([false, true])
-  })
-
-  test('T2-5: the range is checked again on every tick — a monster that left to range 3 wastes the tick', () => {
-    const cast = castSpinOnly(wide(still([{ x: 7, y: 4 }])))
-    const left = { ...cast, monsters: cast.monsters.map((m) => ({ ...m, x: 8 })) }
-
-    expect(runTicks(left, 7).events.filter((e) => e.type === 'damage')).toEqual([])
-  })
-
-  test('T2-6: another talent leaves the spin at range 1', () => {
-    const other = { ...still([{ x: 7, y: 4 }]), talents: ['brutal_swing_wide'] }
-
-    expect(spunAt7(other)).toEqual([])
-  })
-
-  test('T2-7: inSpinArea gives the painted tiles — (7, 4) only with the talent, (8, 4) never', () => {
-    const player = { x: 5, y: 4, facing: 'right' }
-
-    expect(inSpinArea(player, 7, 4, [])).toBe(false)
-    expect(inSpinArea(player, 7, 4, ['whirling_slash_wide'])).toBe(true)
-    expect(inSpinArea(player, 8, 4, ['whirling_slash_wide'])).toBe(false)
-  })
-
-  test('T2-8: the tooltip numbers give the size, 3 and 5 with the talent', () => {
-    expect(skillNumbers(10).whirlingSlash.size).toBe(3)
-    expect(skillNumbers(10, ['whirling_slash_wide']).whirlingSlash.size).toBe(5)
+  test('TA0: Brutal Swing paints six tiles and Whirling Slash nine', () => {
+    expect(painted(inSwingArea)).toBe(6)
+    expect(painted(inSpinArea)).toBe(9)
   })
 })
 
+describe('talents — single target', () => {
+  const lowTarget = (hp) => {
+    const state = skillReady(hp)
+    return { ...state, monsters: state.monsters.map((m) => ({ ...m, maxHp: 1000 })) }
+  }
 
-// 특성 3 overhead_slam_refund(2026-12-15 합의): Overhead Slam을 5c로 쓰면 2c(20 단위)를 돌려받는다. 4c 이하는 환불이
-// 없다. 피해는 그대로고, 쏠 수 없을 때(대상 없음·거리 밖·1c 미만)는 분노를 쓰지 않으니 돌려받을 것도 없다.
-// 환불은 확률이 아니라 조건이라 시드 난수를 쓰지 않는다. 기댓값은 5c Slam 700, 분노 50 → 20이다.
-describe('talent overhead_slam_refund — Overhead Slam at 5c gives back 2c (T3)', () => {
-  const slam = (state) => combatReducer(state, { type: 'useSkill', skill: 'overheadSlam' })
-  const furious = (state) => combatReducer(state, { type: 'useSkill', skill: 'furiousThrust' })
-  const refunding = (state) => ({ ...state, talents: ['overhead_slam_refund'] })
-  const withRage = (state, rage) => ({ ...state, rage })
-
-  test('T3-1: without the talent a 5c Slam leaves no Rage', () => {
-    const after = slam(withRage(skillReady(), 50))
-
-    expect(after.rage).toBe(0)
-    expect(after.monsters[0].hp).toBe(300)
+  test('TA1: thrust_execute doubles the Rage at 30% health or less, read before the hit', () => {
+    expect(castFurious(withTalents(lowTarget(300), 'thrust_execute')).rage).toBe(20)
+    // 31%에서 때려 30% 아래로 내려가도 이번 타는 한 배다.
+    expect(castFurious(withTalents(lowTarget(310), 'thrust_execute')).rage).toBe(10)
+    expect(castFurious(lowTarget(300)).rage).toBe(10)
   })
 
-  test('T3-2: with the talent a 5c Slam gives back 2c and still deals 700', () => {
-    const after = slam(refunding(withRage(skillReady(), 50)))
+  test('TA2: thrust_crit_rage adds 0.5 Rage only when the Thrust crits', () => {
+    const critting = { ...skillReady(), playerCrit: 1e9, rngState: 1 }
 
-    expect(after.rage).toBe(20)
-    expect(after.monsters[0].hp).toBe(300)
+    expect(castFurious(withTalents(critting, 'thrust_crit_rage')).rage).toBe(15)
+    expect(castFurious(critting).rage).toBe(10)
+    expect(castFurious(withTalents(skillReady(), 'thrust_crit_rage')).rage).toBe(10)
   })
 
-  test('T3-3: with the talent 1c to 4c give nothing back', () => {
-    for (const rage of [10, 20, 30, 40]) {
-      expect(slam(refunding(withRage(skillReady(), rage))).rage).toBe(0)
-    }
+  test('TA3: slam_vs_bleed makes a Slam on a bleeding target 25% harder', () => {
+    const base = skillReady(2000)
+    const bleeding = { ...base, rage: 50, monsters: base.monsters.map((m) => ({ ...m, bleed: bleedOf(100) })) }
+
+    expect(eventOf(slam(withTalents(bleeding, 'slam_vs_bleed')), 'damage', 'overheadSlam').amount).toBe(875)
+    expect(eventOf(slam(bleeding), 'damage', 'overheadSlam').amount).toBe(700)
+    expect(eventOf(slam(withTalents({ ...base, rage: 50 }, 'slam_vs_bleed')), 'damage', 'overheadSlam').amount).toBe(700)
   })
 
-  test('T3-4: with the talent a 5c Slam that kills the target still gives back 2c', () => {
-    const after = slam(refunding(withRage(skillReady(700), 50)))
+  test('TA4: rage_cheap_slam keeps 1 Rage during Market Price Rage, from 2 Rage up, at full damage', () => {
+    const raging = (rage) => ({ ...skillReady(2000), rage, marketPriceRage: { endTick: 150, readyTick: 600 } })
+    const cheap = (rage) => slam(withTalents(raging(rage), 'rage_cheap_slam'))
 
-    expect(after.monsters).toHaveLength(0)
-    expect(after.rage).toBe(20)
-  })
-
-  test('T3-5: with the talent a Slam that cannot fire gives nothing back — no target, out of range, under 1c', () => {
-    const ready = refunding(withRage(skillReady(), 50))
-    const noTarget = { ...ready, targetId: null }
-    const far = { ...ready, player: { ...ready.player, x: ready.player.x - 3 } }
-    const half = refunding(withRage(skillReady(), 5))
-
-    expect(slam(noTarget).rage).toBe(50)
-    expect(slam(far).rage).toBe(50)
-    expect(slam(half).rage).toBe(5)
-  })
-
-  test('T3-6: another talent gives no refund', () => {
-    const other = { ...withRage(skillReady(), 50), talents: ['brutal_swing_wide'] }
-
-    expect(slam(other).rage).toBe(0)
-  })
-
-  test('T3-7: a remembered Slam that fires at 5c gives back 2c as well', () => {
-    // Furious Thrust takes 40 to 50 and the GCD lasts to tick 10. Slam pressed on tick 7 is remembered and fires on tick 10.
-    const first = furious(refunding(withRage(skillReady(), 40)))
-    const queued = slam(runTicks(first, 7))
-
-    expect(runTicks(queued, 3).rage).toBe(20)
-  })
-
-  test('T3-8: the tooltip numbers give the refund, 0 without the talent and 2c (20 units) with it', () => {
-    expect(skillNumbers(10).overheadSlam.refund).toBe(0)
-    expect(skillNumbers(10, ['overhead_slam_refund']).overheadSlam.refund).toBe(20)
+    expect(cheap(50).rage).toBe(10)
+    expect(eventOf(cheap(50), 'damage', 'overheadSlam').amount).toBe(840)
+    expect(cheap(20).rage).toBe(10)
+    expect(cheap(10).rage).toBe(0)
+    expect(slam(raging(50)).rage).toBe(0)
+    expect(slam(withTalents({ ...skillReady(2000), rage: 50 }, 'rage_cheap_slam')).rage).toBe(0)
   })
 })
 
-
-// 특성 4 tilling_double_rage(2026-12-15 합의): 플레이어가 Tilling의 균열 안에 서 있는 동안 Brutal Swing이 맞힌 한 명당
-// 분노가 2배(5 → 10)다. 서 있는 것은 플레이어의 칸이고 몬스터가 아니다. 한 번에 맞는 수의 상한 5는 그대로지만, 2배라서
-// 균열 안에서는 5명이 한 번에 5c를 채운다(스펙 노트의 "항상 두 번"은 균열 밖의 이야기가 된다). 분노 상한 5c는 그대로 적용된다.
-describe('talent tilling_double_rage — Brutal Swing makes double Rage inside the rift (T4)', () => {
-  // 플레이어는 (5, 4). 균열은 (x, y) 중심 3×3으로 틱 0~150 동안 켜져 있다.
-  const riftAt = (state, x, y) => ({ ...state, tilling: { endTick: 150, readyTick: 300, x, y } })
-  const doubling = (state) => ({ ...state, talents: ['tilling_double_rage'] })
-  const SIX = [[5, 3], [5, 4], [5, 5], [6, 3], [6, 4], [6, 5]]
-  const specsOf = (count) => SIX.slice(0, count).map(([x, y]) => ({ x, y }))
-  const rageOf = (state) => castSwing(state).rage
-
-  test('T4-1: without the talent a swing inside the rift makes 0.5c per target', () => {
-    expect(rageOf(riftAt(swingWith(specsOf(1)), 5, 4))).toBe(5)
-  })
-
-  test('T4-2: with the talent inside the rift each target gives 1c — 1, 3 and 5 targets make 1c, 3c and 5c', () => {
-    for (const [count, rage] of [[1, 10], [3, 30], [5, 50]]) {
-      expect(rageOf(doubling(riftAt(swingWith(specsOf(count)), 5, 4)))).toBe(rage)
+describe('talents — area', () => {
+  test('TA5: swing_extends_bleed adds 1 s, never past the full duration, and keeps a longer carry', () => {
+    const endAfterSwing = (endTick, talents = ['swing_extends_bleed']) => {
+      const state = swingWith([{ x: 6, y: 4, bleed: bleedOf(endTick) }])
+      return castSwing(withTalents(state, ...talents)).monsters[0].bleed.endTick
     }
+
+    expect(endAfterSwing(50)).toBe(60)
+    expect(endAfterSwing(135)).toBe(140)
+    expect(endAfterSwing(160)).toBe(160)
+    expect(endAfterSwing(50, [])).toBe(50)
   })
 
-  test('T4-3: with the talent but no rift each target gives 0.5c', () => {
-    expect(rageOf(doubling(swingWith(specsOf(3))))).toBe(15)
+  test('TA6: tilling_bleed bleeds what stands in the new rift and leaves a running bleed alone', () => {
+    const state = swingWith([{ x: 6, y: 4 }, { x: 7, y: 4 }, { x: 4, y: 4, bleed: bleedOf(100) }])
+    const [inside, outside, already] = useTilling(withTalents(state, 'tilling_bleed')).monsters
+
+    expect(inside.bleed).toEqual({ endTick: 80, points: 2, nextTickTick: 20 })
+    expect(outside.bleed).toBeNull()
+    expect(already.bleed).toEqual(bleedOf(100))
+    expect(useTilling(state).monsters[0].bleed).toBeNull()
   })
 
-  test('T4-4: with the talent a swing on the tick the rift ends is single', () => {
-    const ended = { ...doubling(riftAt(swingWith(specsOf(3)), 5, 4)), tick: 150 }
+  test('TA7: spin_momentum doubles the next swing that hits after a finished spin, once', () => {
+    const state = withTalents(spinWith([{ x: 6, y: 4, hp: 100000 }], { rage: 10 }), 'spin_momentum')
+    const spun = runTicks(castSpinOnly(state), 10)
 
-    expect(rageOf(ended)).toBe(15)
+    expect(spun.momentum).toBe(true)
+    const swung = castSwing(spun)
+    expect(swung.rage).toBe(10)
+    expect(swung.momentum).toBe(false)
+    expect(runTicks(castSpinOnly({ ...state, talents: [] }), 10).momentum).toBe(false)
   })
 
-  test('T4-5: the rift edge counts — a rift centered one tile away doubles, two tiles away does not', () => {
-    expect(rageOf(doubling(riftAt(swingWith(specsOf(2)), 6, 4)))).toBe(20)
-    expect(rageOf(doubling(riftAt(swingWith(specsOf(2)), 7, 4)))).toBe(10)
+  test('TA8: spin_momentum is kept through a swing that hits nobody', () => {
+    const state = withTalents({ ...swingWith([{ x: 20, y: 4 }]), momentum: true }, 'spin_momentum')
+
+    expect(castSwing(state).momentum).toBe(true)
   })
 
-  test('T4-6: monsters standing in the rift do not count when the player stands outside it', () => {
-    // 균열 (7, 4)는 x 6~8을 덮는다. 쥐는 (6, 4)에 있지만 플레이어 (5, 4)는 균열 밖이다.
-    expect(rageOf(doubling(riftAt(swingWith([{ x: 6, y: 4 }]), 7, 4)))).toBe(5)
+  test('TA9: bleed_spread moves what is left of a dead bleed to the monsters next to it', () => {
+    const state = swingWith([{ x: 6, y: 4, hp: 10, bleed: bleedOf(100) }, { x: 7, y: 4 }, { x: 8, y: 4 }])
+    const after = castSwing(withTalents(state, 'bleed_spread'))
+
+    expect(after.monsters.map((m) => m.bleed ?? null)).toEqual([bleedOf(100), null])
+    expect(castSwing(state).monsters[0].bleed).toBeNull()
   })
 
-  test('T4-7: Rage stops at 5c — 3.5c plus two doubled targets would be 5.5c and gives 5c (single would give 4.5c)', () => {
-    const state = { ...doubling(riftAt(swingWith(specsOf(2)), 5, 4)), rage: 35 }
+  test('TA10: bleed_spread also works when the bleed itself kills, and a longer bleed is not replaced', () => {
+    const dying = { x: 6, y: 4, hp: 10, bleed: { endTick: 100, points: 5, nextTickTick: 1 } }
+    const longer = { x: 7, y: 4, hp: 100000, bleed: bleedOf(120, 3) }
+    const bare = { x: 6, y: 5, hp: 100000 }
+    const after = runTicks(withTalents(swingWith([dying, longer, bare]), 'bleed_spread'), 1)
 
-    expect(rageOf(state)).toBe(50)
-  })
-
-  test('T4-8: a swing that hits nobody makes no Rage, even in the rift', () => {
-    expect(rageOf(doubling(riftAt(swingWith([{ x: 9, y: 4 }]), 5, 4)))).toBe(0)
-  })
-
-  test('T4-9: only Brutal Swing doubles — Furious Thrust in the rift still makes 1c', () => {
-    // skillReady는 플레이어를 (9, 4)에 세운다. 균열도 거기에 둔다.
-    const state = doubling(riftAt(skillReady(), 9, 4))
-    const after = combatReducer(state, { type: 'useSkill', skill: 'furiousThrust' })
-
-    expect(after.rage).toBe(10)
-  })
-
-  test('T4-10: another talent gives no doubling', () => {
-    const other = { ...riftAt(swingWith(specsOf(3)), 5, 4), talents: ['overhead_slam_refund'] }
-
-    expect(rageOf(other)).toBe(15)
-  })
-
-  test('T4-11: the tooltip numbers give the rift Rage per target, null without the talent and 10 with it', () => {
-    expect(skillNumbers(10).brutalSwing.riftRageGain).toBeNull()
-    expect(skillNumbers(10, ['tilling_double_rage']).brutalSwing.riftRageGain).toBe(10)
+    expect(after.monsters.map((m) => m.bleed)).toEqual([bleedOf(120, 3), { endTick: 100, points: 5, nextTickTick: 21 }])
   })
 })
 
+describe('talents — survival', () => {
+  const lying = (changes) => ({ ...emptyCorridor(), pickups: [{ id: 0, x: 0, y: 4, readyTick: 0 }], playerHp: 1000, ...changes })
+  const lunch = (state) => combatReducer(state, { type: 'useSkill', skill: 'packedLunch' })
+  // 쥐 한 마리(자동 공격 10)가 옆에서 1틱에 때린다.
+  const hitting = (changes) => ({ ...swingWith([{ x: 6, y: 4, nextAttackTick: 1 }]), ...changes })
 
-// 특성 5 spender_always_crit(2026-12-16 합의): 5c Overhead Slam은 항상 치명타다. 범위는 Slam만이고 Whirling Slash는 빠진다.
-// 강제여도 시드 난수는 한 번 뽑고 결과만 덮어써서, 특성 유무와 상관없이 이후 난수열이 같다. 시드가 없으면 굴림 없이 강제만 적용된다.
-describe('talent spender_always_crit — Overhead Slam at 5c always crits (T5)', () => {
-  const slam = (state) => combatReducer(state, { type: 'useSkill', skill: 'overheadSlam' })
-  const withRage = (state, rage) => ({ ...state, rage })
-  const alwaysCritting = (state) => ({ ...state, talents: ['spender_always_crit'] })
-  // 자연 굴림이 절대 성공하지 않는다(확률이 음수). 강제 치명타가 아니면 치명타가 나올 수 없는 조건이다.
-  const neverRolls = (state) => ({ ...state, playerCrit: 0, playerCritBonus: -1, rngState: 1 })
-  const slamHit = (state) => state.events.find((e) => e.type === 'damage' && e.ability === 'overheadSlam')
-
-  test('T5-1: with the talent a 5c Slam crits even when the natural roll cannot — 1400 and crit:true', () => {
-    const after = slam(alwaysCritting(neverRolls(withRage(skillReady(2000), 50))))
-
-    expect(slamHit(after).crit).toBe(true)
-    expect(slamHit(after).amount).toBe(1400)
-    expect(after.monsters[0].hp).toBe(600)
+  test('TA11: pickup_rage gives 1 Rage for a pickup taken while wounded', () => {
+    expect(runTicks(lying({ talents: ['pickup_rage'] }), 1).rage).toBe(10)
+    expect(runTicks(lying(), 1).rage).toBe(0)
+    expect(runTicks(lying({ talents: ['pickup_rage'], playerHp: 2000 }), 1).rage).toBe(0)
   })
 
-  test('T5-2: with the talent 1c to 4c Slams are not forced to crit', () => {
-    for (const rage of [10, 20, 30, 40]) {
-      const hit = slamHit(slam(alwaysCritting(neverRolls(withRage(skillReady(), rage)))))
+  test('TA12: lunch_shield keeps what ran past full health as a shield', () => {
+    const wounded = { ...skillReady(), rage: 20, playerHp: 1900 }
 
-      expect(hit.crit).toBe(false)
-      expect(hit.amount).toBe((rage / 10) * 140)
-    }
+    expect(lunch(withTalents(wounded, 'lunch_shield')).shield).toBe(140)
+    expect(lunch(wounded).shield).toBe(0)
   })
 
-  test('T5-3: without the talent a 5c Slam is not forced to crit', () => {
-    const hit = slamHit(slam(neverRolls(withRage(skillReady(), 50))))
+  test('TA13: a shield soaks a hit first, and the event says what health really lost', () => {
+    const soaked = runTicks(hitting({ shield: 4 }), 1)
 
-    expect(hit.crit).toBe(false)
-    expect(hit.amount).toBe(700)
+    expect(soaked.playerHp).toBe(1994)
+    expect(soaked.shield).toBe(0)
+    expect(eventOf(soaked, 'damage', 'autoAttack')).toMatchObject({ amount: 6, absorbed: 4 })
   })
 
-  test('T5-4: without a seed a 5c Slam still crits with the talent, and never without it', () => {
-    const seedless = (state) => ({ ...state, rngState: null })
+  test('TA14: channel_guard takes 30% off hits only while Whirling Slash channels', () => {
+    const channel = { ticksLeft: 3, nextTickTick: 50 }
 
-    expect(slamHit(slam(alwaysCritting(seedless(withRage(skillReady(), 50))))).crit).toBe(true)
-    expect(slamHit(slam(seedless(withRage(skillReady(), 50)))).crit).toBe(false)
+    expect(runTicks(hitting({ channel, talents: ['channel_guard'] }), 1).playerHp).toBe(1993)
+    expect(runTicks(hitting({ talents: ['channel_guard'] }), 1).playerHp).toBe(1990)
+    expect(runTicks(hitting({ channel }), 1).playerHp).toBe(1990)
   })
 
-  test('T5-5: the forced crit still draws once, so the random sequence matches a Slam without the talent', () => {
-    const base = neverRolls(withRage(skillReady(), 50))
+  test('TA15: interrupt_lunch_reset readies Packed Lunch on a real interrupt only', () => {
+    const casting = { ...runTicks(spitters([{ x: 21, y: 4 }]), 22), packedLunch: { readyTick: 500 } }
 
-    expect(slam(alwaysCritting(base)).rngState).toBe(slam(base).rngState)
-    expect(slam(base).rngState).not.toBe(base.rngState)
+    expect(corkIt(withTalents(casting, 'interrupt_lunch_reset')).packedLunch.readyTick).toBe(22)
+    expect(corkIt(casting).packedLunch.readyTick).toBe(500)
+    const idle = withTalents({ ...skillReady(), packedLunch: { readyTick: 500 } }, 'interrupt_lunch_reset')
+    expect(corkIt(idle).packedLunch.readyTick).toBe(500)
   })
 
-  test('T5-6: the crit deals exactly twice the plain damage, rounded once, with armor and the cooldown multiplier', () => {
-    const armored = (state) => ({
-      ...state,
-      playerAttackPower: 13,
-      monsters: state.monsters.map((m) => ({ ...m, armor: 300 })),
-    })
-    const plain = slamHit(slam(armored(neverRolls(withRage(skillReady(), 50))))).amount
-    const forced = slamHit(slam(alwaysCritting(armored(neverRolls(withRage(skillReady(), 50)))))).amount
+  test('TA16: the practice reset clears a shield and momentum', () => {
+    const base = swingWith([{ x: 6, y: 4, dummy: true }])
+    const after = combatReducer({ ...base, shield: 100, momentum: true }, { type: 'reset' })
 
-    // 반올림을 한 번만 하므로 비치명타의 2배와 최대 1 차이가 난다(두 번 반올림하면 더 벌어질 수 있다).
-    expect(plain).toBeGreaterThan(0)
-    expect(Math.abs(forced - plain * 2)).toBeLessThanOrEqual(1)
-  })
-
-  test('T5-7: together with overhead_slam_refund a 5c Slam both crits and gives back 2c', () => {
-    const both = { ...alwaysCritting(neverRolls(withRage(skillReady(), 50))), talents: ['spender_always_crit', 'overhead_slam_refund'] }
-    const after = slam(both)
-
-    expect(slamHit(after).crit).toBe(true)
-    expect(after.rage).toBe(20)
-  })
-
-  test('T5-8: Furious Thrust and Brutal Swing are not forced to crit', () => {
-    const base = alwaysCritting(neverRolls(withRage(skillReady(), 50)))
-    const thrust = combatReducer(base, { type: 'useSkill', skill: 'furiousThrust' })
-
-    expect(thrust.events.find((e) => e.type === 'damage' && e.ability === 'furiousThrust').crit).toBe(false)
-    expect(castSwing(alwaysCritting(neverRolls(swingWith([{ x: 6, y: 4 }])))).events.find((e) => e.type === 'damage').crit).toBe(false)
-  })
-
-  test('T5-9: another talent does not force a crit', () => {
-    const other = { ...neverRolls(withRage(skillReady(), 50)), talents: ['overhead_slam_refund'] }
-
-    expect(slamHit(slam(other)).crit).toBe(false)
-  })
-
-  test('T5-10: a 5c Whirling Slash is not forced to crit, neither its channel ticks nor its bleed', () => {
-    const state = alwaysCritting(neverRolls(spinWith([{ x: 6, y: 4, hp: 100000 }], { rage: 50, targetId: 0 })))
-    const hits = playerHitsOver(castSpin(state), 60)
-
-    expect(hits.length).toBeGreaterThan(0)
-    expect(hits.every((e) => e.crit === false)).toBe(true)
-  })
-
-  test('T5-11: the tooltip numbers tell whether the 5c Slam always crits', () => {
-    expect(skillNumbers(10).overheadSlam.alwaysCrit).toBe(false)
-    expect(skillNumbers(10, ['spender_always_crit']).overheadSlam.alwaysCrit).toBe(true)
+    expect(after).toMatchObject({ shield: 0, momentum: false })
   })
 })
 
@@ -4116,7 +3907,7 @@ describe('combatReducer — Cork It (seam CI)', () => {
   })
 
   test('CI8: the tooltip number is the 10 s cooldown', () => {
-    expect(skillNumbers(10).corkIt).toEqual({ cooldownTicks: 100 })
+    expect(skillNumbers(10).corkIt).toEqual({ cooldownTicks: 100, resetsLunch: false })
   })
 })
 
@@ -4233,5 +4024,94 @@ describe('combatReducer — the boss drains (seam RD)', () => {
 
     const roots = drainBossAt(beside, { tier: 5, overrides: { nextRootsTick: 120 } })
     expect(eventsOver(roots, 160, 'cast', 'drain').map((e) => e.tick)).toEqual([140])
+  })
+})
+
+// 무리 호출(12단부터, 2026-12-20). 보스가 체력 절반 이하가 되면 2초 시전 뒤 씨뱉이 2 + 쥐 5가 합류한다.
+const WITH_SWARM = [
+  ...WITH_BOSS.map((m) => (m.monsterTemplateId === 1 ? { ...m, name: 'Field Rat' } : m)),
+  { monsterTemplateId: 6, name: 'Seedspitter', hp: 750, armor: 0, autoAttack: 10, autoAttackSeconds: 2, isRanged: true },
+]
+
+describe('combatReducer — Call the Swarm (seam SM)', () => {
+  // 보스가 (20, 4), 플레이어가 바로 왼쪽. 체력은 최대의 hpRatio배다.
+  const facing = (hpRatio, { tier = 12, overrides = {} } = {}) => {
+    const spawned = castFurious(beforeLastKill(20, 4, WITH_SWARM, tier))
+    return {
+      ...spawned,
+      targetId: null,
+      player: { x: 18, y: 4, facing: 'right' },
+      monsters: spawned.monsters.map((m) => ({
+        ...m, x: 20, y: 4, hp: Math.floor(m.maxHp * hpRatio), nextAttackTick: 1000, nextChargeTick: 1000,
+        nextRootsTick: 1000, nextDrainTick: 1000, ...overrides,
+      })),
+    }
+  }
+  const cast = (state) => state.events.filter((e) => e.type === 'cast' && e.ability === 'summon')
+
+  test('SM1: tier 12 up has it, tier 11 does not', () => {
+    expect(bossMechanicsFor(11)).not.toContain('summon')
+    expect(bossMechanicsFor(12)).toContain('summon')
+    expect(runTicks(facing(0.4, { tier: 11 }), 40).monsters).toHaveLength(1)
+  })
+
+  test('SM2: it starts at half health, not above, and the swarm joins after 2 s', () => {
+    expect(runTicks(facing(0.51), 40).monsters).toHaveLength(1)
+
+    const casting = runTicks(facing(0.5), 1)
+    expect(cast(casting)).toHaveLength(1)
+    expect(runTicks(casting, 19).monsters).toHaveLength(1)
+
+    const joined = runTicks(casting, 20)
+    const adds = joined.monsters.filter((m) => m.summoned)
+    expect(adds.map((m) => m.monsterTemplateId)).toEqual([6, 6, 1, 1, 1, 1, 1])
+    expect(adds.every((m) => m.aggro && m.nextAttackTick > joined.tick)).toBe(true)
+    expect(new Set(joined.monsters.map((m) => m.id)).size).toBe(8)
+    expect(joined.events.filter((e) => e.type === 'spawn')).toHaveLength(7)
+  })
+
+  test('SM3: the Seedspitters land on the far side of the boss from the player', () => {
+    const xs = (state) => runTicks(state, 21).monsters.filter((m) => m.ranged).map((m) => m.x)
+    const fromLeft = facing(0.5)
+
+    expect(xs(fromLeft)).toEqual([26, 26])
+    expect(xs({ ...fromLeft, player: { x: 22, y: 4, facing: 'left' } })).toEqual([14, 14])
+  })
+
+  test('SM4: it happens once', () => {
+    const after = runTicks(facing(0.5), 120)
+
+    expect(after.monsters).toHaveLength(8)
+  })
+
+  test('SM5: Cork It cannot stop it', () => {
+    const casting = runTicks(facing(0.5), 1)
+    const pressed = corkIt({ ...casting, player: { x: 18, y: 4, facing: 'right' } })
+
+    expect(pressed.events.some((e) => e.type === 'interrupt')).toBe(false)
+    expect(runTicks(pressed, 20).monsters).toHaveLength(8)
+  })
+
+  test('SM6: it waits for a drain, and a drain waits for it', () => {
+    const draining = facing(0.3, { overrides: { drain: { startTick: 0, nextHealTick: 100, endTick: 100 } } })
+    expect(cast(runTicks(draining, 1))).toHaveLength(0)
+
+    const casting = runTicks(facing(0.5, { overrides: { nextDrainTick: 0, nextChargeTick: 1000 } }), 1)
+    expect(casting.monsters[0].summon).not.toBeNull()
+    expect(runTicks(casting, 10).monsters[0].drain).toBeNull()
+  })
+
+  test('SM7: killing the boss leaves the swarm, and the run clears when it is gone', () => {
+    const joined = runTicks(facing(0.5), 21)
+    const bossDown = castFurious({
+      ...joined,
+      targetId: 1,
+      gcdReadyTick: 0,
+      player: { x: 18, y: 4, facing: 'right' },
+      monsters: joined.monsters.map((m) => (m.summoned ? m : { ...m, hp: 1 })),
+    })
+
+    expect(bossDown.monsters).toHaveLength(7)
+    expect(bossDown.cleared).toBe(false)
   })
 })

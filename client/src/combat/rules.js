@@ -144,37 +144,12 @@ const SKILLS = {
 const LUNCH_HEAL_PER_POINT = 0.06;
 export const LUNCH_COOLDOWN_TICKS = secondsToTicks(25);
 
-// The tilling_double_rage talent: while the player stands in Tilling's rift, each
-// target Brutal Swing hits gives double Rage. "Standing" is the player's tile, not
-// the monster's. The cap of 5 targets is unchanged, but doubled it means 5 targets
-// give a full 5c in one swing, which the spec's "always two swings" assumed away;
-// that now holds only outside the rift (balance pass, backlog 2026-12-15).
-const RIFT_RAGE_MULTIPLIER = 2;
-
-// Rage one target of an area skill gives right now. Only the swing is an area
-// builder, so the talent check sits here and not in the skill table.
-function swingRageGain(state, skill) {
-  const doubled = state.talents.includes('tilling_double_rage') && inRift(state, state.player);
-  return skill.rageGain * (doubled ? RIFT_RAGE_MULTIPLIER : 1);
-}
-
 // Brutal Swing's area: my row plus one row ahead, 3 wide. Two rows ahead reached
 // monsters behind the player, so backing off while swinging hit everything.
 // Monsters overlap on a tile, so more than 5 can stand in the area and the cap
 // matters. 25 per target is half of Furious Thrust, so hitting 2 equals a
 // single-target builder.
 const SWING_ROWS = 1;
-// The brutal_swing_wide talent adds a third row (my row + 2 ahead, 3×3). It also
-// brings back hits on a chaser behind a retreating player, the hole that the
-// one-row reach closed (backlog, "Brutal Swing's reach"); accepted as its price.
-// The cap of 5 is the base skill's and stays.
-const WIDE_SWING_ROWS = 2;
-
-// Rows ahead of my own that Brutal Swing reaches. The only place that looks at the
-// talent, so the hit test, the painted area and the tooltip cannot disagree.
-function swingRows(talents) {
-  return talents.includes('brutal_swing_wide') ? WIDE_SWING_ROWS : SWING_ROWS;
-}
 const SWING_HALF_WIDTH = 1;
 const SWING_MAX_TARGETS = 5;
 
@@ -186,20 +161,7 @@ const SWING_MAX_TARGETS = 5;
 const SPIN_TICK_INTERVAL = secondsToTicks(0.7);
 const SPIN_TICK_COEFFICIENT = 10;
 
-// How far the spin and its bleed reach. The brutal_swing_wide talent has a twin,
-// whirling_slash_wide: range 2 (5×5). Monsters all chase to range 1, so on a
-// standing player it adds almost nothing (3.95 → 4.00 of 4 in range, measured); it
-// pays off when retreating, as a chaser trails two tiles behind (1.0 → 3.0 of 4).
-// That kiting is accepted as the price, like the wide swing's (backlog, 2026-12-15).
-// The only place that looks at the talent, so the channel tick, the bleed, the
-// painted tiles and the tooltip cannot disagree.
-const WIDE_SPIN_RANGE = 2;
-
-function spinRange(talents) {
-  return talents.includes('whirling_slash_wide') ? WIDE_SPIN_RANGE : MELEE_RANGE;
-}
-
-// Whirling Slash's bleed hits every enemy within the spin range when the channel starts.
+// Whirling Slash's bleed hits every enemy within melee range when the channel starts.
 // Duration is 4 s + 2 s per point, a multiple of the 2 s tick so ticks fit
 // exactly. Tick damage ignores armor.
 const BLEED_BASE_TICKS = secondsToTicks(4);
@@ -238,7 +200,7 @@ export const COOLDOWN_SKILLS = {
 // damage the player deals.
 const MARKET_PRICE_RAGE_MULTIPLIER = 1.2;
 
-// Tilling's rift is fixed where it was cast (the spec and talent 4b both assume a
+// Tilling's rift is fixed where it was cast (the spec assumes a
 // position), 1 tile around it; enemies inside take 10% more damage.
 const TILLING_MULTIPLIER = 1.1;
 const RIFT_RADIUS = 1;
@@ -252,23 +214,57 @@ function spenderDamage(points, attackPower) {
   return SPENDER_COEFFICIENT_PER_POINT * points * attackPower;
 }
 
-// The overhead_slam_refund talent: a Slam at the full 5c gives back 2c. A fixed
-// condition, not a chance (WoW's Ruthlessness rolls per point), so the rules keep
-// "same input, same result" without drawing from the seed. It shortens the cycle
-// from 5 Thrusts + Slam to 3 + Slam, about +30% sustained single-target damage at
-// the current numbers (balance pass, backlog 2026-12-15). Only the tooltip and
-// castSkill ask for it, so they cannot disagree.
-const SLAM_REFUND_RAGE = 2 * RAGE_PER_POINT;
+// Talents. state.talents holds the effect keys that are switched on, and each
+// number below is paired with the one helper or branch that reads it, so the
+// tooltip and the fight share the value. Names and costs are in seed.sql; the
+// reasoning is in the backlog ("Talent renewal").
+const has = (state, key) => state.talents.includes(key);
 
-function slamRefund(points, talents) {
-  return points === MAX_POINTS && talents.includes('overhead_slam_refund') ? SLAM_REFUND_RAGE : 0;
+// thrust_execute: Furious Thrust builds double Rage on a target this low.
+const EXECUTE_HEALTH_RATIO = 0.3;
+const EXECUTE_RAGE_MULTIPLIER = 2;
+// thrust_crit_rage: extra Rage when Furious Thrust crits.
+const CRIT_RAGE_BONUS = 5;
+
+// slam_vs_bleed: Overhead Slam hits a bleeding target harder.
+const SLAM_BLEED_MULTIPLIER = 1.25;
+
+// rage_cheap_slam: during Market Price Rage a Slam costs one point less and hits
+// as if it did not. From two points only: a free 1-point Slam every GCD would
+// beat every builder. With a discount of one, saving to 5 is still the best.
+const SLAM_DISCOUNT_MIN_POINTS = 2;
+
+function slamCost(state, points) {
+  const discounted = has(state, 'rage_cheap_slam')
+    && state.tick < state.marketPriceRage.endTick
+    && points >= SLAM_DISCOUNT_MIN_POINTS;
+  return discounted ? points - 1 : points;
 }
 
-// The spender_always_crit talent: a Slam at the full 5c always crits. Only the
-// Slam, not Whirling Slash (its channel ticks and bleed roll as usual). Like the
-// refund it is a fixed condition, and the tooltip and castSkill both ask here.
-function spenderCrits(points, talents) {
-  return points === MAX_POINTS && talents.includes('spender_always_crit');
+// swing_extends_bleed: each Brutal Swing adds this to a bleed it hits, never past
+// the full duration from now, or swinging would keep a bleed up forever.
+const SWING_BLEED_EXTEND_TICKS = secondsToTicks(1);
+// tilling_bleed: Tilling bleeds what stands in the new rift, as if with this many points.
+const TILLING_BLEED_POINTS = 2;
+// spin_momentum: the Brutal Swing after a finished Whirling Slash builds more.
+const MOMENTUM_RAGE_MULTIPLIER = 2;
+// bleed_spread: how far a dead enemy's bleed jumps.
+const BLEED_SPREAD_RANGE = 1;
+
+// pickup_rage: Rage for stepping on a pickup.
+const PICKUP_RAGE_BONUS = 10;
+// channel_guard: share of damage removed while Whirling Slash channels.
+const CHANNEL_GUARD_RATIO = 0.3;
+
+function guardMultiplier(state) {
+  return state.channel && has(state, 'channel_guard') ? 1 - CHANNEL_GUARD_RATIO : 1;
+}
+
+// lunch_shield: what a shield can soak of one hit. The shield has no timer: it is
+// at most one Packed Lunch and stays until hit.
+function absorb(shield, amount) {
+  const absorbed = Math.min(shield, amount);
+  return { shield: shield - absorbed, amount: amount - absorbed, absorbed };
 }
 
 // The numbers the skill tooltip shows. They point at the constants above, since
@@ -279,31 +275,37 @@ function spenderCrits(points, talents) {
 const MAX_POINTS = RAGE_MAX / RAGE_PER_POINT;
 
 export function skillNumbers(attackPower, talents = []) {
+  const on = (key) => talents.includes(key);
   return {
     furiousThrust: {
       damage: SKILLS.furiousThrust.coefficient * attackPower,
       rageGain: SKILLS.furiousThrust.rageGain,
+      // 0 without the talents.
+      executeRageGain: on('thrust_execute') ? SKILLS.furiousThrust.rageGain * EXECUTE_RAGE_MULTIPLIER : 0,
+      executeRatio: EXECUTE_HEALTH_RATIO,
+      critRageBonus: on('thrust_crit_rage') ? CRIT_RAGE_BONUS : 0,
     },
     brutalSwing: {
       // 2.5 leaves a .5 for odd attack power; rounded like the real damage.
       damage: Math.round(SKILLS.brutalSwing.coefficient * attackPower),
       rageGain: SKILLS.brutalSwing.rageGain,
-      // Rage per target while standing in the rift; null without the talent.
-      riftRageGain: talents.includes('tilling_double_rage') ? SKILLS.brutalSwing.rageGain * RIFT_RAGE_MULTIPLIER : null,
       maxTargets: SWING_MAX_TARGETS,
-      // Area = width × depth (my row + swingRows ahead).
+      // Area = width × depth (my row + SWING_ROWS ahead).
       width: SWING_HALF_WIDTH * 2 + 1,
-      depth: swingRows(talents) + 1,
+      depth: SWING_ROWS + 1,
+      bleedExtendTicks: on('swing_extends_bleed') ? SWING_BLEED_EXTEND_TICKS : 0,
+      momentumRageGain: on('spin_momentum') ? SKILLS.brutalSwing.rageGain * MOMENTUM_RAGE_MULTIPLIER : 0,
     },
     overheadSlam: {
       minPoints: 1,
       maxPoints: MAX_POINTS,
       // Damage by points; [0] is 1 point.
       damageByPoints: Array.from({ length: MAX_POINTS }, (_, i) => spenderDamage(i + 1, attackPower)),
-      // Rage given back by a Slam at the full 5 points (0 without the talent).
-      refund: slamRefund(MAX_POINTS, talents),
-      // Whether the Slam at the full 5 points always crits.
-      alwaysCrit: spenderCrits(MAX_POINTS, talents),
+      // Damage factor on a bleeding target, 1 without the talent.
+      bleedMultiplier: on('slam_vs_bleed') ? SLAM_BLEED_MULTIPLIER : 1,
+      // Rage saved during Market Price Rage, and the fewest points it needs.
+      discount: on('rage_cheap_slam') ? RAGE_PER_POINT : 0,
+      discountMinPoints: SLAM_DISCOUNT_MIN_POINTS,
     },
     whirlingSlash: {
       minPoints: 1,
@@ -318,16 +320,24 @@ export function skillNumbers(attackPower, talents = []) {
       bleedBaseTicks: BLEED_BASE_TICKS,
       bleedTicksPerPoint: BLEED_TICKS_PER_POINT,
       // The area is a square centered on the player, like Tilling's rift.
-      size: spinRange(talents) * 2 + 1,
+      size: MELEE_RANGE * 2 + 1,
+      spreadRange: on('bleed_spread') ? BLEED_SPREAD_RANGE : 0,
+      guardRatio: on('channel_guard') ? CHANNEL_GUARD_RATIO : 0,
     },
     corkIt: {
       cooldownTicks: CORK_IT_COOLDOWN_TICKS,
+      resetsLunch: on('interrupt_lunch_reset'),
     },
     packedLunch: {
       minPoints: 1,
       maxPoints: MAX_POINTS,
       healRatioPerPoint: LUNCH_HEAL_PER_POINT,
       cooldownTicks: LUNCH_COOLDOWN_TICKS,
+      shields: on('lunch_shield'),
+    },
+    // Not a skill: the health a kill leaves on the floor.
+    pickup: {
+      rageGain: on('pickup_rage') ? PICKUP_RAGE_BONUS : 0,
     },
     marketPriceRage: {
       ...COOLDOWN_SKILLS.marketPriceRage,
@@ -338,6 +348,8 @@ export function skillNumbers(attackPower, talents = []) {
       multiplier: TILLING_MULTIPLIER,
       // The rift is a square centered on where it was cast.
       size: RIFT_RADIUS * 2 + 1,
+      bleedPoints: on('tilling_bleed') ? TILLING_BLEED_POINTS : 0,
+      bleedTicks: on('tilling_bleed') ? BLEED_BASE_TICKS + TILLING_BLEED_POINTS * BLEED_TICKS_PER_POINT : 0,
     },
   };
 }
@@ -428,6 +440,26 @@ const DRAIN_HEAL_RATIO = 0.03;
 export const EMPOWER_PER_STACK = 0.06;
 export const EMPOWER_MAX_STACKS = 16;
 
+// Call the Swarm, from tier 12: once, when the boss is at half health, it casts
+// for 2 s and monsters join the fight. Cork It cannot stop it. They are regular
+// monsters (Raging, Bursting and pickups apply), so how to kill them is the
+// question; their health together is about 83% of the boss's. Matched by name
+// because the server sends no role for a monster.
+const SUMMON_MIN_TIER = 12;
+const SUMMON_HEALTH_RATIO = 0.5;
+export const SUMMON_WINDUP_TICKS = secondsToTicks(2);
+// Offsets from the boss. toward the player is negative dx, so the Seedspitters
+// land behind the boss and have to be walked to.
+const SUMMON_ADDS = [
+  { name: 'Seedspitter', dx: 6, dy: -3 },
+  { name: 'Seedspitter', dx: 6, dy: 3 },
+  { name: 'Field Rat', dx: -2, dy: -2 },
+  { name: 'Field Rat', dx: -2, dy: 2 },
+  { name: 'Field Rat', dx: 2, dy: -2 },
+  { name: 'Field Rat', dx: 2, dy: 2 },
+  { name: 'Field Rat', dx: 3, dy: 0 },
+];
+
 // Cork It, the interrupt. WoW's Pummel is 15 s; 10 s here so it can stop every
 // other volley and every drain.
 export const CORK_IT_COOLDOWN_TICKS = secondsToTicks(10);
@@ -490,11 +522,13 @@ export function affixesFor(tier) {
 }
 
 // The boss patterns for a tier, fixed by band like affixes: the charge always,
-// Root Drain from tier 3, Roots from tier 5 (the same boundary as Raging).
+// Root Drain from tier 3, Roots from tier 5 (the same boundary as Raging), Call
+// the Swarm from tier 12.
 export function bossMechanicsFor(tier) {
   const roots = tier >= 5 ? ['roots'] : [];
   const drain = tier >= DRAIN_MIN_TIER ? ['drain'] : [];
-  return ['charge', ...roots, ...drain];
+  const summon = tier >= SUMMON_MIN_TIER ? ['summon'] : [];
+  return ['charge', ...roots, ...drain, ...summon];
 }
 
 // Whether this monster is enraged after its health becomes hp. Once enraged it
@@ -548,6 +582,15 @@ function createBody(template, scale) {
   };
 }
 
+
+function summonBodies(monsters, scale, firstId) {
+  return SUMMON_ADDS.flatMap(({ name, dx, dy }, i) => {
+    const template = monsters.find((m) => m.name === name);
+    if (!template) return [];
+    // packNumber 0 is no pack of the corridor; it only says "not the boss".
+    return [{ ...createBody(template, scale), id: firstId + i, packNumber: 0, summoned: true, offset: { dx, dy } }];
+  });
+}
 
 // Builds the first state: the pack monsters placed in the corridor from the server's
 // monsters and packs. Passed to useReducer as its init argument.
@@ -607,6 +650,9 @@ export function createInitialState(monsters, packs, gateOpen = true, tier = 1, s
         rootsDamage: Math.round(ROOTS_DAMAGE * scale),
         hasRoots: bossMechanicsFor(tier).includes('roots'),
         hasDrain: bossMechanicsFor(tier).includes('drain'),
+        // The waiting swarm, scaled now like every other body; empty below tier
+        // 12 or without those templates. Ids follow the boss's.
+        adds: bossMechanicsFor(tier).includes('summon') ? summonBodies(monsters, scale, placed.length + 1) : [],
       }
     : null;
 
@@ -626,7 +672,7 @@ export function createInitialState(monsters, packs, gateOpen = true, tier = 1, s
     playerCrit: stats.crit,
     // Chance added directly by food (0–1); 0 if none or another food.
     playerCritBonus: stats.critBonus ?? 0,
-    // Effect keys of owned talents; skills check them with includes.
+    // Effect keys of the talents switched on; checked with has().
     talents,
     // Current position in the crit random sequence; null means no rolls.
     rngState: seed,
@@ -668,6 +714,10 @@ export function createInitialState(monsters, packs, gateOpen = true, tier = 1, s
     // Packed Lunch has a cooldown but no lasting effect, so no endTick.
     packedLunch: { readyTick: 0 },
     corkIt: { readyTick: 0 },
+    // lunch_shield: health that absorbs damage first. spin_momentum: true from a
+    // finished channel until the next Brutal Swing that hits.
+    shield: 0,
+    momentum: false,
     // Left end of the corridor, vertically centered. With pack 1 at x = 10 and the
     // aggro radius 5, it takes five steps to start the first fight.
     player: { x: 0, y: Math.floor(CORRIDOR_HEIGHT / 2), facing: 'right' },
@@ -808,7 +858,7 @@ function chaseStep(state) {
     monsters: state.monsters.map((m) => {
       // A boss winding up stands still; chasing would put the painted tiles and
       // the real ones apart. A caster stands still too.
-      if (!m.aggro || m.dummy || m.charge || isCasting(m) || distanceBetween(m, player) <= attackRange(m)) return m;
+      if (!m.aggro || m.dummy || m.charge || m.summon || isCasting(m) || distanceBetween(m, player) <= attackRange(m)) return m;
 
       const dx = player.x - m.x;
       const dy = player.y - m.y;
@@ -887,7 +937,7 @@ function chargeStep(state) {
   if (!boss) return state;
 
   if (!boss.charge) {
-    if (state.tick < boss.nextChargeTick || boss.drain) return state;
+    if (state.tick < boss.nextChargeTick || boss.drain || boss.summon) return state;
     const charge = {
       direction: directionTo(boss, state.player),
       releaseTick: state.tick + CHARGE_WINDUP_TICKS,
@@ -960,7 +1010,7 @@ function rootsStep(state) {
   if (!boss) return state;
 
   if (!boss.roots) {
-    if (state.tick < boss.nextRootsTick || boss.drain || boss.charge) return state;
+    if (state.tick < boss.nextRootsTick || boss.drain || boss.charge || boss.summon) return state;
     const { spots, state: picked } = pickRootSpots(state);
     return changeMonster(
       record(picked, { type: 'cast', source: boss.id, ability: 'roots' }),
@@ -996,12 +1046,16 @@ function changeMonster(state, id, changes) {
 // reason: this is the one place all monster damage passes, so a new monster attack
 // needs no extra handling. Rounding is once, at the end, as with armor.
 function damagePlayer(state, hits) {
-  const kept = 1 - armorReduction(state.playerArmor);
+  const kept = (1 - armorReduction(state.playerArmor)) * guardMultiplier(state);
+  let shield = state.shield;
   const taken = hits.map((hit) => {
     const source = state.monsters.find((m) => m.id === hit.source);
     const raging = source?.enraged ? RAGING_MULTIPLIER : 1;
     const empowered = 1 + EMPOWER_PER_STACK * (source?.empower ?? 0);
-    return { ...hit, amount: Math.round(hit.amount * raging * empowered * kept) };
+    const soaked = absorb(shield, Math.round(hit.amount * raging * empowered * kept));
+    shield = soaked.shield;
+    // amount stays what health really lost; absorbed is only there when the shield took some.
+    return { ...hit, amount: soaked.amount, ...(soaked.absorbed > 0 ? { absorbed: soaked.absorbed } : {}) };
   });
   const playerHp = Math.max(0, state.playerHp - taken.reduce((sum, hit) => sum + hit.amount, 0));
 
@@ -1009,7 +1063,7 @@ function damagePlayer(state, hits) {
   for (const hit of taken) next = record(next, { type: 'damage', target: 'player', ...hit });
   if (playerHp === 0) next = record(next, { type: 'death', target: 'player' });
 
-  return { ...next, playerHp, defeated: playerHp === 0 };
+  return { ...next, playerHp, shield, defeated: playerHp === 0 };
 }
 
 
@@ -1068,7 +1122,7 @@ function drainStep(state) {
   if (!boss || state.defeated) return state;
 
   if (!boss.drain) {
-    if (state.tick < boss.nextDrainTick || boss.charge || boss.roots) return state;
+    if (state.tick < boss.nextDrainTick || boss.charge || boss.roots || boss.summon) return state;
     return changeMonster(record(state, { type: 'cast', source: boss.id, ability: 'drain' }), boss.id, {
       drain: {
         startTick: state.tick,
@@ -1097,6 +1151,35 @@ function drainStep(state) {
 }
 
 
+// Call the Swarm. It takes turns with the other patterns: it waits for a warning
+// or a drain to finish, and they wait for it. It is not in isCasting, so Cork It
+// cannot pick it. A boss that dies during the cast takes the swarm with it.
+function summonStep(state) {
+  const boss = state.monsters.find((m) => m.adds?.length);
+  if (!boss || state.defeated) return state;
+
+  if (!boss.summon) {
+    if (boss.hp > boss.maxHp * SUMMON_HEALTH_RATIO || boss.charge || boss.roots || boss.drain) return state;
+    return changeMonster(record(state, { type: 'cast', source: boss.id, ability: 'summon' }), boss.id, {
+      summon: { releaseTick: state.tick + SUMMON_WINDUP_TICKS },
+    });
+  }
+  if (state.tick < boss.summon.releaseTick) return state;
+
+  // Mirrored so that positive dx is always away from the player.
+  const away = boss.x < state.player.x ? -1 : 1;
+  const joined = boss.adds.map(({ offset, ...body }) => ({
+    ...body,
+    ...clampInside({ x: boss.x + away * offset.dx, y: boss.y + offset.dy }, 0),
+    aggro: true,
+    // Like the boss: no hit on the tick it appears.
+    nextAttackTick: state.tick + body.attackTicks,
+  }));
+  const emptied = changeMonster(state, boss.id, { summon: null, adds: [] });
+  const arrived = { ...emptied, monsters: [...emptied.monsters, ...joined] };
+  return joined.reduce((s, m) => record(s, { type: 'spawn', target: m.id }), arrived);
+}
+
 // Cork It stops one adjacent cast: the target's if it is casting, else the one
 // that has been casting longest. It ignores the GCD and a channel, like WoW's kicks.
 // Pressing it with nothing to stop still starts the cooldown, so it has to be
@@ -1114,8 +1197,11 @@ function castInterrupt(state) {
   };
   if (!victim) return pressed;
 
+  // interrupt_lunch_reset: only a real stop resets the lunch, not a wasted press.
+  const rewarded = has(state, 'interrupt_lunch_reset') ? { ...pressed, packedLunch: { readyTick: state.tick } } : pressed;
+
   return changeMonster(
-    record(pressed, { type: 'interrupt', source: 'player', target: victim.id, ability: 'corkIt' }),
+    record(rewarded, { type: 'interrupt', source: 'player', target: victim.id, ability: 'corkIt' }),
     victim.id,
     victim.drain ? { drain: null } : { volley: null },
   );
@@ -1138,6 +1224,7 @@ function attackStep(state) {
     (m) =>
       !m.dummy &&
       !m.charge &&
+      !m.summon &&
       !isCasting(m) &&
       (!m.ranged || m.aggro) &&
       distanceBetween(m, state.player) <= attackRange(m) &&
@@ -1205,20 +1292,18 @@ function cycleTarget(state) {
 // Damages the target (auto-attack and skills both use this). If hp reaches 0 the
 // monster is removed and the nearest aggroed monster becomes the new target (none
 // if there is none).
-function hitTarget(state, target, rawDamage, ability, forceCrit = false) {
-  return retargetIfLost(damageMonster(state, target, rawDamage, ability, forceCrit));
+function hitTarget(state, target, rawDamage, ability) {
+  return retargetIfLost(damageMonster(state, target, rawDamage, ability));
 }
 
 // Damages one monster: reduced by armor, rounded, and removed at hp 0. The target
 // is left alone, so a skill hitting several retargets once after all hits
 // (retargetIfLost). ability is the event's name ('autoAttack' or a SKILLS key). The
 // event's amount is after armor; overkill is not recorded since nothing reads it.
-function damageMonster(state, monster, rawDamage, ability, forceCrit = false) {
+function damageMonster(state, monster, rawDamage, ability) {
   // Crit is rolled per hit: an area skill hitting five rolls five times (WoW does
-  // too). A forced crit (talent) still draws, so the random sequence is the same
-  // with or without the talent, and only the result is overridden.
-  const drawn = rollCrit(state);
-  const rolled = forceCrit ? { ...drawn, crit: true } : drawn;
+  // too).
+  const rolled = rollCrit(state);
   const critMultiplier = rolled.crit ? CRIT_MULTIPLIER : 1;
 
   // Cooldown multiplier, crit and armor are multiplied together and rounded once
@@ -1242,13 +1327,30 @@ function damageMonster(state, monster, rawDamage, ability, forceCrit = false) {
     const marked = enraged && !monster.enraged ? record(hit, { type: 'enrage', target: monster.id }) : hit;
     return { ...marked, monsters: state.monsters.map((m) => (m.id === monster.id ? { ...m, hp, enraged } : m)) };
   }
+  // The body in state, not the argument: an earlier hit of the same swing may
+  // already have spread a bleed onto it.
+  const dead = state.monsters.find((m) => m.id === monster.id);
+  const rest = state.monsters.filter((m) => m.id !== monster.id);
   return settleKills(
     {
       ...dropPickup(addBurstStack(record(hit, { type: 'death', target: monster.id }), monster), monster),
-      monsters: state.monsters.filter((m) => m.id !== monster.id),
+      monsters: has(state, 'bleed_spread') ? spreadBleed(rest, dead, state.tick) : rest,
     },
     monster,
   );
+}
+
+// bleed_spread: what is left of a dead enemy's bleed moves to everything next to
+// it, unless a longer one is already there. The receiver keeps its own tick time.
+function spreadBleed(monsters, dead, tick) {
+  if (!dead.bleed || dead.bleed.endTick <= tick) return monsters;
+  const { endTick, points } = dead.bleed;
+
+  return monsters.map((m) => {
+    if (distanceBetween(m, dead) > BLEED_SPREAD_RANGE) return m;
+    if (m.bleed && m.bleed.endTick >= endTick) return m;
+    return { ...m, bleed: { endTick, points, nextTickTick: m.bleed?.nextTickTick ?? tick + BLEED_TICK_INTERVAL } };
+  });
 }
 
 // Adds a Bursting stack when a monster dies. Unchanged if the run has no Bursting
@@ -1318,6 +1420,8 @@ function spawnBoss(state, spot) {
       // ticks it got off. Like Roots, tiers without it have no nextDrainTick.
       drain: null,
       empower: 0,
+      // While Call the Swarm is casting: { releaseTick }; otherwise null.
+      summon: null,
       ...(state.boss.hasDrain ? { nextDrainTick: state.tick + DRAIN_FIRST_TICKS } : {}),
     }],
   };
@@ -1389,9 +1493,14 @@ function castHealSkill(state, skillId) {
     type: 'heal', source: 'player', target: 'player', ability: skillId, amount: playerHp - state.playerHp,
   });
 
+  // lunch_shield: what ran past full health. A smaller lunch never shrinks a shield.
+  const overheal = state.playerHp + heal - playerHp;
+  const shield = has(state, 'lunch_shield') ? Math.max(state.shield, overheal) : state.shield;
+
   return {
     ...healed,
     playerHp,
+    shield,
     rage: state.rage - points * RAGE_PER_POINT,
     gcdReadyTick: state.tick + GCD_TICKS,
     packedLunch: { readyTick: state.tick + LUNCH_COOLDOWN_TICKS },
@@ -1417,38 +1526,50 @@ function castSkill(state, skillId) {
   const points = Math.floor(state.rage / RAGE_PER_POINT);
   if (skill.spender && points < 1) return state;
 
+  const bleeding = target.bleed && has(state, 'slam_vs_bleed') ? SLAM_BLEED_MULTIPLIER : 1;
   const rawDamage = skill.spender
-    ? spenderDamage(points, state.playerAttackPower)
+    ? spenderDamage(points, state.playerAttackPower) * bleeding
     : skill.coefficient * state.playerAttackPower;
-  const rage = skill.spender
-    ? state.rage - points * RAGE_PER_POINT + slamRefund(points, state.talents)
-    : Math.min(RAGE_MAX, state.rage + skill.rageGain);
 
   // The cast is recorded only once the skill is certain to fire; a skill that
   // cannot fire returned above with no event.
   const cast = record(state, { type: 'cast', source: 'player', ability: skillId });
+  const hit = hitTarget(cast, target, rawDamage, skillId);
 
-  return {
-    ...hitTarget(cast, target, rawDamage, skillId, skill.spender && spenderCrits(points, state.talents)),
-    rage,
-    gcdReadyTick: state.tick + GCD_TICKS,
-  };
+  const rage = skill.spender
+    ? state.rage - slamCost(state, points) * RAGE_PER_POINT
+    : Math.min(RAGE_MAX, state.rage + builderRage(state, skill, target, critBy(hit, cast.nextEventSeq, skillId)));
+
+  return { ...hit, rage, gcdReadyTick: state.tick + GCD_TICKS };
 }
 
 
+// Whether this cast's own hit was a crit.
+function critBy(state, fromSeq, ability) {
+  return state.events.some((e) => e.seq >= fromSeq && e.type === 'damage' && e.ability === ability && e.crit);
+}
+
+
+// Rage from Furious Thrust. thrust_execute reads the health before the hit.
+function builderRage(state, skill, target, crit) {
+  const execute = has(state, 'thrust_execute') && target.hp <= target.maxHp * EXECUTE_HEALTH_RATIO;
+  const bonus = crit && has(state, 'thrust_crit_rage') ? CRIT_RAGE_BONUS : 0;
+  return skill.rageGain * (execute ? EXECUTE_RAGE_MULTIPLIER : 1) + bonus;
+}
+
 // Whether tile (x, y) is in the player's Brutal Swing area (3 tiles in my row + 3
-// in each row ahead, one row or two with the talent). My row is included because the player can walk through
+// in the row ahead). My row is included because the player can walk through
 // monsters, and without it only overlapping enemies would be missed. fwd gives
 // "tiles ahead" (depth, 0 for my row) and "tiles sideways" (side), so one formula
 // works in all four directions. The screen paints the area with this function too,
 // so painted and real tiles cannot differ.
-export function inSwingArea(player, x, y, talents = []) {
+export function inSwingArea(player, x, y) {
   const fwd = DIRECTIONS[player.facing];
   const rx = x - player.x;
   const ry = y - player.y;
   const depth = rx * fwd.dx + ry * fwd.dy;
   const side = Math.abs(rx * fwd.dy - ry * fwd.dx);
-  return depth >= 0 && depth <= swingRows(talents) && side <= SWING_HALF_WIDTH;
+  return depth >= 0 && depth <= SWING_ROWS && side <= SWING_HALF_WIDTH;
 }
 
 
@@ -1456,8 +1577,8 @@ export function inSwingArea(player, x, y, talents = []) {
 // screen paints the spin with this function, so painted and real tiles cannot
 // differ. Monsters are tested with distanceBetween directly, which also counts a
 // boss's body.
-export function inSpinArea(player, x, y, talents = []) {
-  return distanceBetween({ x, y }, player) <= spinRange(talents);
+export function inSpinArea(player, x, y) {
+  return distanceBetween({ x, y }, player) <= MELEE_RANGE;
 }
 
 
@@ -1468,17 +1589,17 @@ export function inSpinArea(player, x, y, talents = []) {
 // If the target is already in the area (my tile included) it does not turn, so the
 // skill never overrides a deliberate facing. Otherwise it turns along the larger
 // axis, horizontal on a tie.
-function facingToward(player, target, talents) {
-  return swingReaches(player, target, talents) ? player.facing : directionTo(player, target);
+function facingToward(player, target) {
+  return swingReaches(player, target) ? player.facing : directionTo(player, target);
 }
 
 
 // Whether any tile of the monster's body is in the Brutal Swing area.
-function swingReaches(player, monster, talents) {
+function swingReaches(player, monster) {
   const reach = monster.reach ?? 0;
   for (let y = monster.y - reach; y <= monster.y + reach; y++) {
     for (let x = monster.x - reach; x <= monster.x + reach; x++) {
-      if (inSwingArea(player, x, y, talents)) return true;
+      if (inSwingArea(player, x, y)) return true;
     }
   }
   return false;
@@ -1489,7 +1610,7 @@ function swingReaches(player, monster, talents) {
 // in the area), then the nearest to the player. On a tie the lower id wins; the
 // array is in id order and sort keeps tie order, so ids need no comparison.
 function swingTargets(state) {
-  const inArea = state.monsters.filter((m) => swingReaches(state.player, m, state.talents));
+  const inArea = state.monsters.filter((m) => swingReaches(state.player, m));
 
   const isTarget = (m) => (m.id === state.targetId ? 0 : 1);
   inArea.sort(
@@ -1511,17 +1632,39 @@ function swingTargets(state) {
 function castAreaSkill(state, skill, skillId) {
   const target = state.monsters.find((m) => m.id === state.targetId);
   const turned = target
-    ? { ...state, player: { ...state.player, facing: facingToward(state.player, target, state.talents) } }
+    ? { ...state, player: { ...state.player, facing: facingToward(state.player, target) } }
     : state;
   const hit = swingTargets(turned);
 
   let next = record(turned, { type: 'cast', source: 'player', ability: skillId });
   for (const monster of hit) next = damageMonster(next, monster, skill.coefficient * state.playerAttackPower, skillId);
 
+  if (has(state, 'swing_extends_bleed')) next = extendBleeds(next, hit);
+
+  // spin_momentum is spent only by a swing that hits something.
+  const boost = state.momentum ? MOMENTUM_RAGE_MULTIPLIER : 1;
+
   return {
     ...retargetIfLost(next),
-    rage: Math.min(RAGE_MAX, state.rage + hit.length * swingRageGain(state, skill)),
+    rage: Math.min(RAGE_MAX, state.rage + hit.length * skill.rageGain * boost),
+    momentum: state.momentum && hit.length === 0,
     gcdReadyTick: state.tick + GCD_TICKS,
+  };
+}
+
+
+// swing_extends_bleed: the survivors of a swing that were bleeding bleed longer.
+// Math.max keeps a pandemic carry that already runs past the cap.
+function extendBleeds(state, hit) {
+  const ids = new Set(hit.map((m) => m.id));
+  return {
+    ...state,
+    monsters: state.monsters.map((m) => {
+      if (!ids.has(m.id) || !m.bleed) return m;
+      const cap = state.tick + BLEED_BASE_TICKS + m.bleed.points * BLEED_TICKS_PER_POINT;
+      const endTick = Math.max(m.bleed.endTick, Math.min(m.bleed.endTick + SWING_BLEED_EXTEND_TICKS, cap));
+      return { ...m, bleed: { ...m.bleed, endTick } };
+    }),
   };
 }
 
@@ -1550,7 +1693,7 @@ function castChannelSkill(state, skillId) {
 
 
 // Returns the monster list with a bleed applied or refreshed on every monster
-// within the spin range (unchanged if none). No target is needed: the area test matches the
+// within melee range (unchanged if none). No target is needed: the area test matches the
 // channel tick's (channelStep), so it is everyone the channel would hit. Range is
 // checked only at application. If a bleed is already on, pandemic: the remaining
 // time carries into the new duration up to 30%, and the next tick time is untouched
@@ -1561,7 +1704,7 @@ function applyBleed(state, points) {
   const duration = BLEED_BASE_TICKS + points * BLEED_TICKS_PER_POINT;
 
   return state.monsters.map((m) => {
-    if (distanceBetween(m, state.player) > spinRange(state.talents)) return m;
+    if (distanceBetween(m, state.player) > MELEE_RANGE) return m;
 
     const bleed = m.bleed
       ? {
@@ -1591,7 +1734,7 @@ function bleedStep(state) {
   // events.
   let next = state;
   const monsters = [];
-  let lastDead = null;
+  const dead = [];
   for (const m of state.monsters) {
     if (!m.bleed) {
       monsters.push(m);
@@ -1620,7 +1763,7 @@ function bleedStep(state) {
     }
     if (hp <= 0) {
       next = dropPickup(addBurstStack(record(next, { type: 'death', target: m.id }), m), m);
-      lastDead = m;
+      dead.push(m);
       continue;
     }
 
@@ -1635,8 +1778,12 @@ function bleedStep(state) {
   }
 
   // Monsters killed by a bleed go through the same check as in damageMonster.
-  const bled = { ...next, monsters };
-  return retargetIfLost(lastDead ? settleKills(bled, lastDead) : bled);
+  // Spread after the loop, so a receiver does not tick twice in one tick.
+  const spread = has(state, 'bleed_spread')
+    ? dead.reduce((list, body) => spreadBleed(list, body, state.tick), monsters)
+    : monsters;
+  const bled = { ...next, monsters: spread };
+  return retargetIfLost(dead.length > 0 ? settleKills(bled, dead.at(-1)) : bled);
 }
 
 
@@ -1653,11 +1800,15 @@ function burstingStep(state) {
   const ticks = state.tick >= bursting.nextTickTick;
   let next = state;
   if (ticks) {
-    const amount = Math.round(state.playerMaxHp * BURSTING_TICK_RATIO * bursting.stacks);
+    const raw = Math.round(state.playerMaxHp * BURSTING_TICK_RATIO * bursting.stacks * guardMultiplier(state));
+    const { shield, amount, absorbed } = absorb(state.shield, raw);
     const playerHp = Math.max(0, state.playerHp - amount);
-    next = record(state, { type: 'damage', source: 'bursting', target: 'player', ability: 'bursting', amount });
+    next = record(state, {
+      type: 'damage', source: 'bursting', target: 'player', ability: 'bursting', amount,
+      ...(absorbed > 0 ? { absorbed } : {}),
+    });
     if (playerHp === 0) next = record(next, { type: 'death', target: 'player' });
-    next = { ...next, playerHp, defeated: playerHp === 0 };
+    next = { ...next, playerHp, shield, defeated: playerHp === 0 };
   }
 
   return {
@@ -1678,12 +1829,12 @@ function channelStep(state) {
   const channel = state.channel;
   if (state.defeated || !channel || state.tick < channel.nextTickTick) return state;
 
-  const inRange = state.monsters.filter((m) => distanceBetween(m, state.player) <= spinRange(state.talents));
+  const inRange = state.monsters.filter((m) => distanceBetween(m, state.player) <= MELEE_RANGE);
   let next = state;
   for (const monster of inRange) next = damageMonster(next, monster, SPIN_TICK_COEFFICIENT * state.playerAttackPower, 'whirlingSlash');
   next = retargetIfLost(next);
 
-  if (channel.ticksLeft === 1) return { ...next, channel: null };
+  if (channel.ticksLeft === 1) return { ...next, channel: null, momentum: next.momentum || has(state, 'spin_momentum') };
   return {
     ...next,
     channel: {
@@ -1704,7 +1855,23 @@ function castCooldown(state, skillId) {
   const timing = { endTick: state.tick + durationTicks, readyTick: state.tick + cooldownTicks };
   // Only the rift has a position: the tile the player stood on when casting.
   const effect = skillId === 'tilling' ? { ...timing, x: state.player.x, y: state.player.y } : timing;
-  return { ...record(state, { type: 'cast', source: 'player', ability: skillId }), [skillId]: effect };
+  const cast = { ...record(state, { type: 'cast', source: 'player', ability: skillId }), [skillId]: effect };
+  return skillId === 'tilling' && has(state, 'tilling_bleed') ? bleedRift(cast) : cast;
+}
+
+
+// tilling_bleed: only those not bleeding yet, so it never weakens a Whirling
+// Slash bleed (applyBleed would replace its points).
+function bleedRift(state) {
+  const endTick = state.tick + BLEED_BASE_TICKS + TILLING_BLEED_POINTS * BLEED_TICKS_PER_POINT;
+  return {
+    ...state,
+    monsters: state.monsters.map((m) =>
+      !m.bleed && inRift(state, m)
+        ? { ...m, bleed: { endTick, nextTickTick: state.tick + BLEED_TICK_INTERVAL, points: TILLING_BLEED_POINTS } }
+        : m,
+    ),
+  };
 }
 
 
@@ -1736,7 +1903,8 @@ function pickupStep(state) {
   const healed = record(state, {
     type: 'heal', source: 'player', target: 'player', ability: 'pickup', amount: playerHp - state.playerHp, x: found.x, y: found.y,
   });
-  return { ...healed, playerHp, pickups: state.pickups.filter((p) => p.id !== found.id) };
+  const rage = has(state, 'pickup_rage') ? Math.min(RAGE_MAX, state.rage + PICKUP_RAGE_BONUS) : state.rage;
+  return { ...healed, playerHp, rage, pickups: state.pickups.filter((p) => p.id !== found.id) };
 }
 
 // Uses the skill queued during the GCD on the tick the GCD ends. If it cannot be
@@ -1768,6 +1936,8 @@ function resetPractice(state) {
     tilling: { endTick: 0, readyTick: 0, x: 0, y: 0 },
     packedLunch: { readyTick: 0 },
     corkIt: { readyTick: 0 },
+    shield: 0,
+    momentum: false,
     monsters: state.monsters.map((m) => ({ ...m, bleed: null })),
   };
 }
@@ -1794,7 +1964,7 @@ function resetPractice(state) {
 function advanceCombat(state) {
   const pulled = pickupStep(regenStep(pullPacks(state)));
   const chased = pulled.tick % MOVE_TICKS === 0 ? spreadStep(chaseStep(pulled)) : pulled;
-  return playerAttackStep(queuedSkillStep(burstingStep(bleedStep(channelStep(attackStep(volleyStep(drainStep(rootsStep(chargeStep(chased))))))))));
+  return playerAttackStep(queuedSkillStep(burstingStep(bleedStep(channelStep(attackStep(volleyStep(drainStep(rootsStep(chargeStep(summonStep(chased)))))))))));
 }
 
 

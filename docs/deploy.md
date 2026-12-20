@@ -280,6 +280,18 @@ a notice that the column exists, and `UPDATE 0`:
 docker compose exec -T db psql -v ON_ERROR_STOP=1 -U farmdelve -d farmdelve < server/db/update-ranged-2026-12.sql
 ```
 
+The talent renewal (2026-12-20) changes the talent tables, so the old and the
+new server cannot share one database. Run this file **right before** deploying
+the new server, and deploy straight after; between the two, `/api/templates`
+answers 500. It deletes the talents players bought under the old system, without
+a refund. It prints `BEGIN`, `ALTER TABLE`, `DO`, `CREATE TABLE` three times,
+`INSERT 0 12`, `INSERT 0 10` and `COMMIT`; running it again prints notices that
+things exist and `INSERT 0 0` twice, and keeps what players have switched on:
+
+```bash
+docker compose exec -T db psql -v ON_ERROR_STOP=1 -U farmdelve -d farmdelve < server/db/update-talent-points-2026-12.sql
+```
+
 ## Taking it down
 
 Not run yet. In this order:
