@@ -29,6 +29,14 @@ auto-attack.
   weight: a monster slides back when struck, and a critical hit shakes the
   corridor and freezes the picture for a moment.
 
+## Talents
+
+A lectern in the room with the tier doors holds twelve talents in three
+branches: single target, area and survival. A talent costs one to three points
+and switching them is free. Points are bought with gold, Wheat, Potato and Chili
+Pepper, ten at most; point n costs 100×n gold and 3×n of each crop, after
+clearing tier 2n.
+
 ## Tiers and runs
 
 The dungeon's door leads to a room with a door for each of twenty tiers, ten to
@@ -48,7 +56,9 @@ best in-time clear.
 - **The boss.** The last pack's death brings out a boss with a charge attack.
   From tier 3 it also drinks from its roots, healing and hitting harder unless
   it is interrupted, and from tier 5 it marks circles on the ground that go off
-  after two seconds.
+  after two seconds. From tier 12, once at half health, it calls 2 Seedspitters
+  and 5 Field Rats. Cork It cannot stop the call, and the run clears only when
+  they are dead too.
 - **Rewards.** Killing the boss reports the clear, and the server pays gold and
   crests that the smithy can spend. The crest changes with the tier band, ending
   in Heirloom Crests on tiers 11–15 and Prize Crests on 16–20. An overtime clear
