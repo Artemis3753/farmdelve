@@ -147,49 +147,128 @@
   z-index: 2;
 }
 
-/* 특성 창의 다섯 단. 열은 단 / 이름 / 효과 / 가격·상태 / 구매 버튼이다. 줄(li)을 display: contents로 풀어야
-   다섯 줄이 같은 열을 나눠 써서 칸들이 세로로 줄을 맞춘다. */
-.talent-tiers {
-  display: grid;
-  grid-template-columns: repeat(5, max-content);
-  align-items: center;
-  gap: 12px 24px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+/* 특성 창(2026-12-20). 위에 다음 포인트 한 줄, 아래에 갈래 세 열이다. 카드 하나가 버튼이라 누르면 켜지고
+   다시 누르면 꺼진다. 낮은 창에서는 .run-result의 max-height와 스크롤이 받는다. */
+.talent-panel {
+  gap: 8px;
+  pointer-events: auto;
+}
+
+.talent-head {
+  display: flex;
+  align-items: baseline;
+  gap: 24px;
   font-size: 24px;
 }
 
-.talent-tier { display: contents; }
+.talent-point {
+  margin: 0;
+  font-size: 24px;
+}
 
-/* 아이콘이 왼쪽에서 두 줄(스킬·조건, 전 → 후)을 차지한다. */
+.talent-point {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+}
+
+.talent-crop {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.talent-crop .stack-icon {
+  width: 28px;
+  height: 28px;
+}
+
+.talent-columns {
+  display: grid;
+  grid-template-columns: repeat(3, 364px);
+  gap: 12px;
+}
+
+.talent-column {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.talent-column h3 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 400;
+  text-align: center;
+  color: #bfb0bf;
+}
+
+/* .run-result .hud-button의 글자 크기를 따르지 않게 카드는 자기 클래스만 쓴다. 켜진 카드는 초록 테두리다. */
+.talent-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-height: 92px;
+  padding: 6px 10px;
+  border: 2px solid #000;
+  background: #1b1c20;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  text-shadow: inherit;
+  cursor: pointer;
+}
+
+.talent-card:hover:enabled { background: #2c2e35; }
+
+.talent-card.selected {
+  border-color: #7ddc7a;
+  background: #23301f;
+}
+
+.talent-card:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.talent-card-name {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 24px;
+}
+
+.talent-cost {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.talent-cost i {
+  width: 10px;
+  height: 10px;
+  background: #ffd24a;
+}
+
+/* 아이콘이 왼쪽에서 두 줄(스킬·조건, 바뀌는 것)을 차지한다. */
 .talent-effect {
   display: grid;
-  grid-template-columns: max-content max-content;
-  column-gap: 12px;
+  grid-template-columns: 36px 1fr;
+  column-gap: 8px;
   align-items: center;
-  text-align: left;
+  font-size: 18px;
 }
 
 .talent-effect img {
   grid-row: span 2;
-  width: 48px;
-  height: 48px;
+  width: 36px;
+  height: 36px;
   image-rendering: pixelated;
 }
 
-.talent-effect-skill {
-  font-size: 18px;
-  color: #bfb0bf;
-}
+.talent-effect-skill { color: #bfb0bf; }
 
-.talent-gold {
-  margin: 0;
-  font-size: 24px;
-  color: #ffd24a;
-}
-
-.talent-owned { color: #7ddc7a; }
+.talent-gold { color: #ffd24a; }
 
 .talent-locked { color: #bfb0bf; }
 

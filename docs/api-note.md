@@ -23,7 +23,8 @@ checked against `app.ts` and `server/services/*.ts` again on 2026-12-05.
 | `POST` | `/api/plots/:plotNumber/plant` | |
 | `POST` | `/api/plots/:plotNumber/harvest` | |
 | `POST` | `/api/craft/:recipeId` | |
-| `POST` | `/api/talents/:talentTemplateId/buy` | spends gold; once per talent |
+| `POST` | `/api/talents/points/buy` | spends gold and crops for one point |
+| `PUT` | `/api/talents` | replaces the switched-on talents |
 | `POST` | `/api/dungeon/enter` | body `{ tier, foodId? }`; closes a leftover run first |
 | `POST` | `/api/dungeon/:runId/complete` | body `{ cleared }`; the client asserts it |
 | `PUT` | `/api/player/nickname` | body `{ nickname }` |
@@ -86,7 +87,8 @@ body  none
 
 ```
 body  none
-200   { stacks, gear, upgrades, crops, recipes, monsters, packs, tiers, foods, talents }
+200   { stacks, gear, upgrades, crops, recipes, monsters, packs, tiers, foods, talents,
+        talentPoints, talentPointCrops }
 500   internal_error
 ```
 
@@ -111,9 +113,11 @@ body  none
 > `baseArmor`, `baseCrit`); the client applies the upgrade level. `foods` is
 > `stackTemplateId`, `stat` and `bonusPercent` per food.
 >
-> `talents` is `talentTemplateId`, `effectKey`, `tier`, `goldCost` and
-> `requiredTierCleared`, in tree order. `effectKey` is the name the client's
-> combat rules look a talent up by.
+> `talents` is `talentTemplateId`, `effectKey`, `branch` and `pointCost`.
+> `effectKey` is the name the client's combat rules look a talent up by.
+> `talentPoints` is one row per point (`pointNumber`, `goldCost`, `cropAmount`,
+> `requiredTierCleared`), and `talentPointCrops` the ids of the three crops it
+> is paid with.
 
 ### `GET /api/player`
 
@@ -124,11 +128,11 @@ body  none
 500   internal_error
 ```
 
-`player` spreads `gold`, `highestTierCleared`, `openTiers` and `nickname` at
-the top level. `openTiers` is the highest tier the player may enter: best clear
+`player` spreads `gold`, `highestTierCleared`, `openTiers`, `talentPoints` and
+`nickname` at the top level. `openTiers` is the highest tier the player may enter: best clear
 plus two, capped at the last tier. `nickname` is `null` until one is set.
 `equipped` is an object keyed by slot, not an array. `talents` is the ids of the
-talents the player has bought (`[]` for a new guest), like `gear` ids only.
+talents the player has switched on (`[]` for a new guest), like `gear` ids only.
 
 > The middleware has just found this player, so the 404 needs the row to be
 > deleted between the two queries. Returning `undefined` fields would be
@@ -238,25 +242,39 @@ body  none
 
 ## Talents
 
-### `POST /api/talents/:talentTemplateId/buy`
+### `POST /api/talents/points/buy`
 
 ```
 body  none
-200   { gold, talents }          gold left; every talent owned, as ids
-404   talent_not_found           also a non-numeric id
-409   already_owned
-409   tier_not_cleared           details { need, cleared }
-409   insufficient_gold          details { need, held }
+200   { gold, talentPoints, stacks }   gold left; the three crops with what is left of each
+409   max_points
+409   tier_not_cleared                 details { need, cleared }
+409   insufficient_gold                details { need, held }
+409   insufficient_materials           details { stackTemplateId, need, held }
 500   internal_error
 ```
 
-> POST and not PUT: gold leaves, so a repeat must be refused (`already_owned`),
-> not answered with a quiet 200 that hides a double charge. The checks run in
-> the order of the list above, and nothing is written before the last passes.
-> The player row is locked (`FOR UPDATE`) like an upgrade, so two requests
-> from one player cannot both pass the gold or the already-owned check. The
-> price and the tier needed come from `talent_template`; the client says only
-> which talent.
+> POST and not PUT: gold and crops leave, and a repeat buys the next point.
+> The player row is locked (`FOR UPDATE`) like an upgrade, so two requests from
+> one player cannot both pass the gold check. The price comes from
+> `talent_point_template`; the client sends nothing. A failed check rolls back
+> everything, including crops already spent in the same request.
+
+### `PUT /api/talents`
+
+```
+body  { talentTemplateIds }            every talent to have switched on
+200   { talents }                      the same ids, sorted
+400   invalid_body                     not an array of distinct integers
+404   talent_not_found
+409   not_enough_points                details { need, held }
+500   internal_error
+```
+
+> PUT because the body is the whole new list: sending it twice changes nothing,
+> and moving a point from one talent to another is one request with one check.
+> The server only adds up costs; what a talent does is in the client's combat
+> rules.
 
 ---
 

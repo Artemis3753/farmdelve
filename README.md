@@ -61,7 +61,7 @@ for Korean on-screen text; the signs on the buildings stay in English.
     <td align="center"><img src="docs/images/hall-floor2.png" alt="Floor 2 of the dungeon hall, with the doors for tiers 11 to 20, the first two open" width="480"><br><sub>Dungeon hall, floor 2</sub></td>
   </tr>
   <tr>
-    <td align="center"><img src="docs/images/talents.png" alt="The talent window, with two talents owned and three for sale" width="480"><br><sub>Talents</sub></td>
+    <td align="center"><img src="docs/images/talents.png" alt="The talent window: three branches of talents, three switched on, and the next point for sale" width="480"><br><sub>Talents</sub></td>
     <td align="center"><img src="docs/images/dungeon.png" alt="A tier 11 dungeon fight with the damage meter and the last five skills used" width="480"><br><sub>Dungeon, tier 11</sub></td>
   </tr>
 </table>
@@ -347,7 +347,8 @@ The finish line is fixed in the Definition of Done at the end of
 
 Deliberately not planned: the full thirteen-talent tree and the Crossbow and
 Watering Can specializations — all designed, none built. The lectern beside the
-tier doors sells five talents, one per tier, bought once with gold.
+tier doors has twelve talents in three branches: talent points are bought with
+gold and crops, and moved between talents for free.
 
 ## 🤖 Working with Claude Code
 

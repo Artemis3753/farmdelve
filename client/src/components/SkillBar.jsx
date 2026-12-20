@@ -75,6 +75,8 @@ function SkillBar({ state, attackPower, talents }) {
           const cooldown = COOLDOWN_SKILLS[skill] ? state[skill] : null
           // 지속(15초)이 쿨(30·60초)보다 짧아서, 효과가 켜져 있는 동안은 언제나 쿨도 돌고 있다.
           const active = cooldown !== null && state.tick < cooldown.endTick
+          // 여세 특성: 다음 휩쓸기가 두 배인 동안 칸이 빛난다(WoW의 발동 강조와 같은 읽기).
+          const primed = skill === 'brutalSwing' && state.momentum
           const onCooldown = cooldown !== null && state.tick < cooldown.readyTick
 
           // 스펜더는 분노가 1c도 없으면 눌러도 나가지 않는다. 부채꼴(GCD)은 "곧 밝아진다"로 읽히지만, 팩의
@@ -125,7 +127,7 @@ function SkillBar({ state, attackPower, talents }) {
           return (
             <li
               key={n}
-              className={active ? 'skill-key skill-key-active' : 'skill-key'}
+              className={active || primed ? 'skill-key skill-key-active' : 'skill-key'}
             >
               {/* alt는 비운다. 이름은 툴팁이 알려 주고, 그림이 안 뜰 때 이름이 칸 안에 글자로 튀어나오면
                   칸이 깨진다. 예전의 title(브라우저 기본 툴팁)은 뺐다 — 남겨 두면 1초 뒤 같은 자리에 겹쳐 뜬다. */}

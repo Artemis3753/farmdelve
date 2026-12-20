@@ -8,6 +8,7 @@
 DROP FUNCTION IF EXISTS create_player();
 DROP TABLE IF EXISTS player_talent;
 DROP TABLE IF EXISTS talent_template;
+DROP TABLE IF EXISTS talent_point_template;
 DROP TABLE IF EXISTS dungeon_run;
 DROP TABLE IF EXISTS monster_pack;
 DROP TABLE IF EXISTS dungeon_tier_template;
@@ -50,6 +51,10 @@ CREATE TABLE player (
   -- Basis of the dungeon entry rule (best clear + 2). 0 means nothing cleared.
   highest_tier_cleared INTEGER NOT NULL DEFAULT 0
     CHECK (highest_tier_cleared BETWEEN 0 AND 20),
+
+  -- Talent points bought so far. Only the count is stored; which talents they are
+  -- spent on is player_talent, and the sum of those costs never exceeds this.
+  talent_points INTEGER NOT NULL DEFAULT 0 CHECK (talent_points BETWEEN 0 AND 10),
 
   -- Leaderboard name. NULL until chosen, then the board shows "Guest #<id>".
   -- Duplicates are allowed: without login, impersonation cannot be stopped, and
@@ -165,7 +170,6 @@ CREATE TABLE upgrade (
 
 
 -- Talent definitions, the same layer as upgrade: a table changed only for balance.
--- A talent is bought once with gold; nothing refunds or resets it.
 CREATE TABLE talent_template (
   talent_template_id INTEGER GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
 
@@ -173,21 +177,26 @@ CREATE TABLE talent_template (
   -- the id, so the rules do not depend on the order seed.sql inserts rows.
   effect_key TEXT NOT NULL UNIQUE,
 
-  -- Row of the talent tree (1-5). Not UNIQUE: a tier may later hold several
-  -- talents. Apart from required_tier_cleared because the two can drift.
-  tier INTEGER NOT NULL CHECK (tier BETWEEN 1 AND 5),
+  -- The column of the talent window: what kind of fight the talent is for.
+  branch TEXT NOT NULL CHECK (branch IN ('single', 'area', 'survival')),
 
-  gold_cost INTEGER NOT NULL CHECK (gold_cost > 0),
-
-  -- Dungeon tier the player must have cleared (player.highest_tier_cleared).
-  -- It is a second gate beside gold: the farm alone can earn the gold.
-  required_tier_cleared INTEGER NOT NULL CHECK (required_tier_cleared BETWEEN 1 AND 10)
+  point_cost INTEGER NOT NULL CHECK (point_cost BETWEEN 1 AND 3)
 );
 
 
--- Which talents a player owns. One row per talent bought. The PK also forbids
--- buying one twice; buyTalent checks first so the player gets already_owned
--- instead of a constraint error.
+-- The price of each talent point, one row per point, like upgrade. The nth point
+-- costs gold and the same amount of each of the three kitchen crops.
+CREATE TABLE talent_point_template (
+  point_number INTEGER PRIMARY KEY CHECK (point_number BETWEEN 1 AND 10),
+  gold_cost INTEGER NOT NULL CHECK (gold_cost > 0),
+  crop_amount INTEGER NOT NULL CHECK (crop_amount > 0),
+
+  -- Dungeon tier the player must have cleared (player.highest_tier_cleared).
+  required_tier_cleared INTEGER NOT NULL CHECK (required_tier_cleared BETWEEN 1 AND 20)
+);
+
+
+-- The talents a player has switched on. Replaced as a whole on every save.
 CREATE TABLE player_talent (
   player_id INTEGER NOT NULL REFERENCES player ON DELETE CASCADE,
   talent_template_id INTEGER NOT NULL REFERENCES talent_template,

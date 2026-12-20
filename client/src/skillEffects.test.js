@@ -1,7 +1,7 @@
 // 사건을 이펙트로 바꾸는 계산의 테스트. 그리는 것(canvas)은 여기서 보지 않는다.
 
 import { describe, expect, test } from 'vitest'
-import { effectsFor, rageAuraEffect, riftQuakeEffect, riftRuneEffect, spinCue, spinEffect, BURST_ORB_HIT, EFFECT_SCALE } from './skillEffects.js'
+import { effectsFor, rageAuraEffect, riftQuakeEffect, riftRuneEffect, spinCue, BURST_ORB_HIT, EFFECT_SCALE } from './skillEffects.js'
 
 // 칸 (x, y)의 왼쪽 위(아트 픽셀).
 const at = (x, y) => ({ x: x * 16, y: y * 16 })
@@ -299,15 +299,6 @@ describe('spinCue', () => {
     expect(spinCue(channel, 54)).toBe(null)
     expect(spinCue(channel, 55)).toBe(57)
     expect(spinCue(channel, 56)).toBe(57)
-  })
-})
-
-// 특성 whirling_slash_wide가 있으면 고리가 3×3에서 5×5로 커진다(반지름이 5/3배).
-describe('spinEffect', () => {
-  test('T2-10: the ring is 5/3 as wide with the talent', () => {
-    const base = spinEffect([]).options.radius
-
-    expect(spinEffect(['whirling_slash_wide']).options.radius).toBeCloseTo((base * 5) / 3)
   })
 })
 

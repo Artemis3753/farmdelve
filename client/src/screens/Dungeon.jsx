@@ -636,9 +636,9 @@ function DungeonRun({ templates, run, tier, stats, talents, foodId, heldStacks, 
       if (monsters.length > 0 || onBoss) className += ' tile-monster'
       if (monsters.some((m) => !m.reach && m.id === state.targetId)) className += ' tile-target'
       // Brutal Swing이 닿는 칸(내 줄 3칸과 앞 1줄 3칸)을 연하게 보여 준다. 바라보는 방향이 왜 중요한지 눈으로 보이게 하려는 것이다.
-      if (inside && inSwingArea(state.player, x, y, state.talents)) className += ' tile-swing'
+      if (inside && inSwingArea(state.player, x, y)) className += ' tile-swing'
       // Whirling Slash를 도는 동안은 틱이 닿는 칸(사거리 1, 특성이 있으면 2)을 칠한다. 몸이 겹친 적도 맞으므로 내 칸을 포함한다.
-      if (inside && state.channel && inSpinArea(state.player, x, y, state.talents)) {
+      if (inside && state.channel && inSpinArea(state.player, x, y)) {
         className += ' tile-spin'
       }
       // Tilling의 균열(3×3). 피해가 10% 더 들어가는 자리라 켠 순간에는 범위가 보여야 한다. 하지만 계속 칠해 두면
@@ -768,7 +768,6 @@ function DungeonRun({ templates, run, tier, stats, talents, foodId, heldStacks, 
             monsters={state.monsters}
             nameOf={nameOf}
             player={state.player}
-            talents={state.talents}
             pickups={state.pickups}
             channel={state.channel}
             tick={state.tick}
@@ -912,7 +911,12 @@ function DungeonRun({ templates, run, tier, stats, talents, foodId, heldStacks, 
               ))}
             </div>
             {/* 가운데 기둥이 좁아서 퍼센트는 빼고 숫자 하나만 가운데에 둔다. */}
-            <HudBar className="hud-bar-hp" ratio={state.playerHp / state.playerMaxHp} left={state.playerHp} />
+            <HudBar
+              className="hud-bar-hp"
+              ratio={state.playerHp / state.playerMaxHp}
+              left={state.playerHp}
+              right={state.shield > 0 ? `+${state.shield}` : undefined}
+            />
             <SkillBar state={state} attackPower={state.playerAttackPower} talents={state.talents} />
           </div>
 

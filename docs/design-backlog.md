@@ -2905,7 +2905,7 @@ decided. A row says "planned" until it ships.
 | Cooking needs more dishes, mixed ingredients and several stats | Three two-ingredient dishes |
 | Gear should be discardable and have more variety | Discard from the bag is in (a Trash toggle in the Shelter, two clicks to confirm). Variety waits, since it needs drops first |
 | More ways to spend gold, such as a shop | Talents are bought with gold: five talents, 100 to 500 gold, each needing its dungeon tier cleared. Shops stay deferred |
-| Talents that strengthen skills, such as a wider 4th skill | One talent per tier, bought through `POST /api/talents/:id/buy` (`talent_template`, `player_talent`) |
+| Talents that strengthen skills, such as a wider 4th skill | One talent per tier, bought through `POST /api/talents/:id/buy` (`talent_template`, `player_talent`). Replaced 2026-12-20, see Talent renewal |
 | Mounted characters | Not planned: new art with nothing behind it |
 
 ### Healing limits (2026-12-16)
@@ -2972,6 +2972,46 @@ interrupt (the author's decisions; the numbers are first values, not balanced by
   and a Bursting pack hurt more than a walk between packs could win back. 2% fills health in 50 s; a pickup
   is worth 5 s of rest and Packed Lunch at five points 15 s. Bursting still stops resting while it is on.
   3% and the old 5% were offered and passed over: they make waiting the easy answer again.
+
+### Talent renewal (2026-12-20)
+
+*(Replaces the five talents sold one per tier, 2026-12-15 and 16.)* Those were bought once with gold,
+one per tier, so there was nothing to choose: every player ended with the same five.
+
+- **Points are bought, talents are switched on.** A point costs gold and three crops; bought points
+  can be moved between talents at any time for free. Ten points at most; the twelve talents cost 21.
+- **Price of point n:** 100×n gold, 3×n each of Wheat, Potato and Chili Pepper, after clearing tier
+  2n. The numbers are a first draft. The three crops are the ones that pile up: an upgrade spends
+  Ironroot every try, while a dish uses three of a crop once. The sink ends when all ten are bought.
+- **Three branches by fight situation:** single target, area, survival. No rows or prerequisites; the
+  cost (1 to 3) is what makes a strong talent compete with several small ones.
+
+| Branch | Talent | Cost | Effect |
+|---|---|---|---|
+| Single | Finishing Thrust | 1 | Furious Thrust on a target at 30% health or less: double Rage |
+| Single | Vital Spot | 1 | A Furious Thrust crit gives +0.5 Rage |
+| Single | Blood Scent | 2 | Overhead Slam +25% on a bleeding target |
+| Single | Peak Season | 3 | During Market Price Rage, a Slam from 2 Rage up costs 1 less, same damage |
+| Area | Open Wounds | 1 | Brutal Swing adds 1 s to a bleed, up to its full duration |
+| Area | Turned Soil | 1 | Tilling puts a 2-point bleed on monsters that are not bleeding |
+| Area | Momentum | 2 | After a full Whirling Slash, the next Brutal Swing that hits makes double Rage |
+| Area | Spreading Harvest | 3 | When a bleeding monster dies, its bleed jumps to monsters 1 tile away |
+| Survival | Scavenge | 1 | A health pickup also gives 1 Rage |
+| Survival | Hearty Lunch | 1 | Packed Lunch healing past full health becomes a shield |
+| Survival | Braced Spin | 2 | 30% less damage taken while Whirling Slash channels |
+| Survival | Quick Bite | 3 | A successful Cork It interrupt resets Packed Lunch |
+
+- **Comparison.** WoW's Mists of Pandaria rows (pick one of three) were [criticised as having one
+  right answer per fight](https://www.engadget.com/2012/09/07/talent-exclusivity-and-the-new-talent-system/);
+  the current trees are larger, with
+  [choice nodes and capstones](https://www.warcrafttavern.com/wow/news/apex-talents-talent-tree-changes-coming-in-world-of-warcraft-midnight/).
+  Fellowship gives a [small point budget to spend on talents of different weight](https://www.method.gg/fellowship/heroes/gunde/talents),
+  [changeable for free between runs](https://www.icy-veins.com/fellowship/news/fellowship-beginner-guide-everything-you-need-to-know/).
+  The budget and free respec come from Fellowship; the tree is left out, too big for twelve talents.
+- **Saving sends the whole list** (`PUT /api/talents`), so switching one off and another on is one
+  request and the server checks a single total.
+- **Effects live in the combat rules**, looked up by `effect_key`; the server only knows the cost.
+- **Talents bought under the old system are deleted without a refund** (the author's decision).
 
 ---
 
@@ -3236,8 +3276,8 @@ Table list is settled — see `data-model.md`. What is left:
   - **New monster kinds and a second boss at higher tiers** (2026-12-03).
     Each needs new art and a new mechanic, about two days apiece, and would
     push the reopened tiers past their deadline.
-  - **The Scythe talent tree.** Its thirteen talents stay designed in §1. Since 2026-12-02 a lectern
-    in the tier-door room shows a "Coming soon" placeholder for it.
+  - **The Scythe talent tree.** Its thirteen talents stay designed in §1. The lectern in the
+    tier-door room sells the twelve talents of the 2026-12-20 renewal instead (see §1).
   - **The boss's second mechanic.** The boss was cut here too, and came back
     with one mechanic on 2026-12-02. A second one, Roots, was added from tier 5
     on 2026-12-06 (see The boss).
