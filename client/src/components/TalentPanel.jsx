@@ -3,7 +3,7 @@ import { playSound } from '../audio.js'
 import { t } from '../i18n.js'
 import { SKILL_ICONS, SKILL_LABELS, talentEffect } from '../skills.js'
 import { TALENT_LABELS, nextPoint, spentPoints, talentColumns, toggled } from '../talentRows.js'
-import Icon from './Icon.jsx'
+import ItemIcon from './ItemIcon.jsx'
 
 // 특성이 무엇을 바꾸는지 적는 칸. 위는 바뀌는 스킬과 조건, 아래는 바뀌는 것이다. 모르는 특성이면 비운다.
 function TalentEffect({ effectKey }) {
@@ -34,7 +34,7 @@ function PointRow({ point, gold, stackName, busy, onBuy }) {
       </span>
       {point.crops.map((crop) => (
         <span key={crop.stackTemplateId} className={crop.short ? 'talent-crop craft-short' : 'talent-crop'}>
-          <Icon of={stackName(crop.stackTemplateId)} className="stack-icon" />
+          <ItemIcon of={stackName(crop.stackTemplateId)} />
           {crop.amount}
         </span>
       ))}
