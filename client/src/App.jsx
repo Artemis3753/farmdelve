@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { playMusic, playSound } from './audio.js'
+import { dungeonMusic } from './hall.js'
 import './game.css'
 import DoorIris, { IRIS_CLOSE_MS, IRIS_OPEN_MS } from './components/DoorIris.jsx'
 import MainScreen from './screens/MainScreen.jsx'
@@ -109,9 +110,10 @@ function App() {
 
   // 화면마다 음악이 다르다. 음악은 "지금 이 화면이기 때문에" 나는 것이라 문을 여는 자리마다 적지 않고 여기서
   // 한 번만 맞춘다. 던전 안에서 런이 끝나고 다시 시작하는 것은 화면이 그대로라 던전이 맞춘다(Dungeon.jsx).
+  // 던전만 단수에 따라 곡이 다르다.
   useEffect(() => {
-    playMusic(screen)
-  }, [screen])
+    playMusic(screen === 'dungeon' ? dungeonMusic(tier) : screen)
+  }, [screen, tier])
 
   if (error) return <div className="screen"><p>{t('Could not load: {error}', { error })}</p></div>
   if (!templates || !player) return <div className="screen"><p>{t('Loading...')}</p></div>

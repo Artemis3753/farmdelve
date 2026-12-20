@@ -44,21 +44,23 @@ const SOUND_FILES = {
 
 // 화면 이름(App의 screen) → 음악(public/music).
 //
-// 음량이 곡마다 다른 이유: 원본의 크기가 -16~-23 LUFS로 제각각이라 같은 값이면 쉼터만 작게 들린다. Village에
-// 나머지를 맞췄다. 최대 음량도 효과음보다 9dB쯤 커서 효과음(SOUND_VOLUME)보다 낮게 튼다. 던전만 맞춘 값보다 약 3dB 낮다 —
-// 타격음이 묻히면 안 된다.
+// 음량이 곡마다 다른 이유: 원본의 크기가 -17~-23 LUFS로 제각각이라 같은 값이면 작은 곡만 작게 들린다. 최대 음량도
+// 효과음보다 9dB쯤 커서 효과음(SOUND_VOLUME)보다 낮게 튼다. 던전만 다른 화면보다 약 3dB 낮다 — 타격음이 묻히면 안 된다.
+// 온실·대장간·거처는 곡에 효과음(물방울, 화덕과 모루, 모닥불과 비)을 섞어 둔 파일이다(J 결정, 2026-12-20).
 //
 // restart: 다시 틀 때 처음부터. 던전은 새 판이 새 시작으로 들려야 한다(J 결정, 2026-12-01).
 const MUSIC = {
-  main: { file: 'Village', volume: 0.2 },
-  // 홈과 같은 곡이라 끊기지 않고 이어진다.
-  hall: { file: 'Village', volume: 0.2 },
+  // 홈은 차분해야 해서 맞춘 값보다 약 3dB 낮다. Chill에 시냇물 소리를 섞어 둔 파일이다(J 결정, 2026-12-20).
+  main: { file: 'ChillRiver', volume: 0.28 },
+  hall: { file: 'Intro', volume: 0.32 },
   // 연습장은 단수 방의 곡이 이어진다. 시간에 쫓기는 곳이 아니다.
-  training: { file: 'Village', volume: 0.2 },
-  greenhouse: { file: 'GoodTime', volume: 0.3 },
-  smithy: { file: 'Road', volume: 0.17 },
-  shelter: { file: 'Dream', volume: 0.39 },
+  training: { file: 'Intro', volume: 0.32 },
+  greenhouse: { file: 'GoodTimeDrops', volume: 0.37 },
+  smithy: { file: 'RoadForge', volume: 0.36 },
+  shelter: { file: 'DreamRain', volume: 0.4 },
   dungeon: { file: 'Fight', volume: 0.19, restart: true },
+  // 지하 저장고(11단부터). 고르는 규칙은 hall.js의 dungeonMusic.
+  deepDungeon: { file: 'Manor', volume: 0.25, restart: true },
 }
 
 // 이름 → 재생 속도(없으면 1). 씨앗 2개는 1개와 같은 파일을 높게 틀어서 "하나 더"로 들리게 한다(J 결정, 2026-12-10).

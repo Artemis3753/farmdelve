@@ -24,6 +24,11 @@ export function floorOfTier(tier) {
   return Math.ceil(tier / FLOOR_TIERS)
 }
 
+// 전투 음악의 이름(audio.js의 MUSIC). 지하 저장고 그림을 쓰는 2층부터 곡이 다르다(J 결정, 2026-12-20).
+export function dungeonMusic(tier) {
+  return floorOfTier(tier) > 1 ? 'deepDungeon' : 'dungeon'
+}
+
 // 홈으로 나가는 칸. 아랫줄에서 이 칸만 뚫려 있어서, 방을 걷다가 실수로 밟지 않는다.
 export const HALL_EXIT = { x: 10, y: HALL_HEIGHT - 1 }
 

@@ -95,20 +95,20 @@ describe('volume settings', () => {
   test('V6: the playing track changes at once, from its own base volume', async () => {
     const audio = await loadAudio()
     audio.playMusic('main')
-    const village = tracks[0]
-    expect(village.volume).toBeCloseTo(0.2)
+    const home = tracks[0]
+    expect(home.volume).toBeCloseTo(0.28)
 
     audio.setVolume('music', 0.5)
-    expect(village.volume).toBeCloseTo(0.1)
+    expect(home.volume).toBeCloseTo(0.14)
 
     // 설정을 바꾼 뒤에 처음 트는 곡도 같은 비율을 받는다.
     audio.playMusic('greenhouse')
-    expect(tracks[1].volume).toBeCloseTo(0.15)
+    expect(tracks[1].volume).toBeCloseTo(0.185)
 
     // 이미 만들어 둔 곡으로 돌아올 때도 그사이 바뀐 값이 적용된다.
     audio.setVolume('music', 1)
     audio.playMusic('main')
-    expect(village.volume).toBeCloseTo(0.2)
+    expect(home.volume).toBeCloseTo(0.28)
   })
 
   test('V7: moving a slider while muted does not unmute', async () => {

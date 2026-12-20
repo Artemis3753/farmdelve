@@ -376,6 +376,9 @@ hat, the scarf, the resting poses of the hero and the monsters, the dungeon's ba
 and the monsters' glowing eyes. The village on the main
 screen and its moving effects, the room with the tier doors (its second floor is the first floor's picture recoloured), the fence, the smithy, the shelter, the greenhouse and its crops, and the item icons were drawn with Claude Code too, as were the training room's dummy and ladder and the boss's root circles, and the sprout that heals the hero. The monsters are brighter than in the pack.
 
+Some music tracks have ambient sounds mixed in. The forge fire, the anvil and
+the hearth crackle are not from the pack: they were synthesized with Claude Code.
+
 The skill effects are [pixelfx](https://github.com/patch-gg/pixelfx) by **Patch**
 and **Hugo Duprez**, under the [MIT License](client/src/pixelfx/LICENSE), copied
 with a few changes ([notices](client/src/pixelfx/NOTICE.md)).
