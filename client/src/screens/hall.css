@@ -178,9 +178,11 @@
   gap: 4px;
 }
 
-.talent-crop .stack-icon {
-  width: 28px;
-  height: 28px;
+/* 거처와 같은 16px 픽셀 그림. 두 배로 키워야 픽셀이 고르다. */
+.talent-crop img {
+  width: 32px;
+  height: 32px;
+  image-rendering: pixelated;
 }
 
 .talent-columns {

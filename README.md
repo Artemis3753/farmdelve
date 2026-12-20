@@ -64,6 +64,9 @@ for Korean on-screen text; the signs on the buildings stay in English.
     <td align="center"><img src="docs/images/talents.png" alt="The talent window: three branches of talents, three switched on, and the next point for sale" width="480"><br><sub>Talents</sub></td>
     <td align="center"><img src="docs/images/dungeon.png" alt="A tier 11 dungeon fight with the damage meter and the last five skills used" width="480"><br><sub>Dungeon, tier 11</sub></td>
   </tr>
+  <tr>
+    <td align="center"><img src="docs/images/swarm.png" alt="A tier 12 boss fight after the boss called 2 Seedspitters and 5 Field Rats, with a charge warning on the floor" width="480"><br><sub>Call the Swarm, tier 12</sub></td>
+  </tr>
 </table>
 
 ## 🧰 Tech at a glance
@@ -115,7 +118,10 @@ Playable end to end, from the screen to the database:
 - **Crafting and cooking** — the smithy refines Ironroot into the upgrade
   material, and the shelter turns the other crops into food for one dungeon run
 - **Dungeon** — real-time combat in the browser across twenty tiers, with a timed
-  run the server opens and a boss at the end
+  run the server opens and a boss at the end, which gains new patterns as the
+  tiers rise
+- **Talents** — 12 talents in three branches, switched on with points bought
+  with gold and crops
 - **Leaderboard** — ranked by the highest tier cleared in time, then by the
   fastest time at it
 - **Inventory and equipping**
