@@ -91,6 +91,11 @@ function App() {
   // 그려지기 전이라 state로는 '도는 중'을 볼 수 없다. ref는 바꾸는 즉시 읽힌다.
   const turning = useRef(false)
 
+  // 던전에 들어갈 때마다 하나씩 올라가는 번호표. 입장 요청을 보낸 때의 번호를 기억해 두고, 응답이 왔을 때
+  // 번호가 달라졌으면 그 응답은 지난 판의 것이다. state가 아니라 ref인 이유는 turning과 같다 — 응답이 오는
+  // 시점의 현재 값을 바로 읽어야 하고, 이 값이 바뀐다고 화면을 다시 그릴 필요는 없다.
+  const dungeonVisit = useRef(0)
+
   // 개발 모드(vite)에서는 main.jsx의 StrictMode가 이 effect를 일부러 두 번 실행한다.
   // 쿠키 없이 처음 열면 fetchPlayer 두 개가 동시에 401을 받고 게스트를 둘 만든다 —
   // 서버는 동시 요청을 구분하지 못한다. 쿠키는 나중 것이 남고, 앞 게스트는 주인 없이
@@ -153,6 +158,10 @@ function App() {
   async function openRun(chosenFoodId) {
     setEnterError(null)
 
+    // 응답이 오기 전에 다른 판에 들어갔으면 이 응답은 낡았다. 응답이 몇 초 늦을 수 있어서 생긴다.
+    const visit = dungeonVisit.current
+    const isStale = () => visit !== dungeonVisit.current
+
     try {
       const res = await fetch('/api/dungeon/enter', {
         method: 'POST',
@@ -161,12 +170,16 @@ function App() {
       })
       const data = await res.json()
       if (res.ok) {
-        // 서버가 음식을 뺐으면 가방 숫자를 맞춘다. 안 썼으면 빈 배열이라 그대로다.
+        // 서버가 음식을 뺐으면 가방 숫자를 맞춘다. 안 썼으면 빈 배열이라 그대로다. 낡은 응답이어도 이미 뺀
+        // 음식은 되돌릴 수 없으므로 가방은 맞춘다.
         setPlayer((prev) => ({ ...prev, stacks: data.stacks.reduce(mergeStack, prev.stacks) }))
-        return data
+        // 낡은 응답의 런은 쓰지 않는다. 쓰면 지금 판이 지난 판의 런으로 바뀌어 기록과 보상이 엉뚱한 단에 적힌다.
+        return isStale() ? null : data
       }
+      if (isStale()) return null
       setEnterError(t('Rejected: {reason}', { reason: data.reason }))
     } catch (err) {
+      if (isStale()) return null
       setEnterError(t('Request failed: {message}', { message: err.message }))
     }
 
@@ -279,6 +292,7 @@ function App() {
             setTier(chosen)
             setRun(null)
             setAttempt(0)
+            dungeonVisit.current += 1
             playSound('door')
             go('dungeon')
           }}
