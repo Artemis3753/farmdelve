@@ -4,7 +4,9 @@
 //
 // 올바른 DB에 붙었는지는 setup.ts가 매 파일 시작 전에 확인한다.
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import request from 'supertest';
 import pool from '../db/pool.js';
+import { createApp } from '../app.js';
 import { attemptUpgrade } from '../services/upgrade.js';
 
 // 가방 한 줄의 모양. readStacks의 쿼리 결과와 스냅샷 변수 두 곳이 같은 모양을
@@ -360,5 +362,29 @@ describe('attemptUpgrade', () => {
     // 내 재료가 안 나갔고, 남의 장비 단계도 그대로여야 한다.
     expect(await readStacks()).toEqual(stacksBefore);
     expect(await readUpgradeLevel(foreignGearId)).toBe(4);
+  });
+});
+
+// 위 테스트들은 attemptUpgrade를 직접 불러서 route를 거치지 않는다. 주소의 ID를 거르는 검사는
+// route에 있으므로 HTTP 요청을 보내야 확인된다.
+describe('upgrade HTTP', () => {
+  let createdToken: string | undefined;
+
+  afterEach(async () => {
+    if (createdToken !== undefined) {
+      await pool.query('DELETE FROM player WHERE guest_token = $1::uuid', [createdToken]);
+    }
+  });
+
+  it('answers 404 gear_not_found, not 500, for a non-numeric gear id', async () => {
+    const app = createApp();
+    const guest = await request(app).post('/api/guest');
+    const cookie = String(guest.headers['set-cookie']).split(';')[0];
+    createdToken = cookie.slice('farmdelve_guest='.length);
+
+    const res = await request(app).post('/api/gear/abc/upgrade').set('Cookie', cookie);
+
+    expect(res.status).toBe(404);
+    expect(res.body).toEqual({ reason: 'gear_not_found' });
   });
 });
