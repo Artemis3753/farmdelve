@@ -6,7 +6,7 @@ on:
     branches: [main]
 
 jobs: 
-  fd-build:
+  fd-client:
     runs-on: ubuntu-24.04
     defaults:
         run:
@@ -67,7 +67,7 @@ jobs:
             - run: docker run -d -p 3001:3001 -e TIME_SCALE=1 farmdelve
             - run: curl --retry 10 --retry-all-errors --retry-delay 1 -f localhost:3001/
   fd-image: 
-        needs: [fd-build, fd-server, fd-docker]
+        needs: [fd-client, fd-server, fd-docker]
         if: github.event_name == 'push'
         runs-on: ubuntu-24.04-arm
         permissions:

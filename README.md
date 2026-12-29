@@ -259,7 +259,7 @@ so the pages and `/api` share one origin and there is still no CORS. The
 `Dockerfile` builds the client and the server in separate stages and keeps
 only their output and the production dependencies in the final image.
 
-[GitHub Actions](.github/workflows/ci.yml) runs three jobs on every pull request. `fd-build` builds, lints
+[GitHub Actions](.github/workflows/ci.yml) runs three jobs on every pull request. `fd-client` builds, lints
 and tests the client. `fd-server` builds, type-checks and tests the server
 against a PostgreSQL 17 service container. `fd-docker` builds the image, starts
 it and checks that it serves the client. A ruleset on `main` accepts changes
