@@ -1,6 +1,7 @@
 services:
   db:
     image: postgres:17
+    restart: unless-stopped
     environment:
       POSTGRES_USER: farmdelve
       POSTGRES_DB: farmdelve
@@ -19,6 +20,7 @@ services:
     build: .
     image: ghcr.io/artemis3753/farmdelve:latest
     init: true
+    restart: unless-stopped
     environment:
       DATABASE_URL: postgresql://farmdelve:${POSTGRES_PASSWORD}@db:5432/farmdelve
       TIME_SCALE: ${TIME_SCALE:?set TIME_SCALE in .env}

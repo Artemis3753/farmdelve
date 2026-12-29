@@ -29,6 +29,10 @@ const HEARTBEAT_MS = 30_000;
 // 하나로 1GiB짜리 서버의 메모리를 채울 수 있다.
 const MAX_PAYLOAD_BYTES = 1024;
 
+// 한 연결에 쌓아 둘 수 있는 보낼 메시지의 상한. 메시지 하나가 약 80바이트라 800개쯤이다. 정상 연결은
+// 거의 쌓이지 않으므로 넘으면 받지 않는 연결로 본다.
+const MAX_BUFFERED_BYTES = 64 * 1024;
+
 // client/src/village.js의 VILLAGE_WIDTH·VILLAGE_HEIGHT와 같아야 한다. 서버 빌드가 client
 // 폴더를 읽지 않아서 옮겨 적었다. 벽까지는 검사하지 않는다 — 지도를 두 곳에 두게 된다.
 const VILLAGE_WIDTH = 18;
@@ -83,7 +87,14 @@ export function attachPresence(server: Server) {
   const members = new Map<number, Member>();
 
   function send(socket: WebSocket, message: object) {
-    if (socket.readyState === WebSocket.OPEN) socket.send(JSON.stringify(message));
+    if (socket.readyState !== WebSocket.OPEN) return;
+    // 상대가 받기를 멈추면 보낸 메시지가 서버 메모리에 쌓인다. 다른 사람이 계속 움직이기만 해도
+    // 서버가 죽을 수 있어서, 너무 쌓인 연결은 끊는다. 끊기면 close가 와서 마을에서도 빠진다.
+    if (socket.bufferedAmount > MAX_BUFFERED_BYTES) {
+      socket.terminate();
+      return;
+    }
+    socket.send(JSON.stringify(message));
   }
 
   // 나를 뺀, 마을에 서 있는 모두에게. 아직 enter하지 않은 연결은 welcome으로 한꺼번에 받는다.

@@ -4,6 +4,7 @@
 // heartbeat(30초)는 시험하지 않는다.
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
+import type { Duplex } from 'node:stream';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { WebSocket } from 'ws';
 import pool from '../db/pool.js';
@@ -16,10 +17,14 @@ describe('village presence', () => {
   let url: string;
   let sockets: WebSocket[];
   let tokens: string[];
+  // 서버 쪽 TCP 연결. 접속한 순서대로 들어온다.
+  let serverSockets: Duplex[];
 
   beforeEach(async () => {
     server = createApp().listen(0);
     attachPresence(server);
+    serverSockets = [];
+    server.on('connection', (socket) => serverSockets.push(socket));
     await new Promise((resolve) => server.once('listening', resolve));
     url = `ws://localhost:${(server.address() as AddressInfo).port}${PRESENCE_PATH}`;
     sockets = [];
@@ -173,5 +178,31 @@ describe('village presence', () => {
     first.socket.send('x'.repeat(2000));
     // 1009는 WebSocket 표준의 "메시지가 너무 크다".
     expect(await first.closed).toBe(1009);
+  });
+
+  it('drops a connection that stopped reading instead of buffering for it', async () => {
+    const stuck = await newGuest();
+    const mover = await newGuest();
+    const late = await newGuest();
+
+    await enter(stuck.token);
+    const moverClient = await enter(mover.token);
+
+    // 상대가 받지 못해 서버에 쌓이는 상태를 만든다. cork하면 쓴 내용이 OS로 나가지 않고 서버 메모리에
+    // 남는다. 실제로 느린 수신자를 만들면 얼마나 쌓이는지가 OS 버퍼 크기에 달려서 시험이 흔들린다.
+    serverSockets[0].cork();
+
+    // 서버가 이 연결을 끊을 때까지 기다린다. 시간으로 기다리지 않고 소켓이 닫히는 사건을 기다린다.
+    const dropped = new Promise((resolve) => serverSockets[0].once('close', resolve));
+
+    // 메시지 하나가 약 55바이트라 3000개면 상한(64 KiB)을 넘는다.
+    for (let i = 0; i < 3000; i++) moverClient.say('move', 3, 3, 'up');
+    await dropped;
+
+    // 끊긴 연결은 마을에서도 빠져야 한다. 나중에 들어온 사람이 받는 명단으로 확인한다.
+    const lateClient = await enter(late.token);
+    const ids = (lateClient.welcome as { players: { id: number }[] }).players.map((p) => p.id);
+    expect(ids).toContain(mover.id);
+    expect(ids).not.toContain(stuck.id);
   });
 });
